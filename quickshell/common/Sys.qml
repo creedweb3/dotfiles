@@ -97,6 +97,21 @@ Singleton {
         return /\[LE\]\s*$/.test(n);
     }
 
+    // One entry per name for the "new devices" lists. Earbuds and headphones (a Px7 S3, say)
+    // advertise under their real address and one or more random Bluetooth LE ones, all with the
+    // same name; keep the one that looks like the real device: an audio icon first, then any
+    // icon, then the first seen.
+    function btUnique(list) {
+        const rank = d => /audio|headset|headphone|speaker/.test(d.icon || "") ? 2 : d.icon ? 1 : 0;
+        const best = {};
+        for (const d of list) {
+            const k = d.deviceName;
+            if (!(k in best) || rank(d) > rank(best[k]))
+                best[k] = d;
+        }
+        return list.filter(d => best[d.deviceName] === d);
+    }
+
     function toggleBt() {
         if (btAdapter)
             btAdapter.enabled = !btAdapter.enabled;

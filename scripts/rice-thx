@@ -7,6 +7,8 @@
                                  apps: [{name, display, mode, modes: [[mode, label]...], active}]
     rice-thx set <app> <mode>  set an app's mode (stereo, spatial, IMM, COM)
     rice-thx spatial on|off    spatial audio on, or bypassed
+    rice-thx output <name>     play through that output device (one of status "outputs"), as the
+                               openTHX app's output picker does; the engine remembers it
     rice-thx eq <index>        switch to EQ profile <index> (its 10 bands and 3 effects), as the
                                openTHX app's Global EQ list does, and remember the choice there
     rice-thx effect <bass|norm|vocal> <on|off|10..100>
@@ -395,7 +397,8 @@ def status():
     got = get_settings()
     eq = {"selected": active_profile(store, got), "profiles": [p.get("name", "") for p in store["profiles"]],
           "effects": read_effects(got) if got else {}}
-    return {"state": "off" if st.get("mode") == "bypass" else "on", "apps": apps, "eq": eq}
+    return {"state": "off" if st.get("mode") == "bypass" else "on", "apps": apps, "eq": eq,
+            "output": st.get("output", ""), "outputs": st.get("outputs", [])}
 
 
 def main():
@@ -413,6 +416,8 @@ def main():
         set_effect(args[1], args[2])
     elif args[0] == "eq" and len(args) == 2 and args[1].isdigit():
         set_eq(int(args[1]))
+    elif args[0] == "output" and len(args) == 2:
+        engine({"cmd": "set_output", "name": args[1]})
     elif args[0] == "spatial" and len(args) == 2 and args[1] in ("on", "off"):
         engine({"cmd": "set_mode", "mode": "openthx" if args[1] == "on" else "bypass"})
     else:

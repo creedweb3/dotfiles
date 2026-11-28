@@ -19,8 +19,13 @@ Column {
     readonly property int pages: Math.max(1, Math.ceil(thxList.apps.length / perPage))
     property int page: 0
     onPagesChanged: if (page > pages - 1) page = pages - 1
+    // outputs paging the same way, but only past 5 devices: 5 a page
+    readonly property int outPer: 5
+    readonly property int outPages: Math.max(1, Math.ceil(thxList.outputs.length / outPer))
+    property int outPage: 0
+    onOutPagesChanged: if (outPage > outPages - 1) outPage = outPages - 1
 
-    // spatial on / off and what is playing
+    // spatial on / off, the output, and what is playing
     ThxBox {
         boxed: ctl.boxed
         Label {
@@ -59,6 +64,59 @@ Column {
                         picked: thxList.state === modelData[0]
                         onPick: thxList.run(["spatial", modelData[0]])
                     }
+                }
+            }
+        }
+        // where openTHX plays: the "output" heading, and under it one full-width button per output
+        // device it can use (the openTHX app's picker), stacked, the one in use lit. Long names
+        // end in "…". Past 5 devices they page, with ‹ › like the apps list.
+        Column {
+            visible: (thxList.state === "on" || thxList.state === "off") && thxList.outputs.length > 0
+            width: parent.width
+            spacing: 6
+
+            Label {
+                text: "output"
+                color: Theme.dim
+            }
+            Column {
+                id: outFlow
+                width: parent.width
+                spacing: 4
+                Repeater {
+                    model: thxList.outputs.slice(ctl.outPage * ctl.outPer, (ctl.outPage + 1) * ctl.outPer)
+                    ThxChip {
+                        required property var modelData
+                        width: outFlow.width
+                        label: modelData
+                        maxWidth: outFlow.width
+                        picked: thxList.output === modelData
+                        onPick: thxList.run(["output", modelData])
+                    }
+                }
+            }
+            Item {
+                visible: ctl.outPages > 1
+                width: parent.width
+                height: 24
+                ThxChip {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    label: "‹"
+                    opacity: ctl.outPage > 0 ? 1 : 0.35
+                    onPick: if (ctl.outPage > 0) ctl.outPage--
+                }
+                Label {
+                    anchors.centerIn: parent
+                    text: "page " + (ctl.outPage + 1) + " of " + ctl.outPages + "  ·  " + thxList.outputs.length + " outputs"
+                    color: Theme.dim
+                }
+                ThxChip {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    label: "›"
+                    opacity: ctl.outPage < ctl.outPages - 1 ? 1 : 0.35
+                    onPick: if (ctl.outPage < ctl.outPages - 1) ctl.outPage++
                 }
             }
         }
@@ -243,8 +301,9 @@ Column {
     component ThxChip: Rectangle {
         property string label
         property bool picked: false
+        property real maxWidth: 10000
         signal pick()
-        width: Math.max(44, chipText.implicitWidth + 16)
+        width: Math.min(maxWidth, Math.max(44, chipText.implicitWidth + 16))
         height: 22
         color: picked ? Theme.alpha(Theme.accent, 0.2) : "transparent"
         border.width: 1
@@ -252,6 +311,8 @@ Column {
         Label {
             id: chipText
             anchors.centerIn: parent
+            width: Math.min(implicitWidth, parent.maxWidth - 16)
+            elide: Text.ElideRight
             text: parent.label
             color: parent.picked ? Theme.accent : Theme.fg
         }
@@ -270,6 +331,8 @@ Column {
         property string state: ""
         property var apps: []
         property var eq: ({ selected: -1, profiles: [], effects: {} })
+        property string output: ""
+        property var outputs: []
         function run(args) {
             Quickshell.execDetached([helper].concat(args));
             thxSoon.restart();
@@ -285,6 +348,8 @@ Column {
                     thxList.state = j.state || "";
                     thxList.apps = j.apps || [];
                     thxList.eq = j.eq || { selected: -1, profiles: [], effects: {} };
+                    thxList.output = j.output || "";
+                    thxList.outputs = j.outputs || [];
                 } catch (e) {
                     thxList.state = "none";
                     thxList.apps = [];
