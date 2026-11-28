@@ -308,7 +308,13 @@ PanelWindow {
         anchors.left: clock.right
         anchors.leftMargin: Theme.gap
         anchors.verticalCenter: parent.verticalCenter
-        maxWidth: centreRow.x - Theme.gap * 2 - (clock.x + clock.width + Theme.gap)
+        // Matches the left group (clock + music) to the right one (sysRow) where it can, so the space
+        // either side of the centred workspaces is equal. Not forced: it never drops below a
+        // comfortable width (a short right side, e.g. no openTHX box, leaves the bar a bit uneven
+        // instead of squeezing the title), and never runs into the centre row.
+        readonly property real comfortable: 150
+        maxWidth: Theme.snap(Math.min(centreRow.x - Theme.gap * 2 - (clock.x + clock.width + Theme.gap),
+                                      Math.max(comfortable, sysRow.width - clock.width - Theme.gap)))
     }
 
     Row {

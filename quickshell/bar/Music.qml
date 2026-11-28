@@ -16,7 +16,7 @@ Box {
     // room the bar has for it (Bar.qml); too little for a readable title: just the note
     property real maxWidth: 248
     readonly property bool cramped: maxWidth < 110
-    implicitWidth: idle || cramped ? Theme.boxHeight + 10 : Math.min(248, maxWidth)
+    implicitWidth: idle || cramped ? Theme.boxHeight + 10 : maxWidth   // Bar.qml sizes it to mirror the right side
     padding: idle || cramped ? 0 : 10
     centered: idle || cramped
 
