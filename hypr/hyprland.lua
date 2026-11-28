@@ -296,7 +296,7 @@ hl.bind(K("music", mod .. " + M"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-spe
 hl.bind(K("chat", mod .. " + C"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-special chat"))
 -- browser and system monitor: rice-special starts the window the first time, then toggles it
 hl.bind(K("browserspecial", mod .. " + SHIFT + B"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-special browser"))
-hl.bind(K("sysmon", mod .. " + grave"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-special sysmon"))
+hl.bind(K("sysmon", mod .. " + Escape"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-special sysmon"))
 
 -- System
 hl.bind(K("panel", mod .. " + X"), hl.dsp.exec_cmd(qs .. "panel toggle"))
