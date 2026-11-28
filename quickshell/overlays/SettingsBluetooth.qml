@@ -16,7 +16,7 @@ Column {
     readonly property var devices: adapter ? adapter.devices.values.filter(d => !Sys.btHidden(d)) : []
     readonly property var known: devices.filter(d => d.paired || d.bonded)
     // Unnamed devices in range are only addresses; leave them out of the list.
-    readonly property var found: devices.filter(d => !d.paired && !d.bonded && d.deviceName)
+    readonly property var found: Sys.btUnique(devices.filter(d => !d.paired && !d.bonded && d.deviceName && !Sys.btHidden(d)))
     property string selected: ""       // address of the selected paired device
     readonly property var sel: known.find(d => d.address === selected) || known[0] || null
     property bool scanned: false       // a scan was started here (stopped again when the page closes)
