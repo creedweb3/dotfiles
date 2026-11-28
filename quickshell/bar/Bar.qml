@@ -304,7 +304,14 @@ PanelWindow {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.gap
 
-        OpenThx {}
+        OpenThx {
+            id: thxBox
+            active: Popup.side === "thx"
+            onPopupRequested: bar.sideFor("thx", thxBox)
+            // where SUPER+A opens it (panel ipc thx)
+            onXChanged: if (visible) { Popup.thxX = thxBox.mapToItem(null, thxBox.width / 2, 0).x + Theme.barSide; Popup.thxScreen = bar.screen.name }
+            onVisibleChanged: if (visible) { Popup.thxX = thxBox.mapToItem(null, thxBox.width / 2, 0).x + Theme.barSide; Popup.thxScreen = bar.screen.name }
+        }
 
         SysBox {
             id: soundBox

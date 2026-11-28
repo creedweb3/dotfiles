@@ -236,7 +236,22 @@ hl.bind(K("terminal", mod .. " + T"), hl.dsp.exec_cmd(terminal))
 hl.bind(K("files", mod .. " + E"), hl.dsp.exec_cmd(files))
 hl.bind(K("browser", mod .. " + B"), hl.dsp.exec_cmd(browser))
 hl.bind(K("settings", mod .. " + S"), hl.dsp.exec_cmd(qs .. "settings toggle"))
-hl.bind(mod .. " + A", hl.dsp.exec_cmd(home .. "/.local/bin/openthx-ctl pick"))
+-- openTHX pop-up, only when openTHX is installed (openthx-ctl on PATH, as the package installs it,
+-- or the older ~/.local/bin copy); without it SUPER+A stays free.
+local function thx_ctl()
+    local p = io.popen("command -v openthx-ctl 2>/dev/null")
+    local found = p and p:read("l")
+    if p then p:close() end
+    if found and found ~= "" then return found end
+    local f = io.open(home .. "/.local/bin/openthx-ctl")
+    if f then f:close(); return home .. "/.local/bin/openthx-ctl" end
+    return nil
+end
+local thx = thx_ctl()
+if thx then
+    -- the openTHX pop-up under the bar's thx box (each app's mode, spatial on / off)
+    hl.bind(mod .. " + A", hl.dsp.exec_cmd(qs .. "panel thx"))
+end
 
 -- Windows
 hl.bind(K("close", mod .. " + Q"), hl.dsp.window.close())

@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""rice-thx: openTHX for the rice's bar pop-up, without rofi.
+
+    rice-thx status            one JSON line: {"state": ..., "apps": [...]}
+                                 state: on | off (spatial bypassed) | busy (the openTHX window holds
+                                 the control port) | none (engine not running)
+                                 apps: [{name, display, mode, modes: [[mode, label]...], active}]
+    rice-thx set <app> <mode>  set an app's mode (stereo, spatial, IMM, COM)
+    rice-thx spatial on|off    spatial audio on, or bypassed
+
+Talks to the openTHX engine's control port the same way openthx-ctl does: 127.0.0.1:47800 (or
+$OPENTHX_PORT), authenticate with profiles/control.token, read one status line, send one command.
+"""
+import json
+import os
+import socket
+import sys
+
+PORT = int(os.environ.get("OPENTHX_PORT", "47800"))
+PROFILES = os.environ.get("OPENTHX_PROFILES", os.path.expanduser("~/.config/openthx/profiles"))
+LABEL = {"IMM": "env", "COM": "comp"}
+
+
+def engine(command=None):
+    """(status dict or None, error) after authenticating; sends `command` if given."""
+    try:
+        token = open(os.path.join(PROFILES, "control.token")).read().strip()
+    except OSError:
+        token = ""
+    try:
+        s = socket.create_connection(("127.0.0.1", PORT), timeout=2)
+    except OSError:
+        return None, "none"
+    try:
+        s.sendall((json.dumps({"cmd": "auth", "token": token}) + "\n").encode())
+        f = s.makefile("r")
+        line = f.readline()
+        if not line:
+            return None, "busy"
+        if command is not None:
+            s.sendall((json.dumps(command) + "\n").encode())
+        return json.loads(line), None
+    except (OSError, ValueError):
+        return None, "busy"
+    finally:
+        s.close()
+
+
+def display(app):
+    name = app.get("game") or app.get("title") or app.get("name") or ""
+    name = name.lower()
+    return name[:-4] if name.endswith(".exe") else name
+
+
+def status():
+    st, err = engine()
+    if st is None:
+        return {"state": err, "apps": []}
+    apps = [{
+        "name": a.get("name", ""),
+        "display": display(a),
+        "mode": a.get("mode", ""),
+        "modes": [[m, LABEL.get(m, m)] for m in a.get("modes", [])],
+        "active": bool(a.get("active")),
+    } for a in st.get("apps", [])]
+    apps.sort(key=lambda a: (not a["active"], a["display"]))   # playing apps first
+    return {"state": "off" if st.get("mode") == "bypass" else "on", "apps": apps}
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] == "status":
+        print(json.dumps(status()))
+    elif args[0] == "set" and len(args) == 3:
+        engine({"cmd": "set_app_mode", "app": args[1], "mode": args[2]})
+    elif args[0] == "spatial" and len(args) == 2 and args[1] in ("on", "off"):
+        engine({"cmd": "set_mode", "mode": "openthx" if args[1] == "on" else "bypass"})
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()
