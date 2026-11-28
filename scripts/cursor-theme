@@ -22,13 +22,17 @@ FRAMES = 12
 
 # Shapes on a 64x64 canvas (the demo's viewBox).
 DART = "M20 4 L48.7 37.2 L30.6 33.1 L19.4 47.9 Z"         # paper-dart head, 20 degrees right of vertical
-IBEAM = "M22 8 L42 8 L36 14 V50 L42 56 H22 L28 50 V14 Z"
+# text: a thin stem with two crossbars, drawn as lines (the filled shape with its rounding stroke
+# was ~6px thick, too bold over text fields)
+IBEAM = "M24 10 H40 M32 10 V54 M24 54 H40"
 STAR = "M32 6 L39 25 L58 32 L39 39 L32 58 L25 39 L6 32 L25 25 Z"   # move: four dart points
 ARROW = "M6 32 L19 21 V30 H45 V21 L58 32 L45 43 V34 H19 V43 Z"     # resize, left-right
 DIAMOND = "M32 12 L52 32 L32 52 L12 32 Z"                          # busy: hollow diamond
 SMALL_DIAMOND = "M52 45 L61 54 L52 63 L43 54 Z"                    # busy badge next to the dart
 CROSS = "M32 6 V22 M32 42 V58 M6 32 H22 M42 32 H58"
 DART_HOT = (8 / 26 * 64, 1 / 26 * 64)   # the demo's hotspot (8,1) at 26 px
+# the arrow leans 12 degrees further left (a crosshair-like angle), turned about its tip so the hotspot stays put
+TILT = "rotate(-12 20 4)"
 CENTRE = (32, 32)
 
 
@@ -59,7 +63,7 @@ def shapes(accent):
     """name -> (list of SVG frames, hotspot on the 64 canvas, other names that use it)."""
     W, op = WHITE, WHITE_OPACITY
     return {
-        "default": ([svg(solid(DART, W), op)], DART_HOT,
+        "default": ([svg(solid(DART, W, TILT), op)], DART_HOT,
                     ["left_ptr", "arrow", "top_left_arrow", "left_arrow", "right_ptr", "center_ptr",
                      "context-menu", "help", "question_arrow", "whats_this", "left_ptr_help",
                      "copy", "alias", "link", "dnd-copy", "dnd-link", "dnd-ask", "dnd-none",
@@ -68,15 +72,15 @@ def shapes(accent):
                      "1081e37283d90000800003c07f3ef6bf", "6407b0e94181790501fd1e167b474872",
                      "3085a0e285430894940527032f8b26df", "640fb0e74195791501fd1ed57b41487f",
                      "a2a266d0498c3104214a47bd64ab0fc8", "b66166c04f8c3109214a4fbd64a50fc8"]),
-        "pointer": ([svg(solid(DART, accent), ACCENT_OPACITY)], DART_HOT,
+        "pointer": ([svg(solid(DART, accent, TILT), ACCENT_OPACITY)], DART_HOT,
                     ["hand", "hand1", "hand2", "pointing_hand", "grab", "openhand",
                      "9d800788f1b08800ae810202380a0822", "e29285e634086352946a0e7090d73106",
                      "5aca4d189052212118709018842178c0", "9141b49c8149039304290b508d208c40"]),
-        "text": ([svg(solid(IBEAM, W), op)], (13 / 26 * 64, 13 / 26 * 64),
+        "text": ([svg(outline(IBEAM, W, width=4), op)], (13 / 26 * 64, 13 / 26 * 64),
                  ["xterm", "ibeam", "vertical-text"]),
         "wait": ([svg(outline(DIAMOND, W, transform=spin(i)), op) for i in range(FRAMES)], CENTRE,
                  ["watch"]),
-        "progress": ([svg(solid(DART, W) + outline(SMALL_DIAMOND, W, 5, spin(i, 52, 54)), op)
+        "progress": ([svg(solid(DART, W, TILT) + outline(SMALL_DIAMOND, W, 5, spin(i, 52, 54)), op)
                       for i in range(FRAMES)], DART_HOT,
                      ["left_ptr_watch", "half-busy", "08e8e1c95fe2fc01f976f1e063a24ccd",
                       "3ecb610c1bf2410f44200f48c40d3599", "00000000000000020006000e7e9ffc3f"]),
