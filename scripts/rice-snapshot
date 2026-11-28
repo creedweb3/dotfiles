@@ -1,0 +1,62 @@
+#!/bin/bash
+# rice-snapshot: save this machine's personal rice state into the repo's personal/ folder, so
+# `./install.sh --personal` on a fresh install puts everything back exactly as it is now.
+#
+#   personal/prefs.json            Settings window choices (~/.config/rice/prefs.json)
+#   personal/deck.conf             quick panel deck commands, when changed from rice/deck.conf
+#   personal/hypr/rice-*.lua|conf  Settings > Windows / Power / Night light / Display / Shortcuts
+#                                  (rice-lock.conf is not kept: Settings writes it from prefs.json)
+#   personal/wallpaper             the current wallpaper's file name and its preset
+#   personal/apps                  optional apps (packages/apps.conf ids) installed here
+#   personal/openthx/              openTHX EQ profiles and per-app modes (no control token)
+#   personal/wireplumber/          audio rules for this PC's hardware
+#
+# Nothing secret is saved: no tokens, passwords or network names. Run it again whenever you
+# change things you want the next install to keep, then commit personal/.
+set -euo pipefail
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+out="$repo/personal"
+cfg="$HOME/.config"
+mkdir -p "$out/hypr"
+
+copy() {  # copy <source> <dest in personal/>: only files with content
+    if [ -s "$1" ]; then mkdir -p "$(dirname "$out/$2")"; cp "$1" "$out/$2"; echo "  saved $2"; else rm -f "$out/$2"; fi
+}
+
+copy "$cfg/rice/prefs.json" prefs.json
+if [ -s "$cfg/rice/deck.conf" ] && ! cmp -s "$cfg/rice/deck.conf" "$repo/rice/deck.conf"; then
+    copy "$cfg/rice/deck.conf" deck.conf
+else
+    rm -f "$out/deck.conf"
+fi
+for f in rice-settings.lua rice-keys.lua rice-monitors.lua rice-idle.conf rice-night.conf; do
+    copy "$cfg/hypr/$f" "hypr/$f"
+done
+
+# wallpaper: its file name and the preset it ships in (install.sh links that preset's symbol)
+cur=$(cat "$HOME/.cache/wall/current" 2>/dev/null || true)
+if [ -n "$cur" ]; then
+    name=$(basename "$cur")
+    preset=$(find "$repo/presets" -path "*/wallpapers/$name" -printf '%P\n' -quit | cut -d/ -f1)
+    printf 'file=%s\npreset=%s\n' "$name" "$preset" > "$out/wallpaper"
+    echo "  saved wallpaper ($name${preset:+, preset $preset})"
+fi
+
+# optional apps installed here, by their packages/apps.conf id
+apps=()
+installed=$(pacman -Qq)
+while IFS='|' read -r id src pkg _; do
+    id=${id%%#*}; id=${id//[[:space:]]/}; pkg=${pkg//[[:space:]]/}   # no spaces in ids / package names
+    [ -z "$id" ] || [ -z "$pkg" ] && continue
+    # the -bin, -git or plain build of the same app all count (tidal-hifi-git here, -bin in apps.conf)
+    base=${pkg%-bin}; base=${base%-git}
+    grep -qxE "$base(-bin|-git)?" <<< "$installed" && apps+=("$id")
+done < "$repo/packages/apps.conf"
+(IFS=,; echo "${apps[*]}") > "$out/apps"
+echo "  saved apps: $(cat "$out/apps")"
+
+copy "$cfg/openthx/profiles/eq_profiles.json" openthx/eq_profiles.json
+copy "$cfg/openthx/profiles/apps.txt" openthx/apps.txt
+copy "$cfg/wireplumber/wireplumber.conf.d/51-disable-unused-audio.conf" wireplumber/51-disable-unused-audio.conf
+
+echo "personal/ is up to date; commit it so the next install has it."

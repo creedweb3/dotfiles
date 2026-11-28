@@ -25,7 +25,8 @@ core AUR packages and any AUR apps you pick) without showing their PKGBUILDs.
 
 In a terminal it checks the system, offers the optional apps and a starting
 preset in menus, shows a summary to confirm, then installs with a progress line
-per step (full output in `~/.cache/rice-install.log`). The menus use
+per step. Each run keeps its full output in `~/.cache/rice-install/<date>.log`
+(`~/.cache/rice-install.log` points at the newest). The menus use
 [gum](https://github.com/charmbracelet/gum), installed first if missing.
 Existing configs are moved to `~/.config/rice-backup-<date>` first.
 
@@ -33,6 +34,7 @@ Existing configs are moved to `~/.config/rice-backup-<date>` first.
 |---|---|
 | `--apps=id,id` | pick optional apps by id, e.g. `--apps=brave,steam,vlc` |
 | `--all-apps` | pick every optional app |
+| `--personal` | restore your own setup saved in `personal/` (see below) |
 | `--yes` | no menus or questions (for scripts and reinstalls) |
 | `--demo` | walk through the screens without installing or changing anything |
 | `wallpaper` | start from this image instead of a preset wallpaper |
@@ -46,7 +48,9 @@ Package lists live in `packages/`:
 
 Optional apps: Brave, Vesktop (Discord), Spotify, Spicetify, Tidal, VS Code,
 Claude, Claude Code, Steam (needs the multilib repo), qBittorrent, VLC and 7-Zip.
-None are installed unless picked.
+None are installed unless picked. They install one at a time: if one fails
+(an AUR build, a signing key, a download), the others still install and the
+summary at the end says which to retry and how.
 
 SUPER+B and the browser special workspace start Brave. Without it, change
 `browser` in `hypr/hyprland.lua` (and `web:` in `~/.config/rice/deck.conf`)
@@ -54,6 +58,22 @@ to the browser you use.
 
 Other distros are not supported by the script; `packages/` lists the
 dependencies to find there.
+
+### Reinstalling your own machine
+
+`scripts/rice-snapshot` saves this machine's personal state into `personal/`:
+Settings choices, window / power / night light / display / shortcut changes,
+the wallpaper and its preset, which optional apps are installed, openTHX EQ
+profiles and app modes, and this PC's audio rules. Nothing secret (no tokens,
+passwords or network names). Run it, commit `personal/`, then on the new install:
+
+    git clone https://github.com/creedweb3/dotfiles ~/dotfiles && cd ~/dotfiles
+    ./install.sh --personal
+
+That installs the saved apps, starts from the saved wallpaper and preset, and
+puts the settings back. openTHX is installed separately (its own repo): after
+installing and opening it once, the install summary gives the one line that
+restores its EQ profiles and app modes.
 
 ## Keys
 
