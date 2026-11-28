@@ -312,9 +312,17 @@ EOT
     if [ -f "$HOME/.config/btop/btop.conf" ] && [ ! -L "$HOME/.config/btop/btop.conf" ]; then
         mkdir -p "$backup/btop"; cp "$HOME/.config/btop/btop.conf" "$backup/btop/"
     fi
-    grep -q '^color_theme' "$HOME/.config/btop/btop.conf" 2>/dev/null &&
-        sed -i 's/^color_theme.*/color_theme = "wallust"/' "$HOME/.config/btop/btop.conf" ||
-        echo 'color_theme = "wallust"' >> "$HOME/.config/btop/btop.conf"
+    # the rice's btop settings (btop/rice.conf): each key replaced or added, the rest kept
+    local key line
+    touch "$HOME/.config/btop/btop.conf"
+    while IFS= read -r line; do
+        key=${line%% =*}
+        if grep -q "^$key =" "$HOME/.config/btop/btop.conf"; then
+            KEY="$key" LINE="$line" python3 -c 'import os,re,sys;p=sys.argv[1];k=os.environ["KEY"];l=os.environ["LINE"];s=open(p).read();open(p,"w").write(re.sub("(?m)^"+re.escape(k)+r" =.*$",lambda m:l,s))' "$HOME/.config/btop/btop.conf"
+        else
+            echo "$line" >> "$HOME/.config/btop/btop.conf"
+        fi
+    done < <(grep -E '^[a-z_]+ = ' btop/rice.conf)
     install -Dm755 scripts/wall "$HOME/.local/bin/wall"
     install -Dm755 scripts/cursor-theme "$HOME/.local/bin/cursor-theme"
     install -Dm755 scripts/manga-frames "$HOME/.local/bin/manga-frames"
