@@ -28,8 +28,7 @@ Scope {
     readonly property var own: ({
         bar: ["marker", "gap", "anim", "sysic", "clock"],
         panels: ["wstyle", "rst", "ricon", "rsel", "rmatch", "mstyle", "vtex", "slook", "plook", "ntone", "pk", "depth", "sblur", "sdim"],
-        lockv: ["locker", "mfr", "mpg", "mpick", "mink", "macc", "mday", "mdt", "mhint", "mmus",
-            "mlsym", "mlday", "mldate", "mlquote", "mlmusic", "mlnotif", "mlhint"],
+        lockv: ["mday", "mdt", "mlsym", "mlday", "mldate", "mlhint", "mlgreet", "mlstatus", "mlmusic", "mlsys"],
         graphs: ["gstyle", "gs"],
         power: ["pbtn"],
         dapps: ["dterm", "dmusic", "dchat"]
@@ -45,11 +44,16 @@ Scope {
         const flag = (k, p) => "$show_" + k + " = " + (Prefs[p] === "on" ? "1" : "") + "\n"
         return "# Written by the rice settings window (Appearance > Lock screen); hyprlock.conf sources it.\n"
             + flag("sym", "mlsym") + flag("day", "mlday") + flag("date", "mldate") + flag("music", "mlmusic") + flag("hint", "mlhint")
+            + flag("greet", "mlgreet") + flag("status", "mlstatus") + flag("sys", "mlsys")
             + "$day_text = cmd[update:60000] echo \"" + day + "\"\n"
             + "$date_text = cmd[update:60000] date +'" + dateFormats[Prefs.mdt] + "' | tr '[:upper:]' '[:lower:]'\n"
-            + "$time_text = cmd[update:1000] echo \"<b>$(date +'" + (Prefs.clock === "24" ? "%H:%M" : "%-I:%M%P") + "')</b>\"\n"
+            // big time, the am / pm small and dim beside it (24 h: the time alone); "##" is a literal # in hyprlang
+            + "$time_text = cmd[update:1000] echo \"<b>$(date +'" + (Prefs.clock === "24" ? "%H:%M" : "%-I:%M") + "')</b>"
+                + (Prefs.clock === "24" ? "" : "<span size='40%' foreground='##949494'> $(date +%P)</span>") + "\"\n"
     }
     onHyprTextChanged: saveHyprlock()
+    // and once at start, so new switches (and their defaults) reach rice-lock.conf before the next lock
+    Component.onCompleted: Qt.callLater(saveHyprlock)
     function saveHyprlock() { hyprFile_.setText(hyprText) }
     FileView { id: hyprFile_; path: Quickshell.env("HOME") + "/.config/hypr/rice-lock.conf"; printErrors: false }
 

@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><title>system card · uptime options</title><style>
+:root{--fg:#ececec;--dim:#8a8a8a;--muted:#4a4a4a;font-family:"JetBrainsMono Nerd Font","JetBrains Mono",ui-monospace,monospace}
+body{margin:0;background:#060606;color:var(--fg);padding:32px}
+h1{font-size:15px;letter-spacing:4px;font-weight:500;margin:0 0 6px}
+p.lead{color:var(--dim);font-size:12px;margin:0 0 24px;max-width:900px;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:26px;max-width:1300px}
+.opt h2{font-size:12px;letter-spacing:3px;font-weight:500;margin:0 0 4px}
+.why{color:var(--dim);font-size:11px;margin:0 0 10px;line-height:1.5}
+.panel{background:#141414 radial-gradient(circle at 30% 20%,#2a2a2a,#111 70%);border:2px solid var(--muted);padding:26px 28px;display:flex;justify-content:flex-end}
+pre{margin:0;font:inherit;font-size:13px;line-height:1.7;color:var(--dim)}
+b{color:var(--fg);font-weight:500}.t{letter-spacing:.35em;font-size:10px}.g{color:var(--muted)}
+</style></head><body><h1>LOCK · SYSTEM CARD · UPTIME OPTIONS</h1><p class="lead">The bottom-right card on the lock screen, at its real size and font. Each option places uptime differently.</p><div class="grid"><div class="opt"><h2>1 · IN THE TITLE</h2><p class="why">Uptime moves up beside the title, so the card is only the four bar rows.</p><div class="panel"><pre><span class="t">SYSTEM · UP 13H 38M</span>
+cpu   <span class="g">━━━━━━━━━━</span>  <b>  3%</b>
+mem   ━<span class="g">━━━━━━━━━</span>  <b> 15%</b>
+temp  ━━━━<span class="g">━━━━━━</span>  <b> 42°</b>
+disk  ━━<span class="g">━━━━━━━━</span>  <b> 20%</b></pre></div></div><div class="opt"><h2>2 · A FIFTH ROW</h2><p class="why">Uptime as a row like the others: its bar fills over a day (13h ≈ half), value in the same column.</p><div class="panel"><pre><span class="t">SYSTEM</span>
+cpu   <span class="g">━━━━━━━━━━</span>  <b>  3%</b>
+mem   ━<span class="g">━━━━━━━━━</span>  <b> 15%</b>
+temp  ━━━━<span class="g">━━━━━━</span>  <b> 42°</b>
+disk  ━━<span class="g">━━━━━━━━</span>  <b> 20%</b>
+up    ━━━━━<span class="g">━━━━━</span>  <b>13h</b></pre></div></div><div class="opt"><h2>3 · ALIGNED, NO BAR</h2><p class="why">Its own row, label and value lined up with the columns above; a gap where the bar would be.</p><div class="panel"><pre><span class="t">SYSTEM</span>
+cpu   <span class="g">━━━━━━━━━━</span>  <b>  3%</b>
+mem   ━<span class="g">━━━━━━━━━</span>  <b> 15%</b>
+temp  ━━━━<span class="g">━━━━━━</span>  <b> 42°</b>
+disk  ━━<span class="g">━━━━━━━━</span>  <b> 20%</b>
+up                <b>13h 38m</b></pre></div></div><div class="opt"><h2>4 · FOOTER UNDER A RULE</h2><p class="why">A thin rule closes the bars; uptime sits under it as a footer, right-aligned.</p><div class="panel"><pre><span class="t">SYSTEM</span>
+cpu   <span class="g">━━━━━━━━━━</span>  <b>  3%</b>
+mem   ━<span class="g">━━━━━━━━━</span>  <b> 15%</b>
+temp  ━━━━<span class="g">━━━━━━</span>  <b> 42°</b>
+disk  ━━<span class="g">━━━━━━━━</span>  <b> 20%</b>
+<span class="g">─────────────────────</span>
+<span style="display:block;text-align:right">up <b>13h 38m</b></span></pre></div></div><div class="opt"><h2>5 · LOAD INSTEAD</h2><p class="why">Uptime leaves the card (it is in the greeting instead: “good evening, creed · up 13h”); the fifth row is system load.</p><div class="panel"><pre><span class="t">SYSTEM</span>
+cpu   <span class="g">━━━━━━━━━━</span>  <b>  3%</b>
+mem   ━<span class="g">━━━━━━━━━</span>  <b> 15%</b>
+temp  ━━━━<span class="g">━━━━━━</span>  <b> 42°</b>
+disk  ━━<span class="g">━━━━━━━━</span>  <b> 20%</b>
+load  ━<span class="g">━━━━━━━━━</span>  <b>0.31</b></pre></div></div><div class="opt"><h2>6 · CURRENT (FOR COMPARISON)</h2><p class="why">What it is now: a loose text line under the bars.</p><div class="panel"><pre><span class="t">SYSTEM</span>
+cpu   <span class="g">━━━━━━━━━━</span>  <b>  3%</b>
+mem   ━<span class="g">━━━━━━━━━</span>  <b> 15%</b>
+temp  ━━━━<span class="g">━━━━━━</span>  <b> 42°</b>
+disk  ━━<span class="g">━━━━━━━━</span>  <b> 20%</b>
+up <b>13h 38m</b></pre></div></div></div></body></html>

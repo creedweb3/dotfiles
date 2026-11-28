@@ -54,25 +54,18 @@ Singleton {
         dterm: ["kitty", ["kitty", "foot", "alacritty"]],
         dmusic: ["tidal-hifi", ["spotify", "tidal-hifi", "mpd"]],
         dchat: ["vesktop", ["vesktop", "discord", "telegram-desktop"]],
-        // lock screen (the demo's manga lock); scripts/rice-lock reads `locker` with jq
-        locker: ["quickshell", ["quickshell", "hyprlock"]],
-        mpg: ["grid", ["random", "grid", "slant", "diagonal", "shatter", "cutoff"]],
-        mfr: [56, [6, 8, 10, 12, 18, 24, 32, 40, 48, 56, 64, 72, 80]],
-        mpick: ["action", ["action", "any"]],
-        mink: ["night", ["mono", "accent", "duo", "spot", "riso", "night", "gutter", "colour"]],
-        macc: ["time", ["full", "soft", "borders", "panels", "time"]],
-        mday: ["mix", ["tag", "plain", "rule", "kanji", "mix"]],
+        // lock screen (hyprlock; Settings writes ~/.config/hypr/rice-lock.conf): day and date style,
+        // then one switch per widget
+        mday: ["mix", ["plain", "kanji", "mix"]],
         mdt: ["long", ["long", "short", "num", "iso"]],
-        mhint: ["quote", ["off", "quote", "chapter", "rule"]],
-        mmus: ["spectrum", ["line", "eq", "ticker", "wave", "spectrum", "eqtick", "spectick", "specline", "mirror",
-            "wavebar", "underwave", "wavetick", "eqline"]],
-        mlsym: ["off", ["on", "off"]],
+        mlsym: ["on", ["on", "off"]],
         mlday: ["on", ["on", "off"]],
         mldate: ["on", ["on", "off"]],
-        mlquote: ["on", ["on", "off"]],
+        mlhint: ["on", ["on", "off"]],
+        mlgreet: ["on", ["on", "off"]],
+        mlstatus: ["on", ["on", "off"]],
         mlmusic: ["on", ["on", "off"]],
-        mlnotif: ["off", ["on", "off"]],
-        mlhint: ["off", ["on", "off"]]
+        mlsys: ["on", ["on", "off"]]
     })
 
     function valid(k, v) {
@@ -182,23 +175,16 @@ Singleton {
     readonly property string dmusic: valid("dmusic", adapter.dmusic)
     readonly property string dchat: valid("dchat", adapter.dchat)
     // lock screen
-    readonly property string locker: valid("locker", adapter.locker)
-    readonly property string mpg: valid("mpg", adapter.mpg)
-    readonly property int mfr: valid("mfr", adapter.mfr)
-    readonly property string mpick: valid("mpick", adapter.mpick)
-    readonly property string mink: valid("mink", adapter.mink)
-    readonly property string macc: valid("macc", adapter.macc)
     readonly property string mday: valid("mday", adapter.mday)
     readonly property string mdt: valid("mdt", adapter.mdt)
-    readonly property string mhint: valid("mhint", adapter.mhint)
-    readonly property string mmus: valid("mmus", adapter.mmus)
     readonly property string mlsym: valid("mlsym", adapter.mlsym)
     readonly property string mlday: valid("mlday", adapter.mlday)
     readonly property string mldate: valid("mldate", adapter.mldate)
-    readonly property string mlquote: valid("mlquote", adapter.mlquote)
     readonly property string mlmusic: valid("mlmusic", adapter.mlmusic)
-    readonly property string mlnotif: valid("mlnotif", adapter.mlnotif)
     readonly property string mlhint: valid("mlhint", adapter.mlhint)
+    readonly property string mlgreet: valid("mlgreet", adapter.mlgreet)
+    readonly property string mlstatus: valid("mlstatus", adapter.mlstatus)
+    readonly property string mlsys: valid("mlsys", adapter.mlsys)
 
     // derived
     readonly property bool scrim: depth === "scrim" || depth === "both"
@@ -263,24 +249,17 @@ Singleton {
             property string dterm: "kitty"
             property string dmusic: "tidal-hifi"
             property string dchat: "vesktop"
-            property string locker: "quickshell"
-            property string mpg: "grid"
-            property int mfr: 56
-            property string mpick: "action"
-            property string mink: "night"
-            property string macc: "time"
             property string mday: "mix"
             property string mdt: "long"
             property string clock: "12"
-            property string mhint: "quote"
-            property string mmus: "spectrum"
-            property string mlsym: "off"
+            property string mlsym: "on"
             property string mlday: "on"
             property string mldate: "on"
-            property string mlquote: "on"
             property string mlmusic: "on"
-            property string mlnotif: "off"
-            property string mlhint: "off"
+            property string mlhint: "on"
+            property string mlgreet: "on"
+            property string mlstatus: "on"
+            property string mlsys: "on"
         }
     }
 }
