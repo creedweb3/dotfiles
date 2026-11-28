@@ -13,7 +13,9 @@ Singleton {
     property string tab: "dash"      // quick panel tab: dash, media, system
     property real playerRight: 0     // mini player: right edge of the bar's music box, in screen pixels
 
-    property string side: ""         // "", "nc", "sound", "bt" or "wifi"
+    property string side: ""         // "", "nc", "sound", "bt", "wifi" or "thx"
+    property real thxX: 0            // centre of the bar's openTHX box, for SUPER+A (panel ipc thx)
+    property string thxScreen: ""
     property real sideX: 0           // small pop-ups: centre of the bar icon they belong to, in screen pixels
     property string sideScreen: ""   // name of the screen whose bar opened it
     // still on screen (open, or playing its closing animation): the bar stays above them till then

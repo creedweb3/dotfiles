@@ -143,6 +143,15 @@ Singleton {
         }
     }
 
+    // Where openthx-ctl is: on PATH (the openTHX package puts it in /usr/bin) or the older
+    // ~/.local/bin install; "" when openTHX is not installed, so nothing tries to run it.
+    property string thxCtl: ""
+    Process {
+        running: true
+        command: ["sh", "-c", "command -v openthx-ctl || { [ -x \"$HOME/.local/bin/openthx-ctl\" ] && echo \"$HOME/.local/bin/openthx-ctl\"; }"]
+        stdout: StdioCollector { onStreamFinished: root.thxCtl = this.text.trim() }
+    }
+
     // Live window-grid values from Hyprland: at start, after rice-settings.lua changes, and on request
     // (rice-gapcheck --watch calls `theme sync` when it sees the shell out of step).
     function syncHypr() { hyprProc.running = true }

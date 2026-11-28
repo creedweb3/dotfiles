@@ -142,6 +142,10 @@ PanelWindow {
         function close(): void {
             Popup.close();
         }
+        // the openTHX pop-up under its bar box (SUPER+A)
+        function thx(): void {
+            Popup.toggleSide("thx", Popup.thxX, Popup.thxScreen);
+        }
         // open the quick panel on its media tab
         function media(): void {
             Popup.open("panel", "media");

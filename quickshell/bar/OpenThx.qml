@@ -4,13 +4,15 @@ import Quickshell.Io
 import "../common"
 
 // openTHX: the playing app's sound mode, from `openthx-ctl bar` (JSON: text, tooltip, class).
-// Click cycles the mode, right click picks any app's mode, middle click turns spatial on/off.
+// Left or right click opens the openTHX pop-up under it (each app's mode, spatial on / off;
+// panel/SysPopup.qml), middle click turns spatial on/off.
 // Hidden when openthx-ctl is not installed.
 Box {
     id: root
 
-    readonly property string ctl: Theme.home + "/.local/bin/openthx-ctl"
+    readonly property string ctl: Theme.thxCtl   // "" when openTHX is not installed
     property string text: ""
+    signal popupRequested()   // Bar.qml opens the pop-up under this box
 
     visible: text !== ""
 
@@ -33,7 +35,7 @@ Box {
     }
 
     Timer {
-        running: true
+        running: root.ctl !== ""
         repeat: true
         triggeredOnStart: true
         interval: 5000
@@ -51,5 +53,5 @@ Box {
         onTriggered: if (!poll.running) poll.running = true
     }
 
-    onClicked: m => run(m.button === Qt.RightButton ? "pick" : m.button === Qt.MiddleButton ? "toggle" : "cycle")
+    onClicked: m => m.button === Qt.MiddleButton ? run("toggle") : root.popupRequested()
 }

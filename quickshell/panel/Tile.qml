@@ -9,6 +9,7 @@ Rectangle {
     property string label
     property string sub
     property bool on: false
+    property bool iconFilled: false   // solid icon instead of an outline (the Focus moon)
 
     signal clicked
 
@@ -32,6 +33,7 @@ Rectangle {
             path: root.icon
             size: 18
             stroke: 1.7
+            filled: root.iconFilled
             color: root.on ? Theme.accent : Theme.fg
         }
         Label {

@@ -98,6 +98,7 @@ Column {
             Tile {
                 width: parent.cell
                 icon: Icons.moon
+                iconFilled: true   // solid, like the do-not-disturb moon on the bar
                 label: "Focus"
                 sub: Notifs.dnd ? "no alerts" : "off"
                 on: Notifs.dnd

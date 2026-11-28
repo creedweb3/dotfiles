@@ -10,6 +10,7 @@ import "../overlays/SettingsNetCli.js" as Cli
 //   sound  volume, the output devices (click one to use it), openTHX spatial on / off
 //   bt     on / off, then the paired devices (click to connect or disconnect)
 //   wifi   on / off, then the networks in range (click a saved or open one to join)
+//   thx    openTHX: spatial on / off, then each app it knows with a button per mode (scripts/rice-thx)
 // "more settings" opens the matching Settings page.
 Rectangle {
     id: root
@@ -108,6 +109,85 @@ Rectangle {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: if (!parent.picked) thx.toggle()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- openTHX (the bar's thx box)
+        Card {
+            visible: root.kind === "thx"
+            width: parent.width
+            title: "openTHX"
+
+            Label {
+                visible: thxList.state === "none" || thxList.state === "busy"
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: thxList.state === "none" ? "the openTHX engine is not running" : "the openTHX window is open: change modes there"
+                color: Theme.dim
+            }
+            Item {
+                visible: thxList.state === "on" || thxList.state === "off"
+                width: parent.width
+                height: 22
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "spatial audio"
+                    color: Theme.dim
+                }
+                Row {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 4
+                    Repeater {
+                        model: [["on", "on"], ["off", "off"]]
+                        ThxChip {
+                            required property var modelData
+                            label: modelData[1]
+                            picked: thxList.state === modelData[0]
+                            onPick: thxList.run(["spatial", modelData[0]])
+                        }
+                    }
+                }
+            }
+        }
+
+        Card {
+            visible: root.kind === "thx" && thxList.apps.length > 0
+            width: parent.width
+            title: "apps"
+
+            Repeater {
+                model: root.kind === "thx" ? thxList.apps : []
+
+                Item {
+                    required property var modelData
+                    width: parent.width
+                    height: 24
+
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - modes.width - 8
+                        elide: Text.ElideRight
+                        text: parent.modelData.display + (parent.modelData.active ? "  ♪" : "")
+                    }
+                    Row {
+                        id: modes
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
+                        opacity: thxList.state === "off" ? 0.45 : 1   // modes do nothing while spatial is off
+                        Repeater {
+                            model: modes.parent.modelData.modes
+                            ThxChip {
+                                required property var modelData
+                                label: modelData[1]
+                                picked: modes.parent.modelData.mode === modelData[0]
+                                onPick: thxList.run(["set", modes.parent.modelData.name, modelData[0]])
                             }
                         }
                     }
@@ -324,7 +404,7 @@ Rectangle {
     QtObject {
         id: thx
 
-        readonly property string ctl: Theme.home + "/.local/bin/openthx-ctl"
+        readonly property string ctl: Theme.thxCtl   // "" when openTHX is not installed
         property string state: ""
 
         function toggle() {
@@ -335,7 +415,7 @@ Rectangle {
 
     Process {
         id: thxPoll
-        running: root.kind === "sound"
+        running: root.kind === "sound" && thx.ctl !== ""
         command: [thx.ctl, "bar"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -347,6 +427,70 @@ Rectangle {
                 }
             }
         }
+    }
+
+    // openTHX pop-up: the engine's apps and modes, read every second while it is open
+    component ThxChip: Rectangle {
+        property string label
+        property bool picked: false
+        signal pick()
+        width: Math.max(44, chipText.implicitWidth + 16)
+        height: 22
+        color: picked ? Theme.alpha(Theme.accent, 0.2) : "transparent"
+        border.width: 1
+        border.color: picked ? Theme.accent : chipMouse.containsMouse ? Theme.fg : Theme.muted
+        Label {
+            id: chipText
+            anchors.centerIn: parent
+            text: parent.label
+            color: parent.picked ? Theme.accent : Theme.fg
+        }
+        MouseArea {
+            id: chipMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: if (!parent.picked) parent.pick()
+        }
+    }
+
+    QtObject {
+        id: thxList
+        readonly property string helper: Theme.home + "/.local/bin/rice-thx"
+        property string state: ""
+        property var apps: []
+        function run(args) {
+            Quickshell.execDetached([helper].concat(args));
+            thxSoon.restart();
+        }
+    }
+    Process {
+        id: thxRead
+        command: [thxList.helper, "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const j = JSON.parse(text);
+                    thxList.state = j.state || "";
+                    thxList.apps = j.apps || [];
+                } catch (e) {
+                    thxList.state = "none";
+                    thxList.apps = [];
+                }
+            }
+        }
+    }
+    Timer {
+        running: root.kind === "thx"
+        repeat: true
+        triggeredOnStart: true
+        interval: 1000
+        onTriggered: if (!thxRead.running) thxRead.running = true
+    }
+    Timer {
+        id: thxSoon
+        interval: 250   // re-read right after a click, so the chip lights up at once
+        onTriggered: if (!thxRead.running) thxRead.running = true
     }
 
     Timer {
