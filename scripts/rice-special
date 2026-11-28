@@ -26,9 +26,9 @@ esac
 
 if ! hyprctl clients -j | jq -e --arg c "$cls" 'any(.[]; .class | test($c))' >/dev/null; then
     start
-    # wait (up to 5 s) for the window, so the toggle below shows it
+    # wait (up to 20 s) for the window: a cold Brave start on the hard drive takes over 10 s, so the toggle below shows it
     i=0
-    while [ $i -lt 25 ] && ! hyprctl clients -j | jq -e --arg c "$cls" 'any(.[]; .class | test($c))' >/dev/null; do
+    while [ $i -lt 100 ] && ! hyprctl clients -j | jq -e --arg c "$cls" 'any(.[]; .class | test($c))' >/dev/null; do
         sleep 0.2
         i=$((i + 1))
     done
