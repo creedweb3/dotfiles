@@ -318,13 +318,21 @@ PanelWindow {
         spacing: Theme.gap
 
 
-        SysBox {
-            id: soundBox
-            // where SUPER+A opens the sound pop-up (openTHX's controls are in it; panel ipc thx)
-            function markThx() { Popup.thxX = soundBox.mapToItem(null, soundBox.width / 2, 0).x + Theme.barSide; Popup.thxScreen = bar.screen.name }
+        // openTHX: its own box and pop-up (spatial, apps, EQ); hidden when openTHX is not installed
+        OpenThx {
+            id: thxBox
+            active: Popup.side === "thx"
+            onPopupRequested: bar.sideFor("thx", thxBox)
+            // where SUPER+A opens it (panel ipc thx)
+            function markThx() { Popup.thxX = thxBox.mapToItem(null, thxBox.width / 2, 0).x + Theme.barSide; Popup.thxScreen = bar.screen.name }
             onXChanged: markThx()
             onWidthChanged: markThx()
+            onVisibleChanged: if (visible) Qt.callLater(markThx)
             Component.onCompleted: Qt.callLater(markThx)
+        }
+
+        SysBox {
+            id: soundBox
             active: Popup.side === "sound"
             icon: Icons.volume(Sys.volume, Sys.muted)
             value: Sys.muted || Sys.volume === 0 ? "muted" : Sys.volume + "%"

@@ -208,19 +208,17 @@ Column {
         }
     }
 
-    // openTHX: the same controls as the sound pop-up (panel/ThxControls.qml), when it is installed
-    SetCard {
+    // openTHX: the same three boxes as the bar's thx pop-up (panel/ThxControls.qml), when installed
+    ThxControls {
         visible: page.kind === "out" && Theme.thxCtl !== ""
-        title: "openTHX"
-        ThxControls {
-            width: parent.width
-            heading: false   // the card's own title says openTHX
-            active: page.visible && page.kind === "out" && Theme.thxCtl !== ""
-        }
-        SettingsNetButton {
-            text: "openTHX"   // opens its window; "open openTHX" read twice
-            onClicked: Quickshell.execDetached(["openthx"])
-        }
+        width: parent.width
+        active: page.visible && page.kind === "out" && Theme.thxCtl !== ""
+        boxed: true
+    }
+    SettingsNetButton {
+        visible: page.kind === "out" && Theme.thxCtl !== ""
+        text: "openTHX"
+        onClicked: Quickshell.execDetached(["openthx"])
     }
 
     SetCard {

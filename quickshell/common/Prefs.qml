@@ -52,7 +52,7 @@ Singleton {
         pbtn: ["menu", ["menu", "off", "sleep", "nothing"]],
         // default apps the launcher's >music / >chat and SUPER+T start (Settings > Default apps)
         dterm: ["kitty", ["kitty", "foot", "alacritty"]],
-        dmusic: ["spotify", ["spotify", "tidal-hifi", "mpd"]],
+        dmusic: ["tidal-hifi", ["spotify", "tidal-hifi", "mpd"]],
         dchat: ["vesktop", ["vesktop", "discord", "telegram-desktop"]],
         // lock screen (the demo's manga lock); scripts/rice-lock reads `locker` with jq
         locker: ["quickshell", ["quickshell", "hyprlock"]],
@@ -261,7 +261,7 @@ Singleton {
             property int gs: 85
             property string pbtn: "menu"
             property string dterm: "kitty"
-            property string dmusic: "spotify"
+            property string dmusic: "tidal-hifi"
             property string dchat: "vesktop"
             property string locker: "quickshell"
             property string mpg: "grid"

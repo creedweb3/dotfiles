@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""rice-prewarm [--list]: read your main apps into RAM after login, so their first launch is fast.
+
+The system lives on a spinning hard drive: an app's first launch reads its program and dozens of
+libraries from scattered places on the disk, which takes seconds. Once read, Linux keeps the files
+in RAM (the page cache), so later launches are quick. This does that reading ahead of time.
+
+For each app below: its install folder, the shared libraries its main program loads (ldd), and its
+profile folder (settings, logins, the caches it reads at start). Files are read in on-disk order
+(sorted by inode) so the drive head moves as little as possible, at idle I/O priority so anything
+you do goes first. Files over 300 MB are skipped (not read at launch).
+Autostarted from hyprland.lua; --list prints what it would read and the total, without reading.
+"""
+import glob
+import os
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+# app: (install folders, main programs for ldd, profile folders)
+APPS = {
+    "brave": (["/opt/brave-bin"], ["/opt/brave-bin/brave"], [HOME + "/.config/BraveSoftware"]),
+    "tidal": (["/opt/tidal-hifi"], ["/opt/tidal-hifi/tidal-hifi"], [HOME + "/.config/tidal-hifi"]),
+    "spotify": ([HOME + "/.local/share/spotify-launcher/install/usr/share/spotify", "/usr/bin/spotify-launcher"],
+                [HOME + "/.local/share/spotify-launcher/install/usr/share/spotify/spotify"],
+                [HOME + "/.config/spotify", HOME + "/.cache/spotify"]),
+    "discord (vesktop)": (["/opt/vesktop"], ["/opt/vesktop/vesktop"], [HOME + "/.config/vesktop"]),
+    "claude": (["/usr/lib/claude-desktop"], glob.glob("/usr/lib/claude-desktop/**/electron", recursive=True)[:1],
+               [HOME + "/.config/Claude"]),
+}
+MAX_FILE = 300 * 1024 * 1024
+
+
+def libs(program):
+    """Shared libraries a program loads, resolved by ldd."""
+    if not os.path.exists(program):
+        return []
+    try:
+        out = subprocess.run(["ldd", program], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    found = []
+    for line in out.splitlines():
+        parts = line.split("=>")
+        path = (parts[1] if len(parts) > 1 else parts[0]).strip().split(" ")[0]
+        if path.startswith("/") and os.path.isfile(path):
+            found.append(os.path.realpath(path))
+    return found
+
+
+def files_in(path):
+    if os.path.isfile(path):
+        yield path
+        return
+    for root, dirs, names in os.walk(path):
+        for n in names:
+            yield os.path.join(root, n)
+
+
+def collect():
+    seen, items = set(), []
+    for app, (installs, programs, profiles) in APPS.items():
+        paths = []
+        for d in installs + profiles:
+            paths.extend(files_in(d))
+        for prog in programs:
+            paths.extend(libs(prog))
+        for p in paths:
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            if not os.path.isfile(p) or st.st_size == 0 or st.st_size > MAX_FILE:
+                continue
+            key = (st.st_dev, st.st_ino)
+            if key in seen:
+                continue
+            seen.add(key)
+            items.append((st.st_dev, st.st_ino, st.st_size, p, app))
+    items.sort()   # on-disk order: inode numbers roughly follow placement on ext4
+    return items
+
+
+def main():
+    items = collect()
+    total = sum(i[2] for i in items)
+    if "--list" in sys.argv:
+        per = {}
+        for *_, size, _, app in items:
+            per[app] = per.get(app, 0) + size
+        for app, size in per.items():
+            print(f"{app:<20} {size / 2**20:7.0f} MB")
+        print(f"{'total':<20} {total / 2**20:7.0f} MB in {len(items)} files")
+        return
+    try:
+        os.nice(19)
+        # idle I/O class: only uses the disk when nothing else wants it
+        subprocess.run(["ionice", "-c", "3", "-p", str(os.getpid())], check=False)
+    except OSError:
+        pass
+    buf = bytearray(1 << 20)
+    for *_, size, path, _ in items:
+        try:
+            with open(path, "rb", buffering=0) as f:
+                while f.readinto(buf):
+                    pass
+        except OSError:
+            continue
+
+
+if __name__ == "__main__":
+    main()

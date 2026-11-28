@@ -1,6 +1,6 @@
 #!/bin/sh
 # rice-special browser|sysmon|music|chat: show or hide a special workspace, starting its app the first time.
-#   music    Spotify, else Tidal (whichever is installed); chat  Vesktop, else Discord / Telegram
+#   music    Settings > Default apps > music (Tidal by default), else whichever is installed; chat  Vesktop, else Discord / Telegram
 # hyprland.lua sends windows of class rice-browser / rice-sysmon to special:browser / special:sysmon.
 #   browser  Brave in its own profile (~/.local/share/rice-browser), so it is a separate process
 #            whose window keeps the rice-browser class; the normal browser (SUPER+B) is untouched.
@@ -13,7 +13,12 @@ case $name in
     sysmon)  cls='^rice-sysmon$'
              start() { setsid -f kitty --class rice-sysmon -e btop >/dev/null 2>&1; } ;;
     music)   cls='^(Spotify|spotify|tidal-hifi|TIDAL|rice-music)$'
-             start() { for a in spotify-launcher spotify tidal-hifi; do command -v $a >/dev/null && { setsid -f $a >/dev/null 2>&1; return; }; done; } ;;
+             # Settings > Default apps > music first (Tidal by default), then whichever is installed
+             start() {
+                 pick=$(jq -r '.dmusic // "tidal-hifi"' "$HOME/.config/rice/prefs.json" 2>/dev/null)
+                 [ "$pick" = spotify ] && pick=spotify-launcher
+                 for a in "$pick" tidal-hifi spotify-launcher spotify; do command -v "$a" >/dev/null && { setsid -f "$a" >/dev/null 2>&1; return; }; done
+             } ;;
     chat)    cls='^(vesktop|discord|org\.telegram\.desktop|telegram-desktop)$'
              start() { for a in vesktop discord telegram-desktop; do command -v $a >/dev/null && { setsid -f $a >/dev/null 2>&1; return; }; done; } ;;
     *) echo "usage: rice-special browser|sysmon|music|chat" >&2; exit 2 ;;
