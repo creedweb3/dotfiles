@@ -123,13 +123,18 @@ Rectangle {
 
                 ListRow {
                     required property var modelData
+                    // Bluetooth says connected once the radio link is up; headphones and speakers
+                    // only play a few seconds later, when their sound output (bluez_output.<address>)
+                    // appears. Until then the row keeps saying "connecting…".
+                    readonly property bool audio: /^audio/.test(modelData.icon || "")
+                    readonly property bool ready: !audio || Pipewire.nodes.values.some(n => (n.name || "").indexOf(modelData.address.replace(/:/g, "_")) >= 0)
                     width: parent.width
                     name: modelData.name || modelData.deviceName
-                    detail: modelData.state === BluetoothDeviceState.Connecting ? "connecting…"
+                    detail: modelData.state === BluetoothDeviceState.Connecting || (modelData.connected && !ready) ? "connecting…"
                         : modelData.state === BluetoothDeviceState.Disconnecting ? "disconnecting…"
                         : modelData.connected ? "connected" + (modelData.batteryAvailable ? " · " + Math.round(modelData.battery * 100) + "%" : "")
                         : "paired"
-                    on: modelData.connected
+                    on: modelData.connected && ready
                     onClicked: modelData.connected ? modelData.disconnect() : modelData.connect()
                 }
             }
@@ -144,7 +149,7 @@ Rectangle {
 
             readonly property bool scanning: Sys.btAdapter !== null && Sys.btAdapter.discovering
             // unnamed devices in range are only addresses (mostly phones' and TVs' beacons): left out
-            readonly property var found: Sys.btAdapter ? Sys.btAdapter.devices.values.filter(d => !d.paired && !d.bonded && d.deviceName && !Sys.btHidden(d)) : []
+            readonly property var found: Sys.btAdapter ? Sys.btUnique(Sys.btAdapter.devices.values.filter(d => !d.paired && !d.bonded && d.deviceName && !Sys.btHidden(d))) : []
 
             function scan(on) {
                 if (!Sys.btAdapter)
@@ -159,12 +164,27 @@ Rectangle {
                 onTriggered: btNew.scan(false)
             }
 
-            ListRow {
-                width: parent.width
-                name: btNew.scanning ? "looking for devices…" : "scan for devices"
-                detail: btNew.scanning ? "stop" : "put headphones in pairing mode first"
-                on: btNew.scanning
-                onClicked: btNew.scan(!btNew.scanning)
+            // an outlined button like "more settings"; lit in the accent while scanning
+            Rectangle {
+                width: scanLabel.implicitWidth + 24
+                height: 28
+                color: "transparent"
+                border.width: 1
+                border.color: btNew.scanning || scanMouse.containsMouse ? Theme.accent : Theme.muted
+
+                Label {
+                    id: scanLabel
+                    anchors.centerIn: parent
+                    text: btNew.scanning ? "scanning… stop" : "scan for devices"
+                    color: btNew.scanning || scanMouse.containsMouse ? Theme.accent : Theme.fg
+                }
+                MouseArea {
+                    id: scanMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: btNew.scan(!btNew.scanning)
+                }
             }
 
             Repeater {

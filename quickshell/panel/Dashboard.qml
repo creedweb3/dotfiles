@@ -55,12 +55,12 @@ Column {
                 anchors.bottom: parent.bottom
                 Label {
                     anchors.right: parent.right
-                    text: Qt.formatDate(clock.date, "dddd d MMMM")
+                    text: "up " + Stats.fmtUptime(Stats.uptime)
                     color: Theme.dim
                 }
                 Label {
                     anchors.right: parent.right
-                    text: "up " + Stats.fmtUptime(Stats.uptime)
+                    text: Qt.formatDate(clock.date, "dddd d MMMM")
                     color: Theme.dim
                 }
             }
