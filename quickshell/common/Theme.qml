@@ -79,6 +79,13 @@ Singleton {
     readonly property real barTop: snap(winGapsOut / uiScale)
     // in line with the windows: gaps_out in shell units (the ui scale is cancelled out)
     readonly property real barSide: snap(winGapsOut / uiScale)
+    // Inside panels and pop-ups, the same spacing as the windows: gaps_out from the panel's edge to
+    // its cards, and the space between two windows (2 x gaps_in) between cards.
+    readonly property real padOut: snap(winGapsOut / uiScale)
+    readonly property real cardGap: snap(2 * winGapsIn / uiScale)
+    // the padding as placed: inside a panel's outline (window-border wide), so the empty space from
+    // the border line to the content is exactly padOut, the border not counted (as rice-gapcheck measures)
+    readonly property real inset: border + padOut
     // Shell size (rice-shell sets QT_SCALE_FACTOR from Settings > Bar > ui size). Everything here is in
     // scaled pixels, but Hyprland's gaps are not, so they shrink by this factor in shell units.
     readonly property real uiScale: Number(Quickshell.env("QT_SCALE_FACTOR")) || 1

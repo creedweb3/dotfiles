@@ -10,7 +10,7 @@ import "../common"
 Column {
     id: root
 
-    spacing: 10
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property string file: Quickshell.env("HOME") + "/.config/rice/deck.conf"
     // [key, label, toggle, icon]: icon paths from the demo (24 x 24 grid)

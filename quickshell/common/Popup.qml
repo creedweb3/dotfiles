@@ -14,6 +14,9 @@ Singleton {
     property real playerRight: 0     // mini player: right edge of the bar's music box, in screen pixels
 
     property string side: ""         // "", "nc", "sound", "bt", "wifi" or "thx"
+    // open full-screen overlays that keep the bar above them (OverlayWindow.raiseBar): the bar rises
+    // over their dim, as it does for the quick panel
+    property int overlays: 0
     property real thxX: 0            // centre of the bar's openTHX box, for SUPER+A (panel ipc thx)
     property string thxScreen: ""
     property real sideX: 0           // small pop-ups: centre of the bar icon they belong to, in screen pixels

@@ -108,6 +108,7 @@ Scope {
     OverlayWindow {
         id: win
         name: "settings"
+        raiseBar: true   // the bar stays on top
         dim: 0.25
         onDismissed: root.hide()
 
@@ -126,7 +127,7 @@ Scope {
             MouseArea { anchors.fill: parent; onClicked: frame.forceActiveFocus() }
 
             RowLayout {
-                anchors { fill: parent; margins: 1 }
+                anchors { fill: parent; margins: Theme.border }   // inside the outline, so the page padding is measured from the line
                 spacing: 0
 
                 ColumnLayout {
@@ -195,14 +196,15 @@ Scope {
                     id: body
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    contentHeight: pageCol.implicitHeight + 36
+                    contentHeight: pageCol.implicitHeight + 2 * Theme.padOut
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     Column {
                         id: pageCol
-                        x: 22; y: 18
-                        width: body.width - 44
-                        spacing: 12
+                        // global spacing (Theme): the same gap on all four sides of the page
+                        x: Theme.padOut; y: Theme.padOut
+                        width: body.width - 2 * Theme.padOut
+                        spacing: Theme.cardGap
                         Loader {
                             id: pageLoader
                             width: parent.width

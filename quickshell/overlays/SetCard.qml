@@ -36,14 +36,14 @@ Item {
         id: box
         y: card.tab ? 19 : 0
         width: parent.width
-        height: col.implicitHeight + 28
+        height: col.implicitHeight + 2 * Theme.padOut
         color: card.look === "plain" ? "transparent" : Ui.alpha(Theme.fg, card.look === "soft" ? 0.06 : card.look === "tab" ? 0.05 : 0.03)
         border.color: card.look === "lined" ? Theme.muted : "transparent"
 
         Column {
             id: col
-            x: 14; y: 14
-            width: parent.width - 28
+            x: Theme.padOut; y: Theme.padOut
+            width: parent.width - 2 * Theme.padOut
             spacing: 6
             Item {
                 width: parent.width

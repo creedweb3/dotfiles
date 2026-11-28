@@ -7,13 +7,20 @@
                                  apps: [{name, display, mode, modes: [[mode, label]...], active}]
     rice-thx set <app> <mode>  set an app's mode (stereo, spatial, IMM, COM)
     rice-thx spatial on|off    spatial audio on, or bypassed
+    rice-thx eq <index>        switch to EQ profile <index> (its 10 bands and 3 effects), as the
+                               openTHX app's Global EQ list does, and remember the choice there
+    rice-thx effect <bass|norm|vocal> <on|off|10..100>
+                               one effect's switch or level; like the app's knobs, the change is
+                               kept in the selected profile too
 
 Talks to the openTHX engine's control port the same way openthx-ctl does: 127.0.0.1:47800 (or
 $OPENTHX_PORT), authenticate with profiles/control.token, read one status line, send one command.
 """
+import base64
 import json
 import os
 import socket
+import struct
 import sys
 
 PORT = int(os.environ.get("OPENTHX_PORT", "47800"))
@@ -30,7 +37,9 @@ def engine(command=None):
     try:
         s = socket.create_connection(("127.0.0.1", PORT), timeout=2)
     except OSError:
-        return None, "none"
+        # The engine serves one client at a time (engine/core/control.cpp) and queues just one more:
+        # a refused connection while the engine process runs means the openTHX window has it.
+        return None, "busy" if engine_running() else "none"
     try:
         s.sendall((json.dumps({"cmd": "auth", "token": token}) + "\n").encode())
         f = s.makefile("r")
@@ -46,6 +55,321 @@ def engine(command=None):
         s.close()
 
 
+# ---- EQ profiles: a port of the openTHX app's pb.dart, settings.dart and eq_profiles.dart ----
+# The profile list is the app's own file; missing, the app shows Razer's defaults, and so do we.
+EQ_FILE = os.path.join(PROFILES, "eq_profiles.json")
+BAND_CENTERS = [37.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0]
+DEFAULT_PROFILES = [
+    ("Default", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], True),
+    ("Game", [3, 4, 5, 0, 0, 0, 4, 3, 4, 2], True),
+    ("Movie", [3, 3, 3, 1, 4, 3, 3, 1, 3, 3], True),
+    ("Music", [4, 4, 4, 0, 0, 1, 2, 3, 4, 0], True),
+    ("Custom 1", [0] * 10, False),
+]
+EFFECT_KEYS = ("bassBoost", "soundNormalization", "voiceClarity")
+
+
+def eq_store():
+    try:
+        j = json.load(open(EQ_FILE))
+        profiles = j["profiles"]
+        if profiles:
+            sel = j.get("selectedIndex", 0)
+            return {"selectedIndex": max(0, min(sel if isinstance(sel, int) else 0, len(profiles) - 1)), "profiles": profiles}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    eff = {"value": 55, "isEnabled": False}
+    return {"selectedIndex": 0, "profiles": [
+        dict(name=n, builtIn=b, bands=list(g), **{k: dict(eff) for k in EFFECT_KEYS}) for n, g, b in DEFAULT_PROFILES]}
+
+
+def _varint(b, i):
+    shift = value = 0
+    while i < len(b) and shift < 64:
+        byte = b[i]; i += 1
+        value |= (byte & 0x7F) << shift
+        if not byte & 0x80:
+            return value, i
+        shift += 7
+    return 0, -1
+
+
+def pb_parse(b):
+    """[[tag, wire, value]]; stops at the first malformed field (THX buffers carry leftover memory)."""
+    out, i = [], 0
+    while i < len(b):
+        key, j = _varint(b, i)
+        if j < 0:
+            break
+        tag, wire = key >> 3, key & 7
+        if tag <= 0 or tag >= 1 << 29:
+            break
+        if wire == 0:
+            v, j2 = _varint(b, j)
+            if j2 < 0:
+                break
+            out.append([tag, 0, v]); i = j2
+        elif wire == 1:
+            if j + 8 > len(b):
+                break
+            out.append([tag, 1, bytes(b[j:j + 8])]); i = j + 8
+        elif wire == 2:
+            n, j2 = _varint(b, j)
+            if j2 < 0 or n > len(b) - j2:
+                break
+            out.append([tag, 2, bytes(b[j2:j2 + n])]); i = j2 + n
+        elif wire == 5:
+            if j + 4 > len(b):
+                break
+            out.append([tag, 5, bytes(b[j:j + 4])]); i = j + 4
+        else:
+            break
+    return out
+
+
+def pb_bytes(fields):
+    out = bytearray()
+    def varint(v):
+        v &= (1 << 64) - 1
+        while v & ~0x7F:
+            out.append((v & 0x7F) | 0x80); v >>= 7
+        out.append(v)
+    for tag, wire, v in fields:
+        varint(tag << 3 | wire)
+        if wire == 0:
+            varint(v)
+        elif wire == 2:
+            data = pb_bytes(v) if isinstance(v, list) else v
+            varint(len(data)); out += data
+        else:
+            out += v
+    return bytes(out)
+
+
+def pb_msg(fields, tag, create=False):
+    """Sub-message `tag`, parsed in place so edits are written back."""
+    for f in fields:
+        if f[0] == tag and f[1] == 2:
+            if not isinstance(f[2], list):
+                f[2] = pb_parse(f[2])
+            return f[2]
+    if not create:
+        return None
+    m = []
+    fields.append([tag, 2, m])
+    return m
+
+
+def pb_put(fields, tag, wire, v):
+    for f in fields:
+        if f[0] == tag:
+            f[1], f[2] = wire, v
+            return
+    fields.append([tag, wire, v])
+
+
+def pb_float(fields, tag, v):
+    pb_put(fields, tag, 5, struct.pack("<f", v))
+
+
+def pb_set_msgs(fields, tag, items):
+    at = next((i for i, f in enumerate(fields) if f[0] == tag), len(fields))
+    rest = [f for f in fields if f[0] != tag]
+    at = min(at, len(rest))
+    fields[:] = rest[:at] + [[tag, 2, m] for m in items] + rest[at:]
+
+
+# settings.dart field numbers
+GLOBAL, EQ_ENABLED, EQ_BAND, BASS_ON, BASS_LEVEL, NORM_ON, NORM_LEVEL = 8, 1, 2, 4, 5, 8, 9
+CENTER, GAIN = 1, 2
+VOICE_ENABLED, VOICE_ON, VOICE_LEVEL = 1, 2, 3
+
+
+def apply_profile(stream, device, comm, prof):
+    """EqProfile.applyTo: bands into every global_settings, effects as the app writes them."""
+    globals_ = [pb_msg(stream, GLOBAL, True)] + ([pb_msg(device, GLOBAL, True)] if device else [])
+    bands = [int(round(b)) for b in prof.get("bands", [0] * 10)][:10] + [0] * 10
+    eff = {k: prof.get(k) or {"value": 55, "isEnabled": False} for k in EFFECT_KEYS}
+    for g in globals_:
+        pb_put(g, EQ_ENABLED, 0, 1)
+        pb_set_msgs(g, EQ_BAND, [[[CENTER, 5, struct.pack("<f", BAND_CENTERS[i])],
+                                  [GAIN, 5, struct.pack("<f", float(max(-12, min(12, bands[i]))))]] for i in range(10)])
+        for key, on_tag, lvl_tag in (("bassBoost", BASS_ON, BASS_LEVEL), ("soundNormalization", NORM_ON, NORM_LEVEL)):
+            pb_put(g, on_tag, 0, 1 if eff[key].get("isEnabled") else 0)
+            pb_float(g, lvl_tag, eff[key].get("value", 55) / 100)
+    v = eff["voiceClarity"]
+    pb_put(comm, VOICE_ENABLED, 0, 1)
+    pb_put(comm, VOICE_ON, 0, 1 if v.get("isEnabled") else 0)
+    pb_float(comm, VOICE_LEVEL, v.get("value", 55) / 100)
+
+
+def get_settings():
+    """(stream, device, comm) bytes from the engine, or None."""
+    try:
+        token = open(os.path.join(PROFILES, "control.token")).read().strip()
+    except OSError:
+        token = ""
+    try:
+        s = socket.create_connection(("127.0.0.1", PORT), timeout=3)
+    except OSError:
+        return None
+    try:
+        s.sendall((json.dumps({"cmd": "auth", "token": token}) + "\n").encode())
+        f = s.makefile("r")
+        if not f.readline():
+            return None
+        s.sendall(b'{"cmd":"get_settings"}\n')
+        for _ in range(100):   # status lines keep coming; wait for the settings reply
+            line = f.readline()
+            if not line:
+                return None
+            j = json.loads(line)
+            if j.get("type") == "settings":
+                return tuple(base64.b64decode(j.get(k) or "") for k in ("stream", "device", "comm"))
+    except (OSError, ValueError):
+        return None
+    finally:
+        s.close()
+    return None
+
+
+def engine_bands(got=None):
+    """The 10 band gains the engine is using now (whole dB), or None."""
+    got = got or get_settings()
+    if got is None:
+        return None
+    g = pb_msg(pb_parse(got[0]), GLOBAL) or []
+    out = []
+    for f in g:
+        if f[0] == EQ_BAND and f[1] == 2:
+            sub = f[2] if isinstance(f[2], list) else pb_parse(f[2])
+            gain = next((x[2] for x in sub if x[0] == GAIN and x[1] == 5), None)
+            out.append(round(struct.unpack("<f", gain)[0]) if gain else 0)
+    return out[:10] or None
+
+
+def active_profile(store, got=None):
+    """Which profile the engine is really on: the saved choice when its bands match, else the
+    first profile with the same bands (the app may never have saved its file), else the saved
+    choice; -1 when none match (bands edited elsewhere)."""
+    bands = engine_bands(got)
+    sel = store["selectedIndex"]
+    if bands is None:
+        return sel
+    same = [i for i, p in enumerate(store["profiles"]) if [int(round(b)) for b in p.get("bands", [])][:10] == bands]
+    if sel in same:
+        return sel
+    return same[0] if same else -1
+
+
+EFFECTS = {   # name: (profile key, where it lives, on tag, level tag)
+    "bass": ("bassBoost", "global", BASS_ON, BASS_LEVEL),
+    "norm": ("soundNormalization", "global", NORM_ON, NORM_LEVEL),
+    "vocal": ("voiceClarity", "comm", VOICE_ON, VOICE_LEVEL),
+}
+
+
+def _bool(fields, tag):
+    return next((bool(f[2]) for f in fields if f[0] == tag and f[1] == 0), False)
+
+
+def _flt(fields, tag, default):
+    return next((struct.unpack("<f", f[2])[0] for f in fields if f[0] == tag and f[1] == 5), default)
+
+
+def read_effects(got):
+    """{bass|norm|vocal: {"on": bool, "level": 10..100}} from the engine's settings."""
+    stream, device, comm = (pb_parse(b) for b in got)
+    glob = pb_msg(stream, GLOBAL) or pb_msg(device, GLOBAL) or []
+    out = {}
+    for name, (_, where, on_tag, lvl_tag) in EFFECTS.items():
+        src = comm if where == "comm" else glob
+        out[name] = {"on": _bool(src, on_tag), "level": max(10, min(100, round(_flt(src, lvl_tag, 0.55) * 100)))}
+    return out
+
+
+def send_settings(stream, device, comm):
+    """Send edited settings, then wait (up to 1.5 s) until the engine reports them: each edit reads
+    the settings, changes one thing and sends them all back, so an edit that started before the
+    last one landed would undo it."""
+    import time
+    sent = [pb_bytes(stream), pb_bytes(device), pb_bytes(comm)]
+    engine({"cmd": "set_settings", "stream": base64.b64encode(sent[0]).decode(),
+            "device": base64.b64encode(sent[1]).decode(), "comm": base64.b64encode(sent[2]).decode()})
+    want = (pb_parse(sent[0]), pb_parse(sent[2]))
+    for _ in range(15):
+        time.sleep(0.1)
+        got = get_settings()
+        if got and (pb_parse(got[0]), pb_parse(got[2])) == want:
+            return
+
+
+def save_store(store):
+    tmp = EQ_FILE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(store, f, indent=2)
+    os.replace(tmp, EQ_FILE)
+
+
+def set_effect(name, arg):
+    key, where, on_tag, lvl_tag = EFFECTS[name]
+    got = get_settings()
+    if got is None:
+        sys.exit("openTHX engine not reachable")
+    stream, device, comm = (pb_parse(b) for b in got)
+    on = level = None
+    if arg in ("on", "off"):
+        on = arg == "on"
+    else:
+        level = max(10, min(100, int(arg)))
+    if where == "comm":
+        pb_put(comm, VOICE_ENABLED, 0, 1)
+        targets = [comm]
+    else:
+        targets = [pb_msg(stream, GLOBAL, True)] + ([pb_msg(device, GLOBAL, True)] if device else [])
+    for t in targets:
+        if on is not None:
+            pb_put(t, on_tag, 0, 1 if on else 0)
+        if level is not None:
+            pb_float(t, lvl_tag, level / 100)
+    send_settings(stream, device, comm)
+    # the app keeps knob changes in the selected profile (built-in ones too)
+    store = eq_store()
+    sel = active_profile(store, got)
+    if sel >= 0:
+        e = dict(store["profiles"][sel].get(key) or {"value": 55, "isEnabled": False})
+        if on is not None:
+            e["isEnabled"] = on
+        if level is not None:
+            e["value"] = level
+        store["profiles"][sel][key] = e
+        store["selectedIndex"] = sel
+        save_store(store)
+
+
+def set_eq(index):
+    store = eq_store()
+    if not 0 <= index < len(store["profiles"]):
+        sys.exit("no such profile")
+    got = get_settings()
+    if got is None:
+        sys.exit("openTHX engine not reachable")
+    stream, device, comm = (pb_parse(b) for b in got)
+    apply_profile(stream, device, comm, store["profiles"][index])
+    send_settings(stream, device, comm)
+    # remember it where the app looks, so its Global EQ list shows the same profile
+    store["selectedIndex"] = index
+    save_store(store)
+
+
+def engine_running():
+    try:
+        import subprocess
+        return subprocess.run(["pgrep", "-f", "openthx-engine"], capture_output=True).returncode == 0
+    except OSError:
+        return False
+
+
 def display(app):
     name = app.get("game") or app.get("title") or app.get("name") or ""
     name = name.lower()
@@ -55,7 +379,10 @@ def display(app):
 def status():
     st, err = engine()
     if st is None:
-        return {"state": err, "apps": []}
+        # no live data while the openTHX window holds the engine: still list the saved profiles
+        store = eq_store()
+        return {"state": err, "apps": [],
+                "eq": {"selected": store["selectedIndex"], "profiles": [p.get("name", "") for p in store["profiles"]], "effects": {}}}
     apps = [{
         "name": a.get("name", ""),
         "display": display(a),
@@ -64,15 +391,28 @@ def status():
         "active": bool(a.get("active")),
     } for a in st.get("apps", [])]
     apps.sort(key=lambda a: (not a["active"], a["display"]))   # playing apps first
-    return {"state": "off" if st.get("mode") == "bypass" else "on", "apps": apps}
+    store = eq_store()
+    got = get_settings()
+    eq = {"selected": active_profile(store, got), "profiles": [p.get("name", "") for p in store["profiles"]],
+          "effects": read_effects(got) if got else {}}
+    return {"state": "off" if st.get("mode") == "bypass" else "on", "apps": apps, "eq": eq}
 
 
 def main():
     args = sys.argv[1:]
+    if args and args[0] in ("eq", "effect"):
+        # one edit at a time: overlapping clicks queue here instead of racing
+        import fcntl
+        lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "rice-thx.lock"), "w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
     if not args or args[0] == "status":
         print(json.dumps(status()))
     elif args[0] == "set" and len(args) == 3:
         engine({"cmd": "set_app_mode", "app": args[1], "mode": args[2]})
+    elif args[0] == "effect" and len(args) == 3 and args[1] in EFFECTS and (args[2] in ("on", "off") or args[2].isdigit()):
+        set_effect(args[1], args[2])
+    elif args[0] == "eq" and len(args) == 2 and args[1].isdigit():
+        set_eq(int(args[1]))
     elif args[0] == "spatial" and len(args) == 2 and args[1] in ("on", "off"):
         engine({"cmd": "set_mode", "mode": "openthx" if args[1] == "on" else "bypass"})
     else:

@@ -14,7 +14,7 @@ import "SettingsNetCli.js" as Cli
 // never through a command line.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property var dev: Array.from(Networking.devices.values).find(d => d.type === DeviceType.Wifi) ?? null
     readonly property bool on: Networking.wifiEnabled

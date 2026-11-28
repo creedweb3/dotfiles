@@ -87,7 +87,7 @@ PanelWindow {
     // any pop-up: the quick panel / mini player (mode) or a side one like the notification centre,
     // until it has fully gone: lowering the bar as soon as it starts closing would put the bar
     // under the dim for the pixel un-build
-    readonly property bool popupOpen: Popup.mode !== "" || Popup.side !== "" || Popup.panelShown || Popup.sideShown
+    readonly property bool popupOpen: Popup.mode !== "" || Popup.side !== "" || Popup.panelShown || Popup.sideShown || Popup.overlays > 0
     // the panel windows are always mapped (PanelHost / SideHost), so the bar can rise at once and
     // still land on top of them: no frame with the bar under the dim
     onPopupOpenChanged: bar.raised = popupOpen
@@ -110,6 +110,14 @@ PanelWindow {
         function onSideChanged() {
             bar.reRaiseIfStale();
         }
+        // An overlay window is mapped when it opens, so it lands above the bar: step down and rise
+        // again once it is up, landing on top of it
+        function onOverlaysChanged() {
+            if (Popup.overlays > 0) {
+                bar.raised = false;
+                overlayRaise.restart();
+            }
+        }
     }
     function reRaiseIfStale() {
         if (!stale || !raised || (Popup.mode === "" && Popup.side === ""))
@@ -121,6 +129,11 @@ PanelWindow {
     Timer {
         id: reRaise
         interval: 16
+        onTriggered: bar.raised = bar.popupOpen
+    }
+    Timer {
+        id: overlayRaise
+        interval: 80   // after the overlay has been mapped
         onTriggered: bar.raised = bar.popupOpen
     }
 
@@ -304,17 +317,14 @@ PanelWindow {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.gap
 
-        OpenThx {
-            id: thxBox
-            active: Popup.side === "thx"
-            onPopupRequested: bar.sideFor("thx", thxBox)
-            // where SUPER+A opens it (panel ipc thx)
-            onXChanged: if (visible) { Popup.thxX = thxBox.mapToItem(null, thxBox.width / 2, 0).x + Theme.barSide; Popup.thxScreen = bar.screen.name }
-            onVisibleChanged: if (visible) { Popup.thxX = thxBox.mapToItem(null, thxBox.width / 2, 0).x + Theme.barSide; Popup.thxScreen = bar.screen.name }
-        }
 
         SysBox {
             id: soundBox
+            // where SUPER+A opens the sound pop-up (openTHX's controls are in it; panel ipc thx)
+            function markThx() { Popup.thxX = soundBox.mapToItem(null, soundBox.width / 2, 0).x + Theme.barSide; Popup.thxScreen = bar.screen.name }
+            onXChanged: markThx()
+            onWidthChanged: markThx()
+            Component.onCompleted: Qt.callLater(markThx)
             active: Popup.side === "sound"
             icon: Icons.volume(Sys.volume, Sys.muted)
             value: Sys.muted || Sys.volume === 0 ? "muted" : Sys.volume + "%"

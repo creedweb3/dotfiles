@@ -142,9 +142,9 @@ PanelWindow {
         function close(): void {
             Popup.close();
         }
-        // the openTHX pop-up under its bar box (SUPER+A)
+        // the sound pop-up, where openTHX's controls are (SUPER+A)
         function thx(): void {
-            Popup.toggleSide("thx", Popup.thxX, Popup.thxScreen);
+            Popup.toggleSide("sound", Popup.thxX, Popup.thxScreen);
         }
         // open the quick panel on its media tab
         function media(): void {

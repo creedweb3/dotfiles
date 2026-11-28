@@ -16,7 +16,7 @@ import "Ui.js" as Ui
 Column {
     id: page
     property string kind: "out"
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property var audioNodes: Pipewire.nodes.values.filter(n => n.audio)
     readonly property var devices: audioNodes.filter(n => !n.isStream && n.isSink === (kind === "out"))
@@ -46,28 +46,6 @@ Column {
         return b === 50 ? "centre" : b < 50 ? "L " + (50 - b) * 2 + "%" : "R " + (b - 50) * 2 + "%"
     }
 
-    // ---- openTHX: `openthx-ctl bar` gives {text, tooltip, class}; class off = engine not running,
-    // bypass = spatial off. Empty when openthx-ctl is not installed.
-    readonly property string thxCtl: "c=$(command -v openthx-ctl || echo \"$HOME/.local/bin/openthx-ctl\"); [ -x \"$c\" ] || exit 0; "
-    property string thxClass: ""
-    property string thxTip: ""
-    Process {
-        id: thxPoll
-        running: page.kind === "out"
-        command: ["sh", "-c", page.thxCtl + "exec \"$c\" bar"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const j = JSON.parse(this.text)
-                    page.thxClass = j["class"] || "on"
-                    page.thxTip = (j.tooltip || "").split("\n")[0]
-                } catch (e) {
-                    page.thxClass = ""
-                }
-            }
-        }
-    }
-    Timer { id: thxRefresh; interval: 600; onTriggered: thxPoll.running = true }
 
     // ---- input level: peak of the default mic, 10 times a second, while the page is open
     property int level: 0
@@ -230,31 +208,18 @@ Column {
         }
     }
 
+    // openTHX: the same controls as the sound pop-up (panel/ThxControls.qml), when it is installed
     SetCard {
-        visible: page.kind === "out" && page.thxClass !== ""
-        title: "openTHX spatial"
-        SetRow {
-            label: "spatial"
-            Row {
-                spacing: 10
-                SettingsNetSwitch {
-                    on: page.thxClass !== "off" && page.thxClass !== "bypass"
-                    enabled: page.thxClass !== "off"
-                    onToggled: { Quickshell.execDetached(["sh", "-c", page.thxCtl + "exec \"$c\" toggle"]); thxRefresh.restart() }
-                }
-                Text {
-                    text: page.thxClass === "off" ? "engine not running" : page.thxTip
-                    font { family: Theme.fontFamily; pixelSize: 11 }
-                    color: Theme.dim
-                }
-            }
+        visible: page.kind === "out" && Theme.thxCtl !== ""
+        title: "openTHX"
+        ThxControls {
+            width: parent.width
+            heading: false   // the card's own title says openTHX
+            active: page.visible && page.kind === "out" && Theme.thxCtl !== ""
         }
-        SetRow {
-            label: "window"
-            SettingsNetButton {
-                text: "open openTHX"
-                onClicked: Quickshell.execDetached(["sh", "-c", "command -v openthx >/dev/null && exec openthx || exec gtk-launch openthx"])
-            }
+        SettingsNetButton {
+            text: "openTHX"   // opens its window; "open openTHX" read twice
+            onClicked: Quickshell.execDetached(["openthx"])
         }
     }
 

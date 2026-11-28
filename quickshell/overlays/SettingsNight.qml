@@ -10,7 +10,7 @@ import "../panel"
 // hyprland.lua starts it at login when the first comment line says enabled=1.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property string file: Quickshell.env("HOME") + "/.config/hypr/rice-night.conf"
     property bool on: false

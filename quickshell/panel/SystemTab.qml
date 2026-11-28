@@ -7,7 +7,7 @@ import "../common"
 Column {
     id: root
 
-    spacing: 10
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     component Big: Row {
         id: big

@@ -12,7 +12,7 @@ import "Ui.js" as Ui
 // unless it is kept, so a mode the screen cannot show never sticks.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property string file: Quickshell.env("HOME") + "/.config/hypr/rice-monitors.lua"
     property var mons: []          // hyprctl -j monitors all

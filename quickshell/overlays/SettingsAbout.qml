@@ -8,7 +8,7 @@ import "../common"
 // yay for the AUR). "update now" runs yay -Syu in kitty, so the password prompt is visible.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     property var info: []        // [label, value]
     property int updState: 0     // 0 not checked, 1 checking, 2 done

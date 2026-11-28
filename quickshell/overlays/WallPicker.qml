@@ -156,6 +156,7 @@ Scope {
     OverlayWindow {
         id: win
         name: "wallpaper"
+        raiseBar: true   // the bar stays on top
         dim: Prefs.scrimAlpha
         onDismissed: root.hide()
 

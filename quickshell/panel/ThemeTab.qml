@@ -13,7 +13,7 @@ import "../overlays/Ui.js" as Ui
 Column {
     id: root
 
-    spacing: 10
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property string dir: Quickshell.env("HOME") + "/Pictures/wallpapers"
     property var presets: []      // names

@@ -9,7 +9,7 @@ import "../panel"
 // size, shared with windows); hyprland.lua reads it, so changing it reloads Hyprland.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     component PrefSeg: SetRow {
         id: segRow

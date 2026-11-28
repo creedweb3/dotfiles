@@ -7,7 +7,7 @@ import "../panel"
 // the bar changes at once.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     // a choice row: label, then the options as chips
     component PrefSeg: SetRow {

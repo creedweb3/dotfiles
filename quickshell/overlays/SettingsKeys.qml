@@ -12,7 +12,7 @@ import "Keymap.js" as Keymap
 // reads, and apply at once with `hyprctl reload`.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
     signal close()
     property string query: ""
     property string rec: ""   // id of the shortcut waiting for new keys
