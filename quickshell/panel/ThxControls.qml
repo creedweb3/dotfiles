@@ -8,64 +8,72 @@ import "../common"
 // the EQ profiles and their effects. Talks to the engine through scripts/rice-thx.
 Column {
     id: ctl
+    spacing: boxed ? Theme.cardGap : 6
     property bool active: false   // read the engine every second while shown
-    property bool heading: true
+    property bool heading: true   // the small OPENTHX title (off where the card has its own)
+    // boxed: each part (openTHX, apps, eq) in its own outlined box, as the pop-up's other cards;
+    // unboxed: one block of small headings (inside a Settings card)
+    property bool boxed: false
     // apps list paging: 5 a page; a page past the end (apps went away) falls back to the last
     readonly property int perPage: 5
     readonly property int pages: Math.max(1, Math.ceil(thxList.apps.length / perPage))
     property int page: 0
-    onPagesChanged: if (page > pages - 1) page = pages - 1   // the small OPENTHX title (off where the card has its own)
-    spacing: 6
+    onPagesChanged: if (page > pages - 1) page = pages - 1
 
-    Label {
-        visible: ctl.heading
-        text: "OPENTHX"
-        color: Theme.dim
-        font.pixelSize: Theme.smallSize
-        font.letterSpacing: 2
-    }
-    Label {
-        visible: thxList.state === "none" || thxList.state === "busy"
-        width: parent.width
-        wrapMode: Text.WordWrap
-        text: thxList.state === "none" ? "the openTHX engine is not running" : "the openTHX window is open and has control: change things there, or close it to use this pop-up"
-        color: Theme.dim
-    }
-    Item {
-        visible: thxList.state === "on" || thxList.state === "off"
-        width: parent.width
-        height: 22
-
+    // spatial on / off and what is playing
+    ThxBox {
+        boxed: ctl.boxed
         Label {
-            anchors.verticalCenter: parent.verticalCenter
-            text: "spatial audio"
+            visible: ctl.heading
+            text: "OPENTHX"
+            color: Theme.dim
+            font.pixelSize: Theme.smallSize
+            font.letterSpacing: 2
+        }
+        Label {
+            visible: thxList.state === "none" || thxList.state === "busy"
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: thxList.state === "none" ? "the openTHX engine is not running" : "the openTHX window is open and has control: change things there, or close it to use this pop-up"
             color: Theme.dim
         }
-        Row {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
-            Repeater {
-                model: [["on", "on"], ["off", "off"]]
-                ThxChip {
-                    required property var modelData
-                    label: modelData[1]
-                    picked: thxList.state === modelData[0]
-                    onPick: thxList.run(["spatial", modelData[0]])
+        Item {
+            visible: thxList.state === "on" || thxList.state === "off"
+            width: parent.width
+            height: 22
+
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "spatial audio"
+                color: Theme.dim
+            }
+            Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+                Repeater {
+                    model: [["on", "on"], ["off", "off"]]
+                    ThxChip {
+                        required property var modelData
+                        label: modelData[1]
+                        picked: thxList.state === modelData[0]
+                        onPick: thxList.run(["spatial", modelData[0]])
+                    }
                 }
             }
         }
+        Label {
+            // only while something plays: no "nothing playing" line
+            visible: (thxList.state === "on" || thxList.state === "off") && playing.length > 0
+            width: parent.width
+            elide: Text.ElideRight
+            readonly property var playing: thxList.apps.filter(a => a.active)
+            text: "playing  " + playing.map(a => a.display).join(", ")
+            color: Theme.dim
+        }
     }
-    Label {
-        // only while something plays: no "nothing playing" line
-        visible: (thxList.state === "on" || thxList.state === "off") && playing.length > 0
-        width: parent.width
-        elide: Text.ElideRight
-        readonly property var playing: thxList.apps.filter(a => a.active)
-        text: "playing  " + playing.map(a => a.display).join(", ")
-        color: Theme.dim
-    }
-    Column {
+    ThxBox {
+        boxed: ctl.boxed
         visible: thxList.apps.length > 0
         width: parent.width
         spacing: 6
@@ -74,7 +82,7 @@ Column {
             color: Theme.dim
             font.pixelSize: Theme.smallSize
             font.letterSpacing: 2
-            topPadding: 6
+            topPadding: ctl.boxed ? 0 : 6
         }
 
     // 5 apps per page, playing apps first (page 1); ‹ › flip pages when there are more
@@ -155,7 +163,8 @@ Column {
     }
 
     // EQ profiles (the app's Global EQ list): a click applies its bands and effects
-    Column {
+    ThxBox {
+        boxed: ctl.boxed
         visible: (thxList.state === "on" || thxList.state === "off") && thxList.eq.profiles.length > 0
         width: parent.width
         spacing: 6
@@ -164,7 +173,7 @@ Column {
             color: Theme.dim
             font.pixelSize: Theme.smallSize
             font.letterSpacing: 2
-            topPadding: 6
+            topPadding: ctl.boxed ? 0 : 6
         }
 
     Flow {

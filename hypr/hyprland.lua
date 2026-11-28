@@ -67,6 +67,9 @@ hl.on("hyprland.start", function()
     -- or pop-up change; resyncs the bar's outlines if they drift from the window borders, and sends a
     -- notification for anything it can't fix. Waits for the shell to be up first.
     hl.exec_cmd("sleep 8 && " .. home .. "/.local/bin/rice-gapcheck --watch")
+    -- The system is on a hard drive: read Brave, Tidal, Spotify, Vesktop and Claude into RAM once,
+    -- at idle disk priority, so even their first launch is fast (scripts/rice-prewarm).
+    hl.exec_cmd("sleep 20 && " .. home .. "/.local/bin/rice-prewarm")
     -- Night light (Settings > Display > Night light) if it was left on.
     hl.exec_cmd('f="$HOME/.config/hypr/rice-night.conf"; grep -q "^# rice: enabled=1" "$f" 2>/dev/null && hyprsunset -c "$f"')
     -- No polkit-gnome: Quickshell (overlays/PolkitPopup.qml) is the polkit agent.

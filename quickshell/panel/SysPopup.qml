@@ -7,7 +7,8 @@ import "../common"
 import "../overlays/SettingsNetCli.js" as Cli
 
 // The small pop-ups under the bar's sound, Bluetooth and Wi-Fi icons, as the demo:
-//   sound  volume, the output devices (click one to use it), then openTHX when installed:
+//   sound  volume, the output devices (click one to use it)
+//   thx    openTHX (the bar's thx box, SUPER+A; only when installed):
 //   bt     on / off, then the paired devices (click to connect or disconnect)
 //   wifi   on / off, then the networks in range (click a saved or open one to join)
 //          spatial on / off, what is playing, then each app with a button per mode, then
@@ -20,7 +21,7 @@ Rectangle {
 
     required property string kind
     // openTHX lives in the sound pop-up (spatial, apps, EQ), only when openTHX is installed
-    readonly property bool thxShown: (kind === "sound" || kind === "thx") && Theme.thxCtl !== ""
+    readonly property bool thxShown: kind === "thx" && Theme.thxCtl !== ""   // its own pop-up, under the bar's thx box
     readonly property string page: ({ sound: "out", bt: "bt", wifi: "wifi" })[kind] || "out"
 
     width: 390
@@ -75,13 +76,11 @@ Rectangle {
         }
 
         // ---- openTHX: part of the sound pop-up (the bar's thx box and SUPER+A open it too)
-        Card {
+        ThxControls {   // its three parts as separate boxes, like the other pop-ups' cards
             visible: root.thxShown
             width: parent.width
-            ThxControls {
-                width: parent.width
-                active: root.thxShown
-            }
+            active: root.thxShown
+            boxed: true
         }
 
         // ---- Bluetooth
@@ -295,7 +294,7 @@ Rectangle {
                 Label {
                     id: moreLabel
                     anchors.centerIn: parent
-                    text: root.kind === "thx" ? "open openTHX" : "more settings"
+                    text: "more settings"
                     color: moreMouse.containsMouse ? Theme.accent : Theme.fg
                 }
                 MouseArea {
@@ -311,10 +310,6 @@ Rectangle {
 
     function more() {
         Popup.close();
-        if (kind === "thx") {   // openTHX's own window: profiles, outputs and everything else
-            Quickshell.execDetached(["openthx"]);
-            return;
-        }
         Quickshell.execDetached(["qs", "-c", "rice", "ipc", "call", "settings", "openPage", page]);
     }
 
