@@ -56,7 +56,6 @@ Singleton {
         dchat: ["vesktop", ["vesktop", "discord", "telegram-desktop"]],
         // lock screen (hyprlock; Settings writes ~/.config/hypr/rice-lock.conf): day and date style,
         // then one switch per widget
-        mday: ["mix", ["plain", "kanji", "mix"]],
         mdt: ["long", ["long", "short", "num", "iso"]],
         mlsym: ["on", ["on", "off"]],
         mlday: ["on", ["on", "off"]],
@@ -175,7 +174,6 @@ Singleton {
     readonly property string dmusic: valid("dmusic", adapter.dmusic)
     readonly property string dchat: valid("dchat", adapter.dchat)
     // lock screen
-    readonly property string mday: valid("mday", adapter.mday)
     readonly property string mdt: valid("mdt", adapter.mdt)
     readonly property string mlsym: valid("mlsym", adapter.mlsym)
     readonly property string mlday: valid("mlday", adapter.mlday)
@@ -249,7 +247,6 @@ Singleton {
             property string dterm: "kitty"
             property string dmusic: "tidal-hifi"
             property string dchat: "vesktop"
-            property string mday: "mix"
             property string mdt: "long"
             property string clock: "12"
             property string mlsym: "on"

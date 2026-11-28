@@ -28,7 +28,7 @@ Scope {
     readonly property var own: ({
         bar: ["marker", "gap", "anim", "sysic", "clock"],
         panels: ["wstyle", "rst", "ricon", "rsel", "rmatch", "mstyle", "vtex", "slook", "plook", "ntone", "pk", "depth", "sblur", "sdim"],
-        lockv: ["mday", "mdt", "mlsym", "mlday", "mldate", "mlhint", "mlgreet", "mlstatus", "mlmusic", "mlsys"],
+        lockv: ["mdt", "mlsym", "mlday", "mldate", "mlhint", "mlgreet", "mlstatus", "mlmusic", "mlsys"],
         graphs: ["gstyle", "gs"],
         power: ["pbtn"],
         dapps: ["dterm", "dmusic", "dchat"]
@@ -36,20 +36,17 @@ Scope {
     // ---- hyprlock fallback: the options it can show, as variables hyprlock.conf sources
     readonly property var dateFormats: ({ long: "%-d %B", short: "%a %-d %b", num: "%d.%m.%Y", iso: "%F" })
     readonly property string weekday: "<span letter_spacing='4096'>$(date +%A | tr '[:lower:]' '[:upper:]')</span>"
-    readonly property string kanji: "$(date +%u | sed 's/1/月/;s/2/火/;s/3/水/;s/4/木/;s/5/金/;s/6/土/;s/7/日/;s/$/曜日/')"
     // a binding on Prefs, kept here (always loaded) rather than in the Lock page, so changes from any
     // page, "back to default" and the resets rewrite it too
     readonly property string hyprText: {
-        const day = Prefs.mday === "kanji" ? kanji : Prefs.mday === "mix" ? weekday + "  " + kanji : weekday
         const flag = (k, p) => "$show_" + k + " = " + (Prefs[p] === "on" ? "1" : "") + "\n"
         return "# Written by the rice settings window (Appearance > Lock screen); hyprlock.conf sources it.\n"
             + flag("sym", "mlsym") + flag("day", "mlday") + flag("date", "mldate") + flag("music", "mlmusic") + flag("hint", "mlhint")
             + flag("greet", "mlgreet") + flag("status", "mlstatus") + flag("sys", "mlsys")
-            + "$day_text = cmd[update:60000] echo \"" + day + "\"\n"
+            + "$day_text = cmd[update:60000] echo \"" + weekday + "\"\n"
             + "$date_text = cmd[update:60000] date +'" + dateFormats[Prefs.mdt] + "' | tr '[:upper:]' '[:lower:]'\n"
-            // big time, the am / pm small and dim beside it (24 h: the time alone); "##" is a literal # in hyprlang
-            + "$time_text = cmd[update:1000] echo \"<b>$(date +'" + (Prefs.clock === "24" ? "%H:%M" : "%-I:%M") + "')</b>"
-                + (Prefs.clock === "24" ? "" : "<span size='40%' foreground='##949494'> $(date +%P)</span>") + "\"\n"
+            // big time, no am / pm, so the digits sit on the centre line
+            + "$time_text = cmd[update:1000] echo \"<b>$(date +'" + (Prefs.clock === "24" ? "%H:%M" : "%-I:%M") + "')</b>\"\n"
     }
     onHyprTextChanged: saveHyprlock()
     // and once at start, so new switches (and their defaults) reach rice-lock.conf before the next lock
