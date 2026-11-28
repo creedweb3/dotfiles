@@ -99,8 +99,9 @@ hl.config({
         rounding = 0,
         active_opacity = 0.94,
         inactive_opacity = 0.88,
-        -- The demo darkens the rest of the screen by half behind a special workspace.
-        dim_special = 0.5,
+        -- No dimming behind a special workspace: its windows tile full size now, so the dim only
+        -- showed in the gaps and read as the background changing colour.
+        dim_special = 0,
         blur = {
             enabled = true,
             size = 6,
@@ -177,8 +178,9 @@ hl.animation({ leaf = "layers", enabled = true, speed = 2.5, bezier = "soft", st
 hl.animation({ leaf = "workspaces", enabled = true, speed = 4.5, bezier = "soft", style = "slide" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.5, bezier = "soft", style = "fade" })
 
--- Special workspaces: music and chat open as one big centred window over the
--- current workspace (76% x 78%, as in the demo). The same key hides them again.
+-- Special workspaces: music, chat, browser and sysmon each open on their own special workspace,
+-- shown over the current one; the same key hides them again. Their windows tile like any other
+-- (full size, window gaps), not as a small floating box.
 -- browser and sysmon are rice-started windows (scripts/rice-special) with their own class, so the
 -- normal browser (SUPER+B) and terminals stay on the workspaces.
 local special = {
@@ -192,9 +194,6 @@ for name, class in pairs(special) do
         name = "special-" .. name,
         match = { class = class },
         workspace = "special:" .. name .. " silent",
-        float = true,
-        size = { "monitor_w * 0.76", "monitor_h * 0.78" },
-        center = true,
         opacity = "0.96 0.96",
     })
 end
