@@ -67,18 +67,8 @@ Column {
     }
 
     SetCard {
-        visible: page.on("mlday") || page.on("mldate")
-        title: "day and date"
-        SetRow {
-            visible: page.on("mlday")
-            label: "day"
-            pref: "mday"
-            SetSeg {
-                options: [["plain", "SATURDAY"], ["kanji", "土曜日"], ["mix", "both"]]
-                value: Prefs.mday
-                onPicked: v => Prefs.set("mday", v)
-            }
-        }
+        visible: page.on("mldate")
+        title: "date"
         SetRow {
             visible: page.on("mldate")
             label: "format"
