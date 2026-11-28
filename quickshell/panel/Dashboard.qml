@@ -29,10 +29,19 @@ Column {
             Column {
                 id: left
                 spacing: 6
-                Label {
-                    text: Qt.formatTime(clock.date, "HH:mm")
-                    font.pixelSize: 30
-                    font.bold: true
+                Row {   // "4:20" and "pm" a hair apart
+                    spacing: 3
+                    Label {
+                        text: Prefs.timeMain(clock.date)
+                        font.pixelSize: 30
+                        font.bold: true
+                    }
+                    Label {
+                        text: Prefs.timeAp(clock.date)
+                        visible: text !== ""
+                        font.pixelSize: 30
+                        font.bold: true
+                    }
                 }
                 Label {
                     text: root.greet() + ", " + Sys.user
