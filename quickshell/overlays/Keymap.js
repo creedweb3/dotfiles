@@ -185,10 +185,11 @@ function comboOf(key, modifiers) {
     return {combo: (mods.length ? mods : ["SUPER"]).concat([k]).join("+")}
 }
 
-// The action already on combo (other than row), or "".
-function clash(row, combo) {
+// The action already on combo (other than row), or "". thx: openTHX is installed (SUPER+A is only
+// bound then; without it the key is free to take).
+function clash(row, combo, thx) {
     for (const g of groups) for (const r of g[1]) if (r !== row && r[1] === combo) return r[0]
-    for (const r of RESERVED) if (r[1] === combo) return r[0]
+    for (const r of RESERVED) if (r[1] === combo && (thx || r[1] !== "SUPER+A")) return r[0]
     if (/^SUPER\+[0-9]$/.test(combo)) return "go to workspace"
     if (/^SUPER\+ALT\+[0-9]$/.test(combo)) return "move to"
     if (/^SUPER\+SHIFT\+[0-9]$/.test(combo)) return "send to"
