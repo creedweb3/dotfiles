@@ -55,7 +55,8 @@ var groups = [
         ["clear", "CTRL+ALT+C", {c: ["qs", "-c", "rice", "ipc", "call", "notifs", "clear"]}, "clearnotifs"],
         ["sleep", "SUPER+SHIFT+L", {c: ["systemctl", "suspend"]}, "sleep"],
         ["restart", "CTRL+SUPER+ALT+R", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-shell\" --restart"]}, "shellrestart"],
-        ["reload", "CTRL+SUPER+SHIFT+R", {c: ["hyprctl", "reload"]}, "hyprreload"]]],
+        ["reload", "CTRL+SUPER+SHIFT+R", {c: ["hyprctl", "reload"]}, "hyprreload"],
+        ["save setup", "CTRL+SUPER+S", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-snapshot\""]}, "snapshot"]]],
     ["tools", [
         ["shot area", "SUPER+SHIFT+S", {c: ["sh", "-c", "grim -g \"$(slurp)\" - | wl-copy"]}, "screenshot"],
         ["colour picker", "SUPER+SHIFT+C", {c: ["hyprpicker", "-a"]}, "picker"],

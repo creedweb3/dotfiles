@@ -403,6 +403,8 @@ hl.bind(K("sleep", mod .. " + SHIFT + L"), hl.dsp.exec_cmd("systemctl suspend"))
 -- Same keys as Caelestia (its second one kills the shell; reloading is the more useful one here).
 hl.bind(K("shellrestart", "CTRL + " .. mod .. " + ALT + R"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-shell --restart"))
 hl.bind(K("hyprreload", "CTRL + " .. mod .. " + SHIFT + R"), hl.dsp.exec_cmd("hyprctl reload"))
+-- Save this setup into the dotfiles' personal/ folder (scripts/rice-snapshot), for ./install.sh --personal
+hl.bind(K("snapshot", "CTRL + " .. mod .. " + S"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-snapshot"))
 
 -- Touchpad: three-finger swipe left/right changes workspace.
 pcall(hl.gesture, { fingers = 3, direction = "horizontal", action = "workspace" })
