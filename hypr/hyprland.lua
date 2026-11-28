@@ -119,6 +119,9 @@ hl.config({
     misc = {
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
+        -- An app that is already open (Claude, Brave, Spotify...) asks to be focused when it is launched
+        -- again; take it there, even from another workspace, instead of doing nothing (as Caelestia).
+        focus_on_activate = true,
         -- allow_session_lock_restore stays off (default): with it on, any client can take over a live
         -- session lock and unlock it. If the Quickshell lock dies, recover from a TTY (lockdead screen).
     },
