@@ -1,11 +1,14 @@
 #!/bin/bash
 # Install the rice on Arch Linux: packages, configs (symlinked, old ones
 # backed up), the `wall` command and a first theme from a wallpaper.
-# Usage: ./install.sh [--apps=id,id,...] [--all-apps] [--yes] [--demo] [wallpaper-image]
+# Usage: ./install.sh [--apps=id,id,...] [--all-apps] [--personal] [--yes] [--demo] [wallpaper-image]
 #   --apps     optional apps by id (see packages/apps.conf); in a terminal they are also offered in a menu
 #              (--brave, --vesktop and --spicetify still work as short forms)
 #   --yes      no menus or questions: install what the flags say
 #   --demo     walk through the installer screens without installing or changing anything
+#   --personal restore the setup saved in personal/ by scripts/rice-snapshot: its apps, wallpaper and
+#              preset, Settings choices, window / power / night light / shortcut changes, openTHX EQ
+#              profiles and app modes, and this PC's audio rules (for reinstalling your own machine)
 # In a terminal the menus and progress use gum (installed first if missing);
 # without a terminal, or with --yes, it prints plain lines.
 set -euo pipefail
@@ -30,6 +33,7 @@ app_index() {  # app_index <id>: its row, or fail
 }
 
 extra=()   # chosen app ids
+personal=0
 img=""
 yes=0
 demo=0
@@ -45,10 +49,24 @@ for arg in "$@"; do
         --all-apps)  extra=("${app_id[@]}") ;;
         --yes)       yes=1 ;;
         --demo)      demo=1 ;;
+        --personal)  personal=1 ;;
         -*)          echo "unknown option: $arg" >&2; exit 1 ;;
         *)           img="$arg" ;;
     esac
 done
+
+# --personal: the saved apps, wallpaper and preset (personal/, written by scripts/rice-snapshot)
+if [ "$personal" = 1 ]; then
+    [ -d personal ] || { echo "--personal: no personal/ folder (run scripts/rice-snapshot on the old install)" >&2; exit 1; }
+    if [ -s personal/apps ]; then
+        IFS=, read -ra ids < personal/apps
+        for id in "${ids[@]}"; do app_index "$id" >/dev/null && extra+=("$id"); done
+    fi
+    if [ -s personal/wallpaper ] && [ -z "$img" ]; then
+        wfile=$(sed -n 's/^file=//p' personal/wallpaper); preset=$(sed -n 's/^preset=//p' personal/wallpaper)
+        [ -n "$wfile" ] && img="$HOME/Pictures/wallpapers/$wfile"
+    fi
+fi
 
 # targets install.sh replaces; existing real files there are moved to the backup
 targets=(hypr/hyprland.lua hypr/hyprlock.conf hypr/hypridle.conf quickshell/rice kitty/kitty.conf
@@ -56,7 +74,9 @@ targets=(hypr/hyprland.lua hypr/hyprlock.conf hypr/hypridle.conf quickshell/rice
          gtk-3.0/gtk.css gtk-4.0/gtk.css yazi/theme.toml qt6ct/qt6ct.conf
          cava/config fastfetch/config.jsonc btop/btop.conf)
 backup="$HOME/.config/rice-backup-$(date +%Y%m%d-%H%M%S)"
-log="$HOME/.cache/rice-install.log"
+# every run keeps its own log (a failed install stays readable after the next run); rice-install.log
+# always points at the newest
+log="$HOME/.cache/rice-install/$(date +%Y%m%d-%H%M%S).log"
 notes="$HOME/.cache/rice-install.notes"
 preset=""
 
@@ -199,8 +219,11 @@ step_aur() {
         (cd "$tmp/yay" && makepkg -si --noconfirm)
         rm -rf "$tmp"
     fi
-    yay -S --needed --noconfirm "${aur_core[@]}"
+    yay -S "${yay_flags[@]}" "${aur_core[@]}"
 }
+
+# yay without questions: no build-file diffs or clean-build prompts, build deps removed afterwards
+yay_flags=(--needed --noconfirm --answerdiff None --answerclean None --answeredit None --removemake)
 
 # Optional apps, each with its own manager: official-repo apps with pacman first,
 # so a failing AUR build cannot stop them, then AUR apps with yay.
@@ -210,8 +233,23 @@ step_extras() {
         i=$(app_index "$id")
         if [ "${app_src[i]}" = pacman ]; then repo+=("${app_pkg[i]}"); else aur+=("${app_pkg[i]}"); fi
     done
-    [ ${#repo[@]} -eq 0 ] || sudo pacman -S --needed --noconfirm "${repo[@]}"
-    [ ${#aur[@]} -eq 0 ] || yay -S --needed --noconfirm "${aur[@]}"
+    # One app at a time: a single app that fails (an AUR build, a signing key, a download) used to
+    # stop every optional app and the whole install. Now it is noted, the others carry on, and the
+    # summary at the end lists what to retry.
+    local pkg failed=()
+    for pkg in "${repo[@]+"${repo[@]}"}"; do
+        echo "== app (pacman): $pkg"
+        sudo pacman -S --needed --noconfirm "$pkg" || failed+=("$pkg|sudo pacman -S $pkg")
+    done
+    for pkg in "${aur[@]+"${aur[@]}"}"; do
+        echo "== app (AUR): $pkg"
+        yay -S "${yay_flags[@]}" "$pkg" || failed+=("$pkg|yay -S $pkg")
+    done
+    local f
+    for f in "${failed[@]+"${failed[@]}"}"; do
+        note "app not installed: ${f%%|*} (see $log; retry with: ${f#*|})"
+    done
+    return 0
 }
 
 link() {  # link <source in repo> <target>
@@ -320,6 +358,30 @@ step_services() {
     fi
 }
 
+# --personal: put the saved settings back (before the first theme, which reads prefs.json)
+step_personal() {
+    [ "$personal" = 1 ] || return 0
+    local f
+    mkdir -p "$HOME/.config/rice" "$HOME/.config/hypr"
+    [ -s personal/prefs.json ] && cp personal/prefs.json "$HOME/.config/rice/prefs.json"
+    [ -s personal/deck.conf ] && cp personal/deck.conf "$HOME/.config/rice/deck.conf"
+    for f in personal/hypr/rice-*; do [ -s "$f" ] && cp "$f" "$HOME/.config/hypr/"; done
+    if [ -d personal/wireplumber ]; then
+        mkdir -p "$HOME/.config/wireplumber/wireplumber.conf.d"
+        cp personal/wireplumber/*.conf "$HOME/.config/wireplumber/wireplumber.conf.d/"
+    fi
+    # openTHX copies its factory profiles on first run only when ~/.config/openthx/profiles does not
+    # exist yet: never create it here. Restore into a set-up openTHX, else say how to later.
+    if [ -d personal/openthx ]; then
+        if [ -d "$HOME/.config/openthx/profiles" ]; then
+            cp personal/openthx/* "$HOME/.config/openthx/profiles/"
+        else
+            note "openTHX: after installing and opening it once, restore your EQ profiles and app modes:"
+            note "  cp $PWD/personal/openthx/* ~/.config/openthx/profiles/ && systemctl --user restart openthx-engine"
+        fi
+    fi
+}
+
 step_theme() {
     # templates/symbol.svg picks the symbol wallust colours in.
     if [ -n "$preset" ]; then
@@ -335,7 +397,7 @@ step_theme() {
 }
 
 steps=(packages "packages" aur "AUR packages" extras "apps" configs "configs" theming "theming"
-       services "services" theme "first theme")
+       services "services" personal "your settings" theme "first theme")
 total=$((${#steps[@]} / 2))
 
 run_step() {  # run_step <index> <name> <title>
@@ -386,6 +448,7 @@ finish() {
 
 # ---------------------------------------------------------------- main
 mkdir -p "$(dirname "$log")"; : > "$log"; : > "$notes"
+ln -sfn "$log" "$HOME/.cache/rice-install.log"
 need_gum
 banner
 preflight

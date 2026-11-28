@@ -10,6 +10,7 @@ profile folder (settings, logins, the caches it reads at start). Files are read 
 (sorted by inode) so the drive head moves as little as possible, at idle I/O priority so anything
 you do goes first. Files over 300 MB are skipped (not read at launch).
 Autostarted from hyprland.lua; --list prints what it would read and the total, without reading.
+On an SSD it does nothing (launches are fast there already); --force reads anyway.
 """
 import glob
 import os
@@ -81,7 +82,20 @@ def collect():
     return items
 
 
+def root_on_ssd():
+    """True when / is on a solid-state drive (NVMe, SATA SSD): launches are fast there anyway."""
+    try:
+        dev = subprocess.run(["findmnt", "-no", "SOURCE", "/"], capture_output=True, text=True).stdout.strip()
+        parent = subprocess.run(["lsblk", "-no", "PKNAME", dev], capture_output=True, text=True).stdout.strip() or os.path.basename(dev)
+        with open(f"/sys/block/{parent}/queue/rotational") as f:
+            return f.read().strip() == "0"
+    except (OSError, ValueError):
+        return False
+
+
 def main():
+    if "--list" not in sys.argv and "--force" not in sys.argv and root_on_ssd():
+        return   # nothing to gain on an SSD; --force reads anyway
     items = collect()
     total = sum(i[2] for i in items)
     if "--list" in sys.argv:
