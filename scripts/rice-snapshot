@@ -60,3 +60,6 @@ copy "$cfg/openthx/profiles/apps.txt" openthx/apps.txt
 copy "$cfg/wireplumber/wireplumber.conf.d/51-disable-unused-audio.conf" wireplumber/51-disable-unused-audio.conf
 
 echo "personal/ is up to date; commit it so the next install has it."
+# from the shortcut (CTRL+SUPER+S) there is no terminal: say it in a notification
+command -v notify-send >/dev/null && notify-send -a rice "setup saved" \
+    "your settings, wallpaper, apps and openTHX profiles are in ${repo/#$HOME/\~}/personal: commit it to keep it" || true
