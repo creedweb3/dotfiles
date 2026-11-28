@@ -9,7 +9,7 @@ import "Ui.js" as Ui
 //   new devices   scan for devices in pairing mode; click one to pair, trust and connect it
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property bool on: !!adapter && adapter.enabled

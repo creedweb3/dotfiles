@@ -7,7 +7,7 @@ import "Ui.js" as Ui
 // Settings > Theme: anime preset, wallpaper, and the colours picked from it.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property string dir: Quickshell.env("HOME") + "/Pictures/wallpapers"
     property var presets: []

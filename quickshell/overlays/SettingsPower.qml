@@ -11,7 +11,7 @@ import "../common"
 // sources over its defaults; hypridle restarts to pick them up.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property string file: Quickshell.env("HOME") + "/.config/hypr/rice-idle.conf"
     // Seconds; 0 = never. "lock" for screen off = 30 s after the lock.

@@ -10,7 +10,7 @@ Rectangle {
     property real tallest: 0
 
     width: Theme.snapEven(500)   // even pixels: centred with equal gaps (rice-gapcheck)
-    height: Math.max(tallest, col.implicitHeight + 28)
+    height: Math.max(tallest, col.implicitHeight + 2 * Theme.inset)
     color: Theme.glass
     border.width: Theme.border
     border.color: Theme.line
@@ -22,12 +22,12 @@ Rectangle {
 
     Column {
         id: col
-        x: 14
-        y: 14
-        width: parent.width - 28
-        spacing: 10
+        x: Theme.inset
+        y: Theme.inset
+        width: parent.width - 2 * Theme.inset
+        spacing: Theme.cardGap
 
-        onImplicitHeightChanged: root.tallest = Math.max(root.tallest, implicitHeight + 28)
+        onImplicitHeightChanged: root.tallest = Math.max(root.tallest, implicitHeight + 2 * Theme.inset)
 
         Row {
             width: parent.width

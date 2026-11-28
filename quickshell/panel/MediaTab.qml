@@ -17,7 +17,7 @@ Column {
     readonly property real length: player && player.lengthSupported ? player.length : 0
     readonly property string style: Prefs.mstyle
 
-    spacing: 10
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     Card {
         width: parent.width

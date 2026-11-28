@@ -12,7 +12,7 @@ import "SettingsNetCli.js" as Cli
 // re-read every few seconds while the page is open.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     property var tunnels: []      // [{name, uuid, type, active}]
     property bool loaded: false

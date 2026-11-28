@@ -14,11 +14,11 @@ import "Ui.js" as Ui
 // tint for windows. A window_tint line written by someone else is kept as it is.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property string file: Quickshell.env("HOME") + "/.config/hypr/rice-settings.lua"
     // Hyprland's values in hyprland.lua, used until the file exists and by "reset".
-    readonly property var defaults: ({active_opacity: 0.94, inactive_opacity: 0.88, blur_size: 6, border_size: 2, border_tint: 0.4})
+    readonly property var defaults: ({active_opacity: 0.94, inactive_opacity: 0.88, blur_size: 6, border_size: 2, border_tint: 0.4, gaps_out: 14, gaps_in: 6})
     property var values: Object.assign({}, defaults)
     // [key, label, from, to, step, unit, factor shown]
     readonly property var rows: [
@@ -26,7 +26,12 @@ Column {
         ["inactive_opacity", "other windows", 40, 100, 1, "%", 100],
         ["blur_size", "blur", 0, 30, 1, "px", 1],
         ["border_tint", "border tint", 0, 100, 1, "%", 100],
-        ["border_size", "border width", 1, 3, 1, "px", 1]]
+        ["border_size", "border width", 1, 3, 1, "px", 1],
+        // the global spacing: windows, the bar, panels and pop-ups all follow these two (Theme.padOut /
+        // cardGap): outer gap = edge of the screen or a panel to its content, inner gap = half the
+        // space between two windows or two cards
+        ["gaps_out", "outer gap", 4, 30, 1, "px", 1],
+        ["gaps_in", "inner gap", 2, 15, 1, "px", 1]]
 
     function set(key, v) {
         const next = Object.assign({}, values)

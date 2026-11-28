@@ -12,7 +12,7 @@ import "SettingsNetCli.js" as Cli
 // Quickshell.Networking; addresses and the IPv4 setup go through nmcli, as separate arguments.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property var devs: Array.from(Networking.devices.values).filter(d => d.type === DeviceType.Wired)
     property int pick: 0

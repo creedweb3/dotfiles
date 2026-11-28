@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "../common"
 
 // A full-screen layer on the focused monitor for the rice's pop-ups. It takes the keyboard while open
 // and dims what is behind it; a click on the dimmed part emits dismissed().
@@ -11,6 +12,9 @@ PanelWindow {
 
     property string name
     property bool open: false
+    // the bar stays visible and clickable on top of this overlay's dim (Bar.qml rises above it)
+    property bool raiseBar: false
+    onOpenChanged: if (raiseBar) Popup.overlays = Math.max(0, Popup.overlays + (open ? 1 : -1))
     property real dim: 0.45
     // true: stop at the bar's reserved space, so the bar stays visible and clickable above the layer
     property bool keepBar: false

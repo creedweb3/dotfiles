@@ -36,9 +36,17 @@ Singleton {
     readonly property string thx: "M3 12h3l3-7 4 14 3-7h5"
 
     // Wi-Fi with 1..3 arcs (signal strength), optionally struck through.
+    // The shape drawn (the arcs shown plus the dot) is moved up or down so it sits centred on the
+    // 24-unit grid: with fewer arcs the top is lower, and it sat up to 5 units low in its bar box.
     function wifi(arcs, off) {
-        const all = ["M8.5 16a5 5 0 0 1 7 0", "M5 12.5a10 10 0 0 1 14 0", "M2 9a15 15 0 0 1 20 0"];
-        return all.slice(0, Math.max(1, Math.min(3, arcs))).join("") + "M11.4 19.5a.6 .6 0 1 0 1.2 0a.6 .6 0 1 0-1.2 0" + (off ? slash : "");
+        const n = Math.max(1, Math.min(3, arcs));
+        // [start y, rise of the arc's top above its ends]: chord 7 / 14 / 20 on radius 5 / 10 / 15
+        const rows = [[16, 1.43], [12.5, 2.86], [9, 3.82]];
+        const top = rows[n - 1][0] - rows[n - 1][1], bottom = 20.1;
+        const dy = 12 - (top + bottom) / 2;
+        const y = v => (v + dy).toFixed(2);
+        const all = ["M8.5 " + y(16) + "a5 5 0 0 1 7 0", "M5 " + y(12.5) + "a10 10 0 0 1 14 0", "M2 " + y(9) + "a15 15 0 0 1 20 0"];
+        return all.slice(0, n).join("") + "M11.4 " + y(19.5) + "a.6 .6 0 1 0 1.2 0a.6 .6 0 1 0-1.2 0" + (off ? slash : "");
     }
 
     // the bar's volume: one wave up to 30%, two up to 70%, three above (speaker moved left for room)

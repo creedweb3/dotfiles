@@ -27,10 +27,10 @@ Rectangle {
 
     Column {
         id: top
-        x: 14
-        y: 14
-        width: parent.width - 28
-        spacing: 10
+        x: Theme.inset
+        y: Theme.inset
+        width: parent.width - 2 * Theme.inset
+        spacing: Theme.cardGap
 
         // ---- date: the wallpaper at full brightness, the date along the bottom, the time top-right
         Rectangle {
@@ -121,10 +121,10 @@ Rectangle {
     Card {
         id: notes
         title: "notifications"
-        x: 14
-        y: top.y + top.height + 10
-        width: parent.width - 28
-        height: parent.height - y - 14
+        x: Theme.inset
+        y: top.y + top.height + Theme.cardGap
+        width: parent.width - 2 * Theme.inset
+        height: parent.height - y - Theme.inset
 
         Item {
             width: parent.width

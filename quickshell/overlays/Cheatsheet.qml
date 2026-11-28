@@ -266,9 +266,9 @@ Scope {
 
             ColumnLayout {
                 id: body
-                x: 28; y: 22
-                width: card.width - 56
-                height: card.height - 44
+                x: Theme.inset; y: Theme.inset   // global spacing (Theme), inside the outline
+                width: card.width - 2 * Theme.inset
+                height: card.height - 2 * Theme.inset
                 spacing: 0
 
                 RowLayout {  // symbol, label, search
@@ -339,18 +339,18 @@ Scope {
                 RowLayout {  // the index: six columns that end on one line
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.topMargin: 16
-                    spacing: 12
+                    Layout.topMargin: Theme.cardGap
+                    spacing: Theme.cardGap
                     visible: root.hits.length > 0
                     Repeater {
                         model: [["apps"], ["windows"], ["workspaces"], ["media"], ["system"], ["tools"]]
                         ColumnLayout {
                             id: idxCol
                             required property var modelData
-                            Layout.preferredWidth: (body.width - 60) / 6
+                            Layout.preferredWidth: (body.width - 5 * Theme.cardGap) / 6
                             Layout.fillHeight: true
                             Layout.alignment: Qt.AlignTop
-                            spacing: 12
+                            spacing: Theme.cardGap
                             Repeater {
                                 model: idxCol.modelData
                                 Group {

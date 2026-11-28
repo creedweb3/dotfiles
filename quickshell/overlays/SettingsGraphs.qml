@@ -6,7 +6,7 @@ import "../panel"
 // the volume / brightness pop-up's level and the sparklines. Saved to ~/.config/rice/prefs.json.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     SetCard {
         title: "cpu, meters and progress bars"

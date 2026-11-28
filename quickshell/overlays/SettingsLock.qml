@@ -10,7 +10,7 @@ import "../lock"
 // (the fallback locker) follows them as far as it can.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     property bool fetching: false
     property string fetchResult: ""

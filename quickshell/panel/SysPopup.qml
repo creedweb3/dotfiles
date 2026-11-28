@@ -7,19 +7,24 @@ import "../common"
 import "../overlays/SettingsNetCli.js" as Cli
 
 // The small pop-ups under the bar's sound, Bluetooth and Wi-Fi icons, as the demo:
-//   sound  volume, the output devices (click one to use it), openTHX spatial on / off
+//   sound  volume, the output devices (click one to use it), then openTHX when installed:
 //   bt     on / off, then the paired devices (click to connect or disconnect)
 //   wifi   on / off, then the networks in range (click a saved or open one to join)
-//   thx    openTHX: spatial on / off, then each app it knows with a button per mode (scripts/rice-thx)
+//          spatial on / off, what is playing, then each app with a button per mode, then
+//          the EQ profiles (default, game, movie, music, custom ...; one click applies one) and
+//          their effects: bass boost, normalize, vocal clarity (level and on / off)
+//          (scrolls past 6 apps; scripts/rice-thx); "open openTHX" opens its own window
 // "more settings" opens the matching Settings page.
 Rectangle {
     id: root
 
     required property string kind
+    // openTHX lives in the sound pop-up (spatial, apps, EQ), only when openTHX is installed
+    readonly property bool thxShown: (kind === "sound" || kind === "thx") && Theme.thxCtl !== ""
     readonly property string page: ({ sound: "out", bt: "bt", wifi: "wifi" })[kind] || "out"
 
     width: 390
-    height: col.implicitHeight + 28
+    height: col.implicitHeight + 2 * Theme.inset
     color: Theme.glass
     border.width: Theme.border
     border.color: Theme.line
@@ -31,10 +36,10 @@ Rectangle {
 
     Column {
         id: col
-        x: 14
-        y: 14
-        width: parent.width - 28
-        spacing: 10
+        x: Theme.inset
+        y: Theme.inset
+        width: parent.width - 2 * Theme.inset
+        spacing: Theme.cardGap
 
         // ---- sound
         Card {
@@ -69,129 +74,13 @@ Rectangle {
             }
         }
 
+        // ---- openTHX: part of the sound pop-up (the bar's thx box and SUPER+A open it too)
         Card {
-            visible: root.kind === "sound" && thx.state !== ""
+            visible: root.thxShown
             width: parent.width
-            title: "openTHX"
-
-            Item {
+            ThxControls {
                 width: parent.width
-                height: 22
-
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "spatial audio"
-                    color: Theme.dim
-                }
-                Row {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 4
-
-                    Repeater {
-                        model: ["on", "off"]
-
-                        Rectangle {
-                            required property string modelData
-                            readonly property bool picked: (thx.state === "on") === (modelData === "on")
-                            width: 44
-                            height: 22
-                            color: picked ? Theme.alpha(Theme.accent, 0.2) : "transparent"
-                            border.width: 1
-                            border.color: picked ? Theme.accent : Theme.muted
-
-                            Label {
-                                anchors.centerIn: parent
-                                text: parent.modelData
-                                color: parent.picked ? Theme.accent : Theme.fg
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: if (!parent.picked) thx.toggle()
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // ---- openTHX (the bar's thx box)
-        Card {
-            visible: root.kind === "thx"
-            width: parent.width
-            title: "openTHX"
-
-            Label {
-                visible: thxList.state === "none" || thxList.state === "busy"
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: thxList.state === "none" ? "the openTHX engine is not running" : "the openTHX window is open: change modes there"
-                color: Theme.dim
-            }
-            Item {
-                visible: thxList.state === "on" || thxList.state === "off"
-                width: parent.width
-                height: 22
-
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "spatial audio"
-                    color: Theme.dim
-                }
-                Row {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 4
-                    Repeater {
-                        model: [["on", "on"], ["off", "off"]]
-                        ThxChip {
-                            required property var modelData
-                            label: modelData[1]
-                            picked: thxList.state === modelData[0]
-                            onPick: thxList.run(["spatial", modelData[0]])
-                        }
-                    }
-                }
-            }
-        }
-
-        Card {
-            visible: root.kind === "thx" && thxList.apps.length > 0
-            width: parent.width
-            title: "apps"
-
-            Repeater {
-                model: root.kind === "thx" ? thxList.apps : []
-
-                Item {
-                    required property var modelData
-                    width: parent.width
-                    height: 24
-
-                    Label {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - modes.width - 8
-                        elide: Text.ElideRight
-                        text: parent.modelData.display + (parent.modelData.active ? "  ♪" : "")
-                    }
-                    Row {
-                        id: modes
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
-                        opacity: thxList.state === "off" ? 0.45 : 1   // modes do nothing while spatial is off
-                        Repeater {
-                            model: modes.parent.modelData.modes
-                            ThxChip {
-                                required property var modelData
-                                label: modelData[1]
-                                picked: modes.parent.modelData.mode === modelData[0]
-                                onPick: thxList.run(["set", modes.parent.modelData.name, modelData[0]])
-                            }
-                        }
-                    }
-                }
+                active: root.thxShown
             }
         }
 
@@ -370,7 +259,32 @@ Rectangle {
             width: parent.width
             height: 28
 
+            // openTHX's own window, beside "more settings" (sound pop-up, openTHX installed)
             Rectangle {
+                visible: root.thxShown
+                anchors.right: moreBox.left
+                anchors.rightMargin: 6
+                width: thxOpenLabel.implicitWidth + 24
+                height: 28
+                color: "transparent"
+                border.width: 1
+                border.color: thxOpenMouse.containsMouse ? Theme.accent : Theme.muted
+                Label {
+                    id: thxOpenLabel
+                    anchors.centerIn: parent
+                    text: "openTHX"   // opens its window; "open openTHX" read twice
+                    color: thxOpenMouse.containsMouse ? Theme.accent : Theme.fg
+                }
+                MouseArea {
+                    id: thxOpenMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { Popup.close(); Quickshell.execDetached(["openthx"]) }
+                }
+            }
+            Rectangle {
+                id: moreBox
                 anchors.right: parent.right
                 width: moreLabel.implicitWidth + 24
                 height: 28
@@ -381,7 +295,7 @@ Rectangle {
                 Label {
                     id: moreLabel
                     anchors.centerIn: parent
-                    text: "more settings"
+                    text: root.kind === "thx" ? "open openTHX" : "more settings"
                     color: moreMouse.containsMouse ? Theme.accent : Theme.fg
                 }
                 MouseArea {
@@ -397,105 +311,14 @@ Rectangle {
 
     function more() {
         Popup.close();
+        if (kind === "thx") {   // openTHX's own window: profiles, outputs and everything else
+            Quickshell.execDetached(["openthx"]);
+            return;
+        }
         Quickshell.execDetached(["qs", "-c", "rice", "ipc", "call", "settings", "openPage", page]);
     }
 
-    // openTHX state from `openthx-ctl bar`: "on", "off" (spatial bypassed), "" (not installed or not running)
-    QtObject {
-        id: thx
 
-        readonly property string ctl: Theme.thxCtl   // "" when openTHX is not installed
-        property string state: ""
 
-        function toggle() {
-            Quickshell.execDetached([ctl, "toggle"]);
-            thxLater.restart();
-        }
-    }
 
-    Process {
-        id: thxPoll
-        running: root.kind === "sound" && thx.ctl !== ""
-        command: [thx.ctl, "bar"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const c = JSON.parse(text).class || "";
-                    thx.state = c === "bypass" ? "off" : c === "off" || c === "busy" || c === "" ? "" : "on";
-                } catch (e) {
-                    thx.state = "";
-                }
-            }
-        }
-    }
-
-    // openTHX pop-up: the engine's apps and modes, read every second while it is open
-    component ThxChip: Rectangle {
-        property string label
-        property bool picked: false
-        signal pick()
-        width: Math.max(44, chipText.implicitWidth + 16)
-        height: 22
-        color: picked ? Theme.alpha(Theme.accent, 0.2) : "transparent"
-        border.width: 1
-        border.color: picked ? Theme.accent : chipMouse.containsMouse ? Theme.fg : Theme.muted
-        Label {
-            id: chipText
-            anchors.centerIn: parent
-            text: parent.label
-            color: parent.picked ? Theme.accent : Theme.fg
-        }
-        MouseArea {
-            id: chipMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: if (!parent.picked) parent.pick()
-        }
-    }
-
-    QtObject {
-        id: thxList
-        readonly property string helper: Theme.home + "/.local/bin/rice-thx"
-        property string state: ""
-        property var apps: []
-        function run(args) {
-            Quickshell.execDetached([helper].concat(args));
-            thxSoon.restart();
-        }
-    }
-    Process {
-        id: thxRead
-        command: [thxList.helper, "status"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const j = JSON.parse(text);
-                    thxList.state = j.state || "";
-                    thxList.apps = j.apps || [];
-                } catch (e) {
-                    thxList.state = "none";
-                    thxList.apps = [];
-                }
-            }
-        }
-    }
-    Timer {
-        running: root.kind === "thx"
-        repeat: true
-        triggeredOnStart: true
-        interval: 1000
-        onTriggered: if (!thxRead.running) thxRead.running = true
-    }
-    Timer {
-        id: thxSoon
-        interval: 250   // re-read right after a click, so the chip lights up at once
-        onTriggered: if (!thxRead.running) thxRead.running = true
-    }
-
-    Timer {
-        id: thxLater
-        interval: 600
-        onTriggered: if (!thxPoll.running) thxPoll.running = true
-    }
 }

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openTHX pop-up — design options</title>
+<style>
+  :root {
+    --bg: #111111; --glass: rgba(17,17,17,.94); --panel: #191919; --fg: #e8e8e8; --dim: #8f8f8f;
+    --muted: #4a4a4a; --line: #6b6b6b; --accent: #e8e8e8; --wash: rgba(232,232,232,.16);
+    font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", ui-monospace, monospace;
+  }
+  body { margin: 0; background: #0a0a0a radial-gradient(circle at 70% 30%, #222 0, #0a0a0a 60%); color: var(--fg); padding: 32px; }
+  h1 { font-size: 15px; letter-spacing: 4px; font-weight: 500; margin: 0 0 6px; }
+  p.lead { color: var(--dim); font-size: 12px; margin: 0 0 28px; max-width: 980px; line-height: 1.6; }
+  .row { display: flex; gap: 36px; flex-wrap: wrap; align-items: flex-start; }
+  .opt { width: 390px; }
+  .opt h2 { font-size: 12px; letter-spacing: 3px; font-weight: 500; margin: 0 0 4px; }
+  .opt .why { color: var(--dim); font-size: 11px; margin: 0 0 12px; line-height: 1.5; min-height: 50px; }
+
+  .pop { background: var(--glass); border: 2px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 12px; }
+  .card { border: 1px solid var(--muted); padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+  .title { font-size: 10px; letter-spacing: 3px; color: var(--dim); text-transform: uppercase; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+  .lbl { color: var(--dim); }
+  .chips { display: flex; gap: 4px; }
+  .chip { border: 1px solid var(--muted); padding: 3px 9px; min-width: 26px; text-align: center; white-space: nowrap; }
+  .chip.on { border-color: var(--accent); background: var(--wash); color: var(--accent); }
+  .btn { align-self: flex-end; border: 1px solid var(--muted); padding: 6px 12px; }
+  .note { color: var(--dim); font-size: 11px; }
+  .playing::after { content: "  ♪"; }
+
+  /* EQ: vertical sliders */
+  .eq { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; align-items: end; height: 120px; padding-top: 4px; }
+  .band { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; }
+  .track { position: relative; width: 4px; flex: 1; background: var(--muted); }
+  .track .zero { position: absolute; left: -4px; right: -4px; top: 50%; height: 1px; background: var(--line); }
+  .track .fill { position: absolute; left: 0; right: 0; background: var(--accent); }
+  .track .thumb { position: absolute; left: -4px; width: 12px; height: 8px; background: var(--accent); }
+  .band span { font-size: 9px; color: var(--dim); }
+
+  /* B: tabs */
+  .tabs { display: flex; gap: 4px; }
+  .tab { flex: 1; text-align: center; border: 1px solid var(--muted); padding: 6px 0; }
+  .tab.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+  /* C: curve */
+  svg.curve { width: 100%; height: 92px; display: block; }
+  .app { border-top: 1px solid var(--muted); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .app:first-of-type { border-top: 0; padding-top: 0; }
+  .caret { color: var(--dim); }
+  .scroll { position: relative; padding-right: 8px; }
+  .scroll::after { content: ""; position: absolute; right: 0; top: 0; width: 2px; height: 55%; background: var(--muted); }
+</style>
+</head>
+<body>
+<h1>OPENTHX POP-UP — DESIGN OPTIONS</h1>
+<p class="lead">Three ways to fit spatial on / off, per-app modes and the 10-band EQ into the pop-up under the bar's
+thx box. Same look as the sound, Bluetooth and Wi-Fi pop-ups: 390 wide, 2px outline, mono type, outlined chips with the
+picked one lit. The EQ bands are openTHX's own (37 Hz – 16 kHz). Sliders here are pictures only.</p>
+
+<div class="row">
+
+<!-- A: everything stacked -->
+<div class="opt">
+  <h2>A · ONE SCROLL</h2>
+  <p class="why">Everything stacked, like the sound pop-up. Simplest to use: one glance shows all of it. Tallest of the three.</p>
+  <div class="pop">
+    <div class="card">
+      <div class="title">openTHX</div>
+      <div class="line"><span class="lbl">spatial audio</span><div class="chips"><span class="chip on">on</span><span class="chip">off</span></div></div>
+      <div class="note">playing  spotify</div>
+    </div>
+    <div class="card">
+      <div class="title">apps</div>
+      <div class="line"><span class="playing">spotify</span><div class="chips"><span class="chip">stereo</span><span class="chip on">spatial</span></div></div>
+      <div class="line"><span>cs2</span><div class="chips"><span class="chip">stereo</span><span class="chip on">env</span><span class="chip">comp</span></div></div>
+      <div class="line"><span>brave</span><div class="chips"><span class="chip on">stereo</span><span class="chip">spatial</span></div></div>
+    </div>
+    <div class="card">
+      <div class="line"><span class="title">eq</span><div class="chips"><span class="chip on">flat</span><span class="chip">bass</span><span class="chip">vocal</span><span class="chip">fps</span></div></div>
+      <div class="eq">
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:30%;bottom:50%"></div><div class="thumb" style="top:calc(30% - 4px)"></div></div><span>37</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:36%;bottom:50%"></div><div class="thumb" style="top:calc(36% - 4px)"></div></div><span>64</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:44%;bottom:50%"></div><div class="thumb" style="top:calc(44% - 4px)"></div></div><span>125</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="thumb" style="top:calc(50% - 4px)"></div></div><span>250</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:50%;bottom:44%"></div><div class="thumb" style="top:calc(56% - 4px)"></div></div><span>500</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="thumb" style="top:calc(50% - 4px)"></div></div><span>1k</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:42%;bottom:50%"></div><div class="thumb" style="top:calc(42% - 4px)"></div></div><span>2k</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:38%;bottom:50%"></div><div class="thumb" style="top:calc(38% - 4px)"></div></div><span>4k</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:46%;bottom:50%"></div><div class="thumb" style="top:calc(46% - 4px)"></div></div><span>8k</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="thumb" style="top:calc(50% - 4px)"></div></div><span>16k</span></div>
+      </div>
+      <div class="line"><span class="note">+12 dB … −12 dB · drag a band</span><span class="chip">reset</span></div>
+    </div>
+    <span class="btn">open openTHX</span>
+  </div>
+</div>
+
+<!-- B: tabs -->
+<div class="opt">
+  <h2>B · TABS</h2>
+  <p class="why">Spatial stays on top; apps and EQ share the space below with a tab row, like the quick panel. Stays short however many apps.</p>
+  <div class="pop">
+    <div class="card">
+      <div class="line"><span class="title">openTHX</span><div class="chips"><span class="chip on">on</span><span class="chip">off</span></div></div>
+      <div class="note">playing  spotify  ·  spatial</div>
+    </div>
+    <div class="tabs"><span class="tab">apps</span><span class="tab on">eq</span></div>
+    <div class="card">
+      <div class="line"><span class="lbl">preset</span><div class="chips"><span class="chip">flat</span><span class="chip on">bass</span><span class="chip">vocal</span><span class="chip">fps</span></div></div>
+      <div class="eq">
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:18%;bottom:50%"></div><div class="thumb" style="top:calc(18% - 4px)"></div></div><span>37</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:22%;bottom:50%"></div><div class="thumb" style="top:calc(22% - 4px)"></div></div><span>64</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:34%;bottom:50%"></div><div class="thumb" style="top:calc(34% - 4px)"></div></div><span>125</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:44%;bottom:50%"></div><div class="thumb" style="top:calc(44% - 4px)"></div></div><span>250</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="thumb" style="top:calc(50% - 4px)"></div></div><span>500</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="thumb" style="top:calc(50% - 4px)"></div></div><span>1k</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="thumb" style="top:calc(50% - 4px)"></div></div><span>2k</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="fill" style="top:50%;bottom:46%"></div><div class="thumb" style="top:calc(54% - 4px)"></div></div><span>4k</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="thumb" style="top:calc(50% - 4px)"></div></div><span>8k</span></div>
+        <div class="band"><div class="track"><div class="zero"></div><div class="thumb" style="top:calc(50% - 4px)"></div></div><span>16k</span></div>
+      </div>
+      <div class="line"><span class="note">applies to every app</span><span class="chip">reset</span></div>
+    </div>
+    <span class="btn">open openTHX</span>
+  </div>
+</div>
+
+<!-- C: per-app rows that open, EQ as a curve -->
+<div class="opt">
+  <h2>C · PER-APP, EXPANDING</h2>
+  <p class="why">Each app is a row; click one to open its mode chips. The EQ is a curve you drag, with presets. Most compact; the busiest to read.</p>
+  <div class="pop">
+    <div class="card">
+      <div class="line"><span class="title">openTHX</span><div class="chips"><span class="chip on">on</span><span class="chip">off</span></div></div>
+    </div>
+    <div class="card">
+      <div class="line"><span class="title">apps · 10</span><span class="note">scroll</span></div>
+      <div class="scroll">
+        <div class="app"><div class="line"><span class="playing">spotify</span><span class="caret">spatial ▾</span></div>
+          <div class="chips"><span class="chip">stereo</span><span class="chip on">spatial</span></div></div>
+        <div class="app"><div class="line"><span>cs2</span><span class="caret">env ▸</span></div></div>
+        <div class="app"><div class="line"><span>brave</span><span class="caret">stereo ▸</span></div></div>
+        <div class="app"><div class="line"><span>vesktop</span><span class="caret">spatial ▸</span></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="line"><span class="title">eq</span><div class="chips"><span class="chip">flat</span><span class="chip">bass</span><span class="chip on">vocal</span><span class="chip">fps</span></div></div>
+      <svg class="curve" viewBox="0 0 340 92" preserveAspectRatio="none">
+        <line x1="0" y1="46" x2="340" y2="46" stroke="#4a4a4a" stroke-dasharray="3 4"/>
+        <path d="M0 56 C 40 56, 60 52, 90 48 S 150 30, 190 26 S 250 34, 280 42 S 320 50, 340 50" fill="none" stroke="#e8e8e8" stroke-width="2"/>
+        <g fill="#e8e8e8"><circle cx="17" cy="56" r="3.5"/><circle cx="51" cy="54" r="3.5"/><circle cx="85" cy="49" r="3.5"/><circle cx="119" cy="40" r="3.5"/><circle cx="153" cy="31" r="3.5"/><circle cx="187" cy="26" r="3.5"/><circle cx="221" cy="29" r="3.5"/><circle cx="255" cy="36" r="3.5"/><circle cx="289" cy="43" r="3.5"/><circle cx="323" cy="49" r="3.5"/></g>
+      </svg>
+      <div class="line"><span class="note">37 Hz</span><span class="note">1k</span><span class="note">16 kHz</span></div>
+    </div>
+    <span class="btn">open openTHX</span>
+  </div>
+</div>
+
+</div>
+</body>
+</html>

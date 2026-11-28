@@ -45,6 +45,8 @@ Scope {
     readonly property string raw: query.slice(mode[1].length).trim()   // as typed: paths are case sensitive
     readonly property string q: raw.toLowerCase()
     readonly property var rows: build()
+    readonly property int gridCols: 3   // clipboard grid: columns
+    readonly property int gridRows: 3   //   and rows shown at once
     readonly property var items: rows.filter(r => !r.sec)
 
     readonly property var power: [
@@ -130,11 +132,19 @@ Scope {
             emojis.filter(e => e[1].indexOf(q) >= 0).slice(0, 80).forEach(e => out.push({
                 t: mark(e[1], q), d: "emoji", glyph: e[0], hk: "⏎ copy", run: () => copy(e[0])}))
         } else if (m === "clip") {
-            sec("clipboard")
             const now = Date.now()
             clips.filter(c => c.toLowerCase().indexOf(q) >= 0).slice(0, 100).forEach(c => {
                 const id = c.slice(0, c.indexOf("\t")), text = c.slice(c.indexOf("\t") + 1), kind = LR.clipKind(text)
-                out.push({t: mark(text, q), d: clipSeen[id] ? LR.ago(now - clipSeen[id]) : "",
+                // a tile in the clipboard grid: an image shows only the picture (decoded once into
+                // clipDir), anything else its text inside the box
+                const img = kind === "image" ? /binary data [\d.]+ \w+ (\w+) \d+x\d+/.exec(text) : null
+                if (img) {
+                    out.push({tile: true, thumb: "file://" + clipDir + "/" + id + "." + img[1] + "?" + clipRev, run: () => clipCopy(c)})
+                    return
+                }
+                out.push({tile: true, text: text, swatch: kind === "swatch" ? text : "", run: () => clipCopy(c)})
+                return
+                out.push({t: mark(text, q), d: ago,
                     swatch: kind === "swatch" ? text : "", icon: kind === "swatch" ? "" : icon(LR.CLIP_ICONS[kind]),
                     hk: "⏎ copy", run: () => clipCopy(c)})
             })
@@ -328,6 +338,11 @@ Scope {
         else if (e.key === Qt.Key_Escape) hide()
         else if (e.key === Qt.Key_Right && !acting && input.cursorPosition === input.text.length && items[sel] && items[sel].entry) openActs()
         else if (e.key === Qt.Key_Tab && items[sel] && items[sel].fill) complete(items[sel].fill)
+        else if (mode[0] === "clip" && n && (e.key === Qt.Key_Left || e.key === Qt.Key_Right || e.key === Qt.Key_Up || e.key === Qt.Key_Down)) {
+            // the clipboard grid: left / right one tile, up / down one row
+            const step = {[Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -gridCols, [Qt.Key_Down]: gridCols}[e.key]
+            sel = Math.max(0, Math.min(n - 1, sel + step))
+        }
         else if (e.key === Qt.Key_Down) { if (n) sel = Math.min(n - 1, sel + 1) }
         else if (e.key === Qt.Key_Up) { if (n) sel = Math.max(0, sel - 1) }
         else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) {
@@ -404,6 +419,25 @@ Scope {
             root.emojis = out
         }
     }
+    // Clipboard images, decoded once each into $XDG_RUNTIME_DIR/rice-clip/<id>.<ext> for the thumbnails
+    // (gone at logout). Only the newest 30 images, and only those not decoded yet.
+    readonly property string clipDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/rice-clip"
+    property int clipRev: 0
+    function decodeThumbs(lines) {
+        const args = []
+        for (const l of lines) {
+            const tab = l.indexOf("\t"), m = /binary data [\d.]+ \w+ (\w+) \d+x\d+/.exec(l.slice(tab + 1))
+            if (m && /^\d+$/.test(l.slice(0, tab)) && /^\w+$/.test(m[1])) args.push(l.slice(0, tab) + "." + m[1])
+            if (args.length >= 30) break
+        }
+        if (!args.length) return
+        thumbProc.command = ["sh", "-c", "d=\"$1\"; shift; mkdir -p \"$d\"; for f; do [ -s \"$d/$f\" ] || printf '%s\\t\\n' \"${f%.*}\" | cliphist decode > \"$d/$f\"; done", "sh", clipDir].concat(args)
+        thumbProc.running = true
+    }
+    Process {
+        id: thumbProc
+        onExited: root.clipRev++
+    }
     Process {
         id: clipProc
         command: ["cliphist", "list"]
@@ -412,6 +446,7 @@ Scope {
                 const lines = this.text.split("\n").filter(x => x)
                 root.noteClips(lines)
                 root.clips = lines
+                root.decodeThumbs(lines)
             }
         }
     }
@@ -430,6 +465,7 @@ Scope {
     OverlayWindow {
         id: win
         name: "launcher"
+        raiseBar: true   // the bar stays on top
         dim: Prefs.scrimAlpha
         onDismissed: root.hide()
 
@@ -457,7 +493,7 @@ Scope {
 
                 GridLayout {  // symbol and search: side by side, or the symbol above (side look)
                     Layout.fillWidth: true
-                    Layout.margins: 14
+                    Layout.margins: Theme.padOut   // global spacing (Theme)
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
                     Layout.topMargin: root.side ? 22 : 14
@@ -615,9 +651,76 @@ Scope {
                     }
                 }
 
+                // clipboard: a grid of tiles, rows by columns (pictures alone, text inside its box)
+                GridView {
+                    id: grid
+                    visible: root.mode[0] === "clip" && root.items.length > 0
+                    Layout.fillWidth: true
+                    Layout.fillHeight: root.side
+                    // 3 x 3 on screen; more scroll (arrow keys follow the picked tile)
+                    Layout.preferredHeight: root.side ? -1 : Math.min(contentHeight, cellHeight * root.gridRows)
+                    Layout.margins: 6
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    cellWidth: Math.floor(width / root.gridCols)
+                    cellHeight: Math.floor(cellWidth * 0.7)
+                    model: root.mode[0] === "clip" ? root.items : []
+                    snapMode: GridView.SnapToRow   // whole rows, never a cut tile at the top
+                    currentIndex: root.sel
+                    onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, GridView.Contain)
+                    delegate: Item {
+                        id: cell
+                        required property var modelData
+                        required property int index
+                        readonly property bool on: index === root.sel
+                        width: grid.cellWidth
+                        height: grid.cellHeight
+                        Rectangle {
+                            anchors { fill: parent; margins: 4 }
+                            color: cell.on ? Ui.alpha(Theme.accent, 0.12) : Ui.alpha(Theme.fg, 0.03)
+                            border { width: 1; color: cell.on ? Theme.accent : Theme.line }
+                            clip: true
+                            Image {
+                                visible: !!cell.modelData.thumb
+                                anchors { fill: parent; margins: 3 }
+                                source: cell.modelData.thumb || ""
+                                fillMode: Image.PreserveAspectFit
+                                sourceSize { width: 480; height: 340 }
+                                asynchronous: true
+                                cache: false
+                                smooth: true
+                            }
+                            Rectangle {   // a colour: filled with it
+                                visible: !!cell.modelData.swatch
+                                anchors { fill: parent; margins: 3 }
+                                color: cell.modelData.swatch || "transparent"
+                            }
+                            Text {
+                                visible: !cell.modelData.thumb && !cell.modelData.swatch
+                                anchors { fill: parent; margins: 10 }
+                                text: cell.modelData.text || ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.WrapAnywhere
+                                elide: Text.ElideRight
+                                maximumLineCount: 6
+                                font { family: Theme.fontFamily; pixelSize: 12 }
+                                color: cell.on ? Theme.fg : Ui.alpha(Theme.fg, 0.8)
+                            }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            // only a real mouse move picks a tile: tiles sliding under a resting pointer
+                            // while the grid scrolls would otherwise pick themselves and scroll it on
+                            onPositionChanged: root.sel = cell.index
+                            onClicked: root.activate(cell.index)
+                        }
+                    }
+                }
+
                 ListView {
                     id: list
-                    visible: root.mode[0] !== "calc"
+                    visible: root.mode[0] !== "calc" && root.mode[0] !== "clip"
                     Layout.fillWidth: true
                     Layout.fillHeight: root.side
                     Layout.preferredHeight: root.side ? -1 : Math.min(contentHeight, 360) + 12

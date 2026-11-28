@@ -7,7 +7,7 @@ import "../common"
 // (xdg-settings / xdg-mime). The choices are the installed apps of the matching desktop category.
 Column {
     id: page
-    spacing: 12
+    spacing: Theme.cardGap   // global spacing (Theme)
 
     // [key, label, desktop category, mime types]; "browser" goes through xdg-settings.
     readonly property var kinds: [
