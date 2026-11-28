@@ -329,12 +329,15 @@ PanelWindow {
             id: thxBox
             active: Popup.side === "thx"
             onPopupRequested: bar.sideFor("thx", thxBox)
-            // where SUPER+A opens it (panel ipc thx)
-            function markThx() { Popup.thxX = thxBox.mapToItem(null, thxBox.width / 2, 0).x + Theme.barSide; Popup.thxScreen = bar.screen.name }
-            onXChanged: markThx()
-            onWidthChanged: markThx()
-            onVisibleChanged: if (visible) Qt.callLater(markThx)
-            Component.onCompleted: Qt.callLater(markThx)
+            // SUPER+A (panel ipc thx): measured now, like a click. A position saved earlier went
+            // stale when the boxes beside it changed width, so the shortcut opened it off to one side
+            Connections {
+                target: Popup
+                function onThxRequested() {
+                    if (thxBox.visible && Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === bar.screen.name)
+                        bar.sideFor("thx", thxBox);
+                }
+            }
         }
 
         SysBox {
