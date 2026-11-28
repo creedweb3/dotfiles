@@ -155,7 +155,8 @@ def check_windows(G, I, B, barb):
     bad = 0
     byws = {}
     for c in clients:
-        if c["floating"] or c["fullscreen"] or c["workspace"]["id"] not in active or not c["mapped"]:
+        # a window between workspaces (closing, not placed yet) has no id: skip it
+        if c.get("floating") or c.get("fullscreen") or (c.get("workspace") or {}).get("id") not in active or not c.get("mapped"):
             continue
         byws.setdefault(c["workspace"]["id"], []).append(c)
     print("windows")
@@ -480,23 +481,8 @@ def watch():
             sh("notify-send", "-a", "rice-gapcheck", "-u", "normal", f"spacing off: {what}", body)
             print(f"[{time.strftime('%H:%M:%S')}] {what}: " + " | ".join(new), flush=True)
 
-    while True:
-        try:
-            data = s.recv(4096)
-            if not data:
-                return
-            buf += data
-            while b"\n" in buf:
-                line, buf = buf.split(b"\n", 1)
-                ev, _, arg = line.decode(errors="replace").partition(">>")
-                if ev in WIN_EVENTS:
-                    pending_win = True
-                elif ev == "openlayer" and arg.startswith("rice-") and arg not in ("rice-bar", "rice-panel"):
-                    pending_popups.add(arg[len("rice-"):])
-        except socket.timeout:
-            pass
-        if not (pending_win or pending_popups):
-            continue
+    def check_once():
+        nonlocal pending_win, last_bar
         G, I, B = grid()
         barb = bar_bottom()
         if pending_win:
@@ -528,6 +514,29 @@ def watch():
             sh("grim", shot)
             n, off = quiet(check_shot, name, shot, G, B, barb, False)
             report(off, name)
+
+    while True:
+        try:
+            data = s.recv(4096)
+            if not data:
+                return
+            buf += data
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                ev, _, arg = line.decode(errors="replace").partition(">>")
+                if ev in WIN_EVENTS:
+                    pending_win = True
+                elif ev == "openlayer" and arg.startswith("rice-") and arg not in ("rice-bar", "rice-panel"):
+                    pending_popups.add(arg[len("rice-"):])
+        except socket.timeout:
+            pass
+        if not (pending_win or pending_popups):
+            continue
+        try:
+            check_once()
+        except (SystemExit, Exception) as e:   # e.g. Hyprland busy with a monitor change: try again later
+            print(f"[{time.strftime('%H:%M:%S')}] check skipped: {e}", flush=True)
+            pending_win, pending_popups = False, set()
 
 
 def main():
