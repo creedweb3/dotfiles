@@ -57,7 +57,7 @@ Column {
         stop()
         if (!row) return
         if (r.err) { msg = r.err; return }
-        const other = Keymap.clash(row, r.combo)
+        const other = Keymap.clash(row, r.combo, Theme.thxCtl !== "")
         if (other) { msg = r.combo + " is already “" + other + "”: pick another"; return }
         if (r.combo === row[1]) return
         msg = row[0] + ": " + row[1] + " → " + r.combo
