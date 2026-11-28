@@ -29,7 +29,11 @@ PanelWindow {
     // Always mapped, empty and click-through while closed: opening then draws into a window that
     // already exists, so there is no Hyprland fade-in, no flash of the bar under the dim, and it
     // opens a little sooner. `live` is when it is on screen (closing animation included).
-    readonly property bool live: open || content.opacity > 0 || reveal.busy
+    readonly property bool live: open || hold || reveal.busy
+    // set on open, cleared only once the closing animation has finished: when the pop-up closes,
+    // `open` turns false a moment before the un-build starts, and without this the content was
+    // dropped and made again in that gap (a blank, reset first frame of closing)
+    property bool hold: false
     visible: true
     // only takes the mouse while open: during the closing animation (or if it ever stuck) clicks pass
     // through, so a pop-up that is going away can never swallow the bar or the desktop
@@ -64,6 +68,7 @@ PanelWindow {
         target: Popup
         function onSideChanged() {
             if (Popup.side !== "") {
+                host.hold = true;
                 host.shownSide = Popup.side;
                 reveal.play();
             } else {
@@ -75,7 +80,7 @@ PanelWindow {
     Item {
         id: content
         anchors.fill: parent
-        opacity: host.open || reveal.busy ? 1 : 0
+        opacity: host.live ? 1 : 0
         focus: true
 
         Keys.onEscapePressed: Popup.close()
@@ -83,10 +88,12 @@ PanelWindow {
         Rectangle {
             anchors.fill: parent
             color: Qt.rgba(0, 0, 0, Prefs.scrimAlpha)
-            // fades out while the panel un-builds, not after it
+            // fades out over the whole un-build, slow at first: Hyprland blurs this layer only
+            // where it is over 5% opaque (hyprland.lua, ignore_alpha), so with the quick fade the
+            // blur cut off with a jump halfway through closing; now it holds almost to the end
             opacity: host.open ? 1 : 0
             Behavior on opacity {
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: host.open ? 180 : 300; easing.type: host.open ? Easing.OutCubic : Easing.InQuad }
             }
 
             MouseArea {
@@ -98,6 +105,9 @@ PanelWindow {
         // slides down out from under the bar and/or pixel-builds (PanelReveal, Settings > Panels > open motion)
         PanelReveal {
             id: reveal
+            // `busy` blinks false for an instant as closing starts (the build stops before the
+            // un-build starts): only let go once it is still false a moment later
+            onBusyChanged: if (!busy) Qt.callLater(() => { if (!reveal.busy && !host.open) host.hold = false; })
             y: Theme.popupTop - host.margins.top
             x: host.shownSide === "nc" ? Theme.barSide
                 : Math.round(Math.max(Theme.barSide, Math.min(Popup.sideX - width / 2, host.width - Theme.barSide - width)))

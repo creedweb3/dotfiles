@@ -44,7 +44,10 @@ Item {
             // With the slide it runs a little longer, so the squares still show after it lands.
             duration: root.mode === "both" ? 420 : 360
             instant: true
-            closeShare: 0.55   // closing about 0.2s: quicker than opening, so it gets out of the way
+            // closing a little quicker than opening (about 0.3 s), starting gently: the fast-start
+            // curve dropped 10% of the squares in the first frame, which read as a glitch
+            closeShare: 0.8
+            closeEasing: Easing.InOutSine
         }
     }
 }
