@@ -58,6 +58,7 @@ Scope {
     OverlayWindow {
         id: win
         name: "polkit"
+        exclusive: false   // a password prompt: never closed by something else opening
         dim: 0.38
         onDismissed: root.cancel()
 

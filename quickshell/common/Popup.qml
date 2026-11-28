@@ -27,8 +27,12 @@ Singleton {
     // a pop-up window moved to another screen and was mapped again, on top of the bars
     signal hostMoved()
 
-    onModeChanged: if (mode !== "") side = ""
-    onSideChanged: if (side !== "") mode = ""
+    // One at a time: whatever opened last is in front, and everything else closes. "popup" for the
+    // quick panel and the small pop-ups (mode / side), else an overlay's name (OverlayWindow).
+    property string front: ""
+
+    onModeChanged: if (mode !== "") { side = ""; front = "popup" }
+    onSideChanged: if (side !== "") { mode = ""; front = "popup" }
 
     function toggle(m) {
         mode = mode === m ? "" : m;

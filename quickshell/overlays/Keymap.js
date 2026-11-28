@@ -139,7 +139,19 @@ var DEFAULTS = {}
 for (const g of groups) for (const r of g[1]) if (r[3]) DEFAULTS[r[3]] = r[1]
 
 // Binds in hyprland.lua the sheet does not list; a changed shortcut must not take them either.
-var RESERVED = [["THX app picker", "SUPER+A"], ["toggle split", "SUPER+J"], ["exit Hyprland", "SUPER+SHIFT+E"]]
+var RESERVED = [["THX app picker", "SUPER+A"], ["toggle split", "SUPER+J"], ["exit Hyprland", "SUPER+SHIFT+E"],
+    // the other half of rows that show one key for a pair (hyprland.lua binds both)
+    ["switch window back", "SHIFT+ALT+Tab"], ["width", "SUPER+="], ["height", "SUPER+SHIFT+="],
+    ["step ws", "CTRL+SUPER+Left"], ["step ws", "CTRL+SUPER+Right"],
+    ["move window", "SUPER+SHIFT+Left"], ["move window", "SUPER+SHIFT+Right"], ["move window", "SUPER+SHIFT+Up"], ["move window", "SUPER+SHIFT+Down"]]
+
+// One spelling per combo: modifiers in a fixed order, so "CTRL+SUPER+X" (as the list writes it) and
+// "SUPER+CTRL+X" (as a recorded key comes in) count as the same shortcut.
+var MOD_ORDER = ["SUPER", "CTRL", "ALT", "SHIFT"]
+function norm(combo) {
+    const p = combo.split("+"), key = p.pop()
+    return MOD_ORDER.filter(m => p.indexOf(m) >= 0).concat([key]).join("+")
+}
 
 // Display key -> Hyprland key name (xkb keysym).
 var SYM = {"/": "slash", ",": "comma", ".": "period", ";": "semicolon", "'": "apostrophe", "[": "bracketleft",
@@ -188,8 +200,9 @@ function comboOf(key, modifiers) {
 // The action already on combo (other than row), or "". thx: openTHX is installed (SUPER+A is only
 // bound then; without it the key is free to take).
 function clash(row, combo, thx) {
-    for (const g of groups) for (const r of g[1]) if (r !== row && r[1] === combo) return r[0]
-    for (const r of RESERVED) if (r[1] === combo && (thx || r[1] !== "SUPER+A")) return r[0]
+    combo = norm(combo)
+    for (const g of groups) for (const r of g[1]) if (r !== row && norm(r[1]) === combo) return r[0]
+    for (const r of RESERVED) if (norm(r[1]) === combo && (thx || r[1] !== "SUPER+A")) return r[0]
     if (/^SUPER\+[0-9]$/.test(combo)) return "go to workspace"
     if (/^SUPER\+ALT\+[0-9]$/.test(combo)) return "move to"
     if (/^SUPER\+SHIFT\+[0-9]$/.test(combo)) return "send to"

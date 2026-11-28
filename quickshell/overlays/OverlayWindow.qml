@@ -14,7 +14,24 @@ PanelWindow {
     property bool open: false
     // the bar stays visible and clickable on top of this overlay's dim (Bar.qml rises above it)
     property bool raiseBar: false
-    onOpenChanged: if (raiseBar) Popup.overlays = Math.max(0, Popup.overlays + (open ? 1 : -1))
+    // One at a time: opening this closes the quick panel, the pop-ups and any other overlay; opening
+    // one of those closes this. The polkit prompt is left out (exclusive: false), so it is never closed
+    // from under you.
+    property bool exclusive: true
+    onOpenChanged: {
+        if (raiseBar) Popup.overlays = Math.max(0, Popup.overlays + (open ? 1 : -1))
+        if (open && exclusive) {
+            Popup.close()
+            Popup.front = name
+        }
+    }
+    Connections {
+        target: Popup
+        function onFrontChanged() {
+            if (win.open && win.exclusive && Popup.front !== win.name)
+                win.dismissed()
+        }
+    }
     property real dim: 0.45
     // true: stop at the bar's reserved space, so the bar stays visible and clickable above the layer
     property bool keepBar: false
