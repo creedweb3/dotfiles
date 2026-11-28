@@ -379,6 +379,10 @@ hl.bind(K("recordregion", mod .. " + SHIFT + ALT + R"), hl.dsp.exec_cmd(home .. 
 hl.bind(K("clearnotifs", "CTRL + ALT + C"), hl.dsp.exec_cmd(qs .. "notifs clear"), { locked = true })
 -- hypridle locks before sleeping (before_sleep_cmd), so this wakes to the lock screen.
 hl.bind(K("sleep", mod .. " + SHIFT + L"), hl.dsp.exec_cmd("systemctl suspend"))
+-- Restart the shell (bar, panels, pop-ups) when it misbehaves; reload Hyprland's config.
+-- Same keys as Caelestia (its second one kills the shell; reloading is the more useful one here).
+hl.bind(K("shellrestart", "CTRL + " .. mod .. " + ALT + R"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-shell --restart"))
+hl.bind(K("hyprreload", "CTRL + " .. mod .. " + SHIFT + R"), hl.dsp.exec_cmd("hyprctl reload"))
 
 -- Touchpad: three-finger swipe left/right changes workspace.
 pcall(hl.gesture, { fingers = 3, direction = "horizontal", action = "workspace" })

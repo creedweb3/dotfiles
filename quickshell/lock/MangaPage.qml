@@ -153,7 +153,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 topPadding: 8 * page.s
                 bottomPadding: 6 * page.s
-                text: Qt.formatTime(page.now, "hh:mm")
+                text: Prefs.time(page.now)
                 font { family: Theme.fontFamily; pixelSize: box.timeSize; weight: Font.Black; letterSpacing: -box.timeSize * .04 }
                 lineHeight: 1
                 color: "#f6f3ec"

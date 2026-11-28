@@ -21,54 +21,56 @@ var groups = [
         ["move focus", "SUPER+arrows", null],
         ["resize", "SUPER+right drag", null],
         ["switch window", "ALT+Tab", {d: "hl.dsp.window.cycle_next()"}],
-        ["narrower / wider", "SUPER+-", null],
-        ["shorter / taller", "SUPER+SHIFT+-", null],
-        ["maximize (keep bar)", "SUPER+ALT+F", {d: 'hl.dsp.window.fullscreen({ mode = "maximized" })'}, "maximize"],
-        ["pin on all workspaces", "SUPER+P", {d: "hl.dsp.window.pin()"}, "pin"],
+        ["width", "SUPER+-", null],
+        ["height", "SUPER+SHIFT+-", null],
+        ["maximize", "SUPER+ALT+F", {d: 'hl.dsp.window.fullscreen({ mode = "maximized" })'}, "maximize"],
+        ["pin", "SUPER+P", {d: "hl.dsp.window.pin()"}, "pin"],
         ["centre window", "CTRL+SUPER+\\", {d: "hl.dsp.window.center()"}, "center"],
-        ["picture-in-picture", "SUPER+ALT+\\", null, "pip"]]],
+        ["pip", "SUPER+ALT+\\", null, "pip"]]],
     ["workspaces", [
         ["go to workspace", "SUPER+1..9, 0", {d: "hl.dsp.focus({ workspace = 1 })"}],
-        ["move window to workspace", "SUPER+ALT+1..9", {d: "hl.dsp.window.move({ workspace = 1 })"}],
-        ["send window, stay here", "SUPER+SHIFT+1..9", null],
-        ["previous / next", "CTRL+SUPER+arrows", {d: 'hl.dsp.focus({ workspace = "+1" })'}],
-        ["next / previous", "SUPER+scroll", {d: 'hl.dsp.focus({ workspace = "e+1" })'}],
-        ["music (special)", "SUPER+M", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" music"]}, "music"],
-        ["chat (special)", "SUPER+C", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" chat"]}, "chat"],
-        ["browser (special)", "SUPER+SHIFT+B", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" browser"]}, "browserspecial"],
-        ["system monitor (special)", "SUPER+`", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" sysmon"]}, "sysmon"]]],
+        ["move to", "SUPER+ALT+1..9", {d: "hl.dsp.window.move({ workspace = 1 })"}],
+        ["send to", "SUPER+SHIFT+1..9", null],
+        ["step ws", "CTRL+SUPER+arrows", {d: 'hl.dsp.focus({ workspace = "+1" })'}],
+        ["scroll ws", "SUPER+scroll", {d: 'hl.dsp.focus({ workspace = "e+1" })'}],
+        ["music", "SUPER+M", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" music"]}, "music"],
+        ["chat", "SUPER+C", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" chat"]}, "chat"],
+        ["web", "SUPER+SHIFT+B", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" browser"]}, "browserspecial"],
+        ["btop", "SUPER+`", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" sysmon"]}, "sysmon"]]],
     ["media", [
-        ["play / pause", "XF86AudioPlay", {c: ["playerctl", "play-pause"]}],
-        ["volume up / down", "XF86AudioRaiseVolume", {c: ["wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", "5%+"]}],
+        ["play key", "XF86AudioPlay", {c: ["playerctl", "play-pause"]}],
+        ["volume", "XF86AudioRaiseVolume", {c: ["wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", "5%+"]}],
         ["mute", "XF86AudioMute", {c: ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]}],
         ["mic mute", "SUPER+U", {c: ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]}, "micmute"],
-        ["play / pause (keys)", "CTRL+SUPER+Space", {c: ["playerctl", "play-pause"]}, "playpause"],
+        ["play", "CTRL+SUPER+Space", {c: ["playerctl", "play-pause"]}, "playpause"],
         ["next track", "CTRL+SUPER+=", {c: ["playerctl", "next"]}, "next"],
         ["previous track", "CTRL+SUPER+-", {c: ["playerctl", "previous"]}, "prev"],
-        ["audio settings", "CTRL+ALT+V", {c: ["pavucontrol"]}, "audio"]]],
+        ["audio", "CTRL+ALT+V", {c: ["pavucontrol"]}, "audio"]]],
     ["system", [
         ["quick panel", "SUPER+X", {ipc: "panel"}, "panel"],
-        ["pick wallpaper", "SUPER+W", {ipc: "wallpaper"}, "wallpaper"],
+        ["wallpaper", "SUPER+W", {ipc: "wallpaper"}, "wallpaper"],
         ["lock", "SUPER+L", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-lock\""]}, "lock"],
         ["shortcuts sheet", "SUPER+/", null, "sheet"],
-        ["power menu", "CTRL+ALT+Delete", {c: ["qs", "-c", "rice", "ipc", "call", "launcher", "open", "power"]}, "session"],
-        ["clear notifications", "CTRL+ALT+C", {c: ["qs", "-c", "rice", "ipc", "call", "notifs", "clear"]}, "clearnotifs"],
-        ["sleep", "SUPER+SHIFT+L", {c: ["systemctl", "suspend"]}, "sleep"]]],
+        ["power", "CTRL+ALT+Delete", {c: ["qs", "-c", "rice", "ipc", "call", "launcher", "open", "power"]}, "session"],
+        ["clear", "CTRL+ALT+C", {c: ["qs", "-c", "rice", "ipc", "call", "notifs", "clear"]}, "clearnotifs"],
+        ["sleep", "SUPER+SHIFT+L", {c: ["systemctl", "suspend"]}, "sleep"],
+        ["restart", "CTRL+SUPER+ALT+R", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-shell\" --restart"]}, "shellrestart"],
+        ["reload", "CTRL+SUPER+SHIFT+R", {c: ["hyprctl", "reload"]}, "hyprreload"]]],
     ["tools", [
-        ["screenshot region", "SUPER+SHIFT+S", {c: ["sh", "-c", "grim -g \"$(slurp)\" - | wl-copy"]}, "screenshot"],
+        ["shot area", "SUPER+SHIFT+S", {c: ["sh", "-c", "grim -g \"$(slurp)\" - | wl-copy"]}, "screenshot"],
         ["colour picker", "SUPER+SHIFT+C", {c: ["hyprpicker", "-a"]}, "picker"],
-        ["clipboard history", "SUPER+V", {c: ["qs", "-c", "rice", "ipc", "call", "launcher", "open", "clip"]}, "clipboard"],
+        ["clipboard", "SUPER+V", {c: ["qs", "-c", "rice", "ipc", "call", "launcher", "open", "clip"]}, "clipboard"],
         ["emoji", "SUPER+.", {c: ["qs", "-c", "rice", "ipc", "call", "launcher", "open", "emoji"]}, "emoji"],
-        ["screenshot screen", "Print", null, "screenfull"],
-        ["record screen", "CTRL+ALT+R", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-record\""]}, "record"],
-        ["record region", "SUPER+SHIFT+ALT+R", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-record\" region"]}, "recordregion"]]]]
+        ["shot screen", "Print", null, "screenfull"],
+        ["record", "CTRL+ALT+R", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-record\""]}, "record"],
+        ["rec area", "SUPER+SHIFT+ALT+R", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-record\" region"]}, "recordregion"]]]]
 
 var MEDIA = {XF86AudioPlay: ["play"], XF86AudioRaiseVolume: ["vol +", "vol −"], XF86AudioMute: ["mute"]}
 var NAME = {Return: "⏎", Enter: "⏎", arrows: "← ↑ ↓ →", "1..9, 0": "1 – 0", "1..9": "1 – 9", Delete: "del", SUPER_L: "tap super", Print: "prt", SHIFT: "shift", CTRL: "ctrl", ALT: "alt"}
 // short labels for the lit keys; anything else uses the first word of the action
 var SHORT = {"app launcher": "run", settings: "setup", browser: "web", terminal: "term", "close window": "close", fullscreen: "full",
-    "music (special)": "music", "chat (special)": "chat", "browser (special)": "web", "system monitor (special)": "btop", "mic mute": "mic", "quick panel": "panel", "pick wallpaper": "wall",
-    "shortcuts sheet": "help", "narrower / wider": "size", "clipboard history": "clip", "pin on all workspaces": "pin", "move focus": "focus"}
+    "btop": "btop", "mic mute": "mic", "quick panel": "panel", "wallpaper": "wall",
+    "shortcuts sheet": "help", "width": "size", "clipboard": "clip", "move focus": "focus"}
 
 // The drawn keyboard: every row is 15 units. [label, width]; right-hand duplicates carry a trailing
 // space so only the left ones light up.
@@ -188,8 +190,8 @@ function clash(row, combo) {
     for (const g of groups) for (const r of g[1]) if (r !== row && r[1] === combo) return r[0]
     for (const r of RESERVED) if (r[1] === combo) return r[0]
     if (/^SUPER\+[0-9]$/.test(combo)) return "go to workspace"
-    if (/^SUPER\+ALT\+[0-9]$/.test(combo)) return "move window to workspace"
-    if (/^SUPER\+SHIFT\+[0-9]$/.test(combo)) return "send window, stay here"
+    if (/^SUPER\+ALT\+[0-9]$/.test(combo)) return "move to"
+    if (/^SUPER\+SHIFT\+[0-9]$/.test(combo)) return "send to"
     if (/^SUPER\+(Left|Right|Up|Down)$/.test(combo)) return "move focus"
     if (/^SUPER\+SHIFT\+(Left|Right|Up|Down)$/.test(combo)) return "move window"
     return ""

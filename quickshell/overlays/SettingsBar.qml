@@ -50,6 +50,11 @@ Column {
     SetCard {
         title: "bar"
         PrefSeg {
+            label: "clock"
+            key: "clock"
+            options: [["12", "12h am/pm"], ["24", "24h"]]
+        }
+        PrefSeg {
             label: "auto-hide"
             key: "bhide"
             options: [["off", "off"], ["auto", "on"]]

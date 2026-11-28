@@ -26,7 +26,7 @@ Scope {
     // the Prefs keys each page owns, for its "reset" button (as the demo's OWN); Windows resets
     // its own file (rice-settings.lua) and has its own button
     readonly property var own: ({
-        bar: ["marker", "gap", "anim", "sysic"],
+        bar: ["marker", "gap", "anim", "sysic", "clock"],
         panels: ["wstyle", "rst", "ricon", "rsel", "rmatch", "mstyle", "vtex", "slook", "plook", "ntone", "pk", "depth", "sblur", "sdim"],
         lockv: ["locker", "mfr", "mpg", "mpick", "mink", "macc", "mday", "mdt", "mhint", "mmus",
             "mlsym", "mlday", "mldate", "mlquote", "mlmusic", "mlnotif", "mlhint"],
@@ -47,6 +47,7 @@ Scope {
             + flag("sym", "mlsym") + flag("day", "mlday") + flag("date", "mldate") + flag("music", "mlmusic") + flag("hint", "mlhint")
             + "$day_text = cmd[update:60000] echo \"" + day + "\"\n"
             + "$date_text = cmd[update:60000] date +'" + dateFormats[Prefs.mdt] + "' | tr '[:upper:]' '[:lower:]'\n"
+            + "$time_text = cmd[update:1000] echo \"<b>$(date +'" + (Prefs.clock === "24" ? "%H:%M" : "%-I:%M%P") + "')</b>\"\n"
     }
     onHyprTextChanged: saveHyprlock()
     function saveHyprlock() { hyprFile_.setText(hyprText) }

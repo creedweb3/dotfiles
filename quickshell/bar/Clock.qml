@@ -25,8 +25,11 @@ Box {
         text: "|"
         color: Theme.muted
     }
-    Label {
-        text: Qt.formatTime(clock.date, "HH:mm")
+    Row {   // "4:20" and "pm" a hair apart (a space would be a full character)
+        spacing: 2
+        anchors.verticalCenter: parent.verticalCenter
+        Label { text: Prefs.timeMain(clock.date) }
+        Label { text: Prefs.timeAp(clock.date); visible: text !== "" }
     }
     Icon {
         visible: Notifs.dnd
@@ -34,6 +37,7 @@ Box {
         path: Icons.moon
         size: 13
         color: Theme.dim
+        filled: true   // solid moon: do not disturb is on
     }
 
     Rectangle {

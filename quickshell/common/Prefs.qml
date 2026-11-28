@@ -18,6 +18,8 @@ Singleton {
     // [default, allowed values] for choices; [default, min, max] for numbers
     readonly property var spec: ({
         marker: ["dimframe", ["frame", "dim", "dimframe", "fill"]],
+        // clock: 12-hour with am / pm, or 24-hour (bar, dashboard, both lock screens)
+        clock: ["12", ["12", "24"]],
         gap: [6, 2, 14],
         // bar auto-hide: slides up off the screen, back when the mouse touches the top edge
         // auto: windows get the full height; when the mouse touches the top edge (or briefly on a
@@ -143,6 +145,13 @@ Singleton {
 
     // bar
     readonly property string marker: valid("marker", adapter.marker)
+    readonly property string clock: valid("clock", adapter.clock)
+    // a time as the clock setting shows it: "4:20pm" or "16:20"
+    function time(d) { return clock === "24" ? Qt.formatTime(d, "HH:mm") : Qt.formatTime(d, "h:mmap") }
+    // the same split in two, so a clock can draw "4:20" and "pm" with a small gap between them
+    // (a space is a full character wide in the monospace font)
+    function timeMain(d) { return clock === "24" ? Qt.formatTime(d, "HH:mm") : Qt.formatTime(d, "h:mmap").replace(/[ap]m$/, "") }
+    function timeAp(d) { return clock === "24" ? "" : Qt.formatTime(d, "h:mmap").slice(-2) }
     readonly property int gap: valid("gap", adapter.gap)
     readonly property string bhide: valid("bhide", adapter.bhide)
     readonly property string uiscale: valid("uiscale", adapter.uiscale)
@@ -262,6 +271,7 @@ Singleton {
             property string macc: "time"
             property string mday: "mix"
             property string mdt: "long"
+            property string clock: "12"
             property string mhint: "quote"
             property string mmus: "spectrum"
             property string mlsym: "off"
