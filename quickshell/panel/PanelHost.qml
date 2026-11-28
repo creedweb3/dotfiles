@@ -92,10 +92,12 @@ PanelWindow {
             id: scrim
             anchors.fill: parent
             color: Qt.rgba(0, 0, 0, Prefs.scrimAlpha)
-            // fades out while the panel un-builds, not after it
+            // fades out over the whole un-build, slow at first: Hyprland blurs this layer only
+            // where it is over 5% opaque (hyprland.lua, ignore_alpha), so with the quick fade the
+            // blur cut off with a jump halfway through closing; now it holds almost to the end
             opacity: host.open ? 1 : 0
             Behavior on opacity {
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: host.open ? 180 : 300; easing.type: host.open ? Easing.OutCubic : Easing.InQuad }
             }
 
             MouseArea {
@@ -144,7 +146,7 @@ PanelWindow {
         }
         // the openTHX pop-up under the bar's thx box (SUPER+A)
         function thx(): void {
-            Popup.toggleSide("thx", Popup.thxX, Popup.thxScreen);
+            Popup.thxRequested();
         }
         // open the quick panel on its media tab
         function media(): void {

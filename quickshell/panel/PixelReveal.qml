@@ -20,6 +20,9 @@ Item {
     property bool instant: false
     // closing time as a share of the opening time
     property real closeShare: instant ? 1 : 0.6
+    // closing curve: by default the same as opening; panels pass a gentle-start curve, so the
+    // first frames of closing don't drop a whole band of squares at once
+    property int closeEasing: instant ? Easing.OutCubic : Easing.InOutSine
 
     readonly property int cols: Math.max(1, Math.ceil(width / tile))
     readonly property int rows: Math.max(1, Math.ceil(height / tile))
@@ -80,7 +83,7 @@ Item {
         target: root
         property: "progress"
         to: 0
-        easing.type: root.instant ? Easing.OutCubic : Easing.InOutSine
+        easing.type: root.closeEasing
     }
 
     // The content is drawn normally (sharp) while built. While building or un-building it is hidden

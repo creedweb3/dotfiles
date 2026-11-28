@@ -17,8 +17,6 @@ Singleton {
     // open full-screen overlays that keep the bar above them (OverlayWindow.raiseBar): the bar rises
     // over their dim, as it does for the quick panel
     property int overlays: 0
-    property real thxX: 0            // centre of the bar's openTHX box, for SUPER+A (panel ipc thx)
-    property string thxScreen: ""
     property real sideX: 0           // small pop-ups: centre of the bar icon they belong to, in screen pixels
     property string sideScreen: ""   // name of the screen whose bar opened it
     // still on screen (open, or playing its closing animation): the bar stays above them till then
@@ -26,6 +24,9 @@ Singleton {
     property bool sideShown: false
     // a pop-up window moved to another screen and was mapped again, on top of the bars
     signal hostMoved()
+    // SUPER+A (panel ipc thx): the bar on the focused screen opens the openTHX pop-up from its thx
+    // box, measured at that moment exactly as a click does (Bar.qml)
+    signal thxRequested()
 
     // One at a time: whatever opened last is in front, and everything else closes. "popup" for the
     // quick panel and the small pop-ups (mode / side), else an overlay's name (OverlayWindow).
