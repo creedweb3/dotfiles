@@ -64,8 +64,14 @@ stats)
     printf "cpu %s  ·  mem %s%s  ·  up %s\n" "$(b "$cpu%")" "$(b "$mem%")" "${temp:+  ·  $(b "$temp°")}" "$(b "$up")"
     ;;
 sys)
-    read -r _ a1 a2 a3 a4 a5 a6 a7 _ < /proc/stat; sleep 0.5
+    # cpu since the previous run (it refreshes every 3 s), kept in the cache so the card draws at
+    # once with the rest of the lock instead of sampling for half a second; the very first run
+    # falls back to a 50 ms sample
+    cs="$HOME/.cache/rice/lock/cpu.stat"; mkdir -p "${cs%/*}"
     read -r _ b1 b2 b3 b4 b5 b6 b7 _ < /proc/stat
+    if [ -s "$cs" ]; then read -r a1 a2 a3 a4 a5 a6 a7 < "$cs"
+    else read -r _ a1 a2 a3 a4 a5 a6 a7 _ < /proc/stat; sleep 0.05; read -r _ b1 b2 b3 b4 b5 b6 b7 _ < /proc/stat; fi
+    echo "$b1 $b2 $b3 $b4 $b5 $b6 $b7" > "$cs"
     busy=$(( (b1+b2+b3+b6+b7) - (a1+a2+a3+a6+a7) )); idle=$(( (b4+b5) - (a4+a5) ))
     cpu=$(( (busy + idle) > 0 ? 100 * busy / (busy + idle) : 0 ))
     mem=$(awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf "%d", 100*(t-a)/t}' /proc/meminfo)

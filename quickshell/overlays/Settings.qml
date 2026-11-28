@@ -35,7 +35,7 @@ Scope {
     })
     // ---- hyprlock fallback: the options it can show, as variables hyprlock.conf sources
     readonly property var dateFormats: ({ long: "%-d %B", short: "%a %-d %b", num: "%d.%m.%Y", iso: "%F" })
-    readonly property string weekday: "<span letter_spacing='4096'>$(date +%A | tr '[:lower:]' '[:upper:]')</span>"
+    readonly property string weekday: "date +\"<span letter_spacing='4096'>%^A</span>\""
     // a binding on Prefs, kept here (always loaded) rather than in the Lock page, so changes from any
     // page, "back to default" and the resets rewrite it too
     readonly property string hyprText: {
@@ -43,10 +43,10 @@ Scope {
         return "# Written by the rice settings window (Appearance > Lock screen); hyprlock.conf sources it.\n"
             + flag("sym", "mlsym") + flag("day", "mlday") + flag("date", "mldate") + flag("music", "mlmusic") + flag("hint", "mlhint")
             + flag("greet", "mlgreet") + flag("status", "mlstatus") + flag("sys", "mlsys")
-            + "$day_text = cmd[update:60000] echo \"" + weekday + "\"\n"
+            + "$day_text = cmd[update:60000] " + weekday + "\n"
             + "$date_text = cmd[update:60000] date +'" + dateFormats[Prefs.mdt] + "' | tr '[:upper:]' '[:lower:]'\n"
             // big time, no am / pm, so the digits sit on the centre line
-            + "$time_text = cmd[update:1000] echo \"<b>$(date +'" + (Prefs.clock === "24" ? "%H:%M" : "%-I:%M") + "')</b>\"\n"
+            + "$time_text = cmd[update:1000] date +'<b>" + (Prefs.clock === "24" ? "%H:%M" : "%-I:%M") + "</b>'\n"
     }
     onHyprTextChanged: saveHyprlock()
     // and once at start, so new switches (and their defaults) reach rice-lock.conf before the next lock
