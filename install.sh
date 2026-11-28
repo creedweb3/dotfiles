@@ -332,10 +332,11 @@ EOT
     install -Dm755 scripts/rice-record "$HOME/.local/bin/rice-record"
     install -Dm755 scripts/rice-gapcheck "$HOME/.local/bin/rice-gapcheck"
     install -Dm755 scripts/rice-thx "$HOME/.local/bin/rice-thx"
+    install -Dm755 scripts/rice-lockinfo "$HOME/.local/bin/rice-lockinfo"
     install -Dm755 scripts/rice-prewarm "$HOME/.local/bin/rice-prewarm"
     # linked, not copied: it finds the repo (and personal/) through the link
     ln -sfn "$here/scripts/rice-snapshot" "$HOME/.local/bin/rice-snapshot"
-    # manga-frames reads the preset list from here when run from ~/.local/bin.
+    # manga-frames (images for the login screen) reads the preset list from here when run from ~/.local/bin.
     sudo install -d /usr/local/share/rice && sudo cp -r presets /usr/local/share/rice/
     # boot-theme runs as root (sudo boot-theme), so it lives where sudo finds it; it loads palette-pick beside it.
     sudo install -Dm755 -t /usr/local/bin scripts/boot-theme scripts/palette-pick

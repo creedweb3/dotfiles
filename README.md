@@ -171,23 +171,24 @@ user in the `i2c` group; install.sh does not change that.
 
 ## Lock screen
 
-SUPER+L (and the idle timer) locks with the manga lock, drawn by Quickshell:
-real manga panels printed in the theme's ink, the clock, date, music and a
-notification count. Fetch the frames once from Settings > Lock screen > fetch
-new frames, or by hand:
+SUPER+L, the idle timer and sleep lock with hyprlock (`hypr/hyprlock.conf`):
+the wallpaper blurred behind the preset's symbol, the weekday, a big 12-hour
+clock, the date and a square password field; around it a greeting (top left),
+network, volume and the sound device (top right), now playing with the cover in
+the music style (vinyl, disc or poster) and clickable ⏮ ⏯ ⏭ (bottom left), and a
+system card with uptime, cpu, memory, temperature and disk (bottom right). The hint
+under the field turns into a warning when caps lock is on. The live parts come
+from `scripts/rice-lockinfo`.
 
-    manga-frames [pages] [preset]    # into ~/.cache/rice/manga
-    manga-frames panels              # re-cut downloaded pages
-
-Pages stay in your cache and are never part of this repo. hyprlock is the
-fallback (Settings > Lock screen > lock with). If the lock ever crashes, the
-screen stays locked. Switch to a text console (Ctrl+Alt+F2), log in and run:
+Settings > Lock screen switches each part on or off and picks the day and date
+style; "lock now" tries it. If hyprlock ever crashes, the screen stays locked.
+Switch to a text console (Ctrl+Alt+F2), log in and run:
 
     hyprctl --instance 0 eval 'hl.config({ misc = { allow_session_lock_restore = true } })'
     hyprctl --instance 0 dispatch 'hl.dsp.exec_cmd("hyprlock")'
 
-then unlock with hyprlock and turn the option off again (or log out and back in).
-It stays off normally because, while on, any program could replace a running lock.
+then unlock and turn the option off again (or log out and back in). It stays
+off normally because, while on, any program could replace a running lock.
 
 ## Boot screens
 
@@ -202,7 +203,7 @@ install `plymouth`, add the `plymouth` hook and the `splash` kernel option; the
 command tells you if they are missing.
 
 It also installs the SDDM login screen (`/usr/share/sddm/themes/rice`, selected
-in `/etc/sddm.conf.d/rice.conf`): the lock screen's manga page, with the user,
+in `/etc/sddm.conf.d/rice.conf`): a manga page (the layout code in quickshell/lock/), with the user,
 the password and sleep / restart / shut down in the time panel. It always starts
 Hyprland. SDDM cannot read your home folder, so boot-theme copies in the panel
 images (your fetched manga frames, else the preset's wallpapers), the colours and
