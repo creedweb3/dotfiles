@@ -91,7 +91,7 @@ restores its EQ profiles and app modes.
 | SUPER+V | clipboard history |
 | SUPER+1..9, 0 / SUPER+ALT+1..9, 0 / SUPER+SHIFT+1..9, 0 | workspaces / move window and follow / move window, stay here |
 | SUPER+M / C | music / chat special workspace |
-| SUPER+SHIFT+B / SUPER+` | browser / system monitor (btop) special workspace; started the first time |
+| SUPER+SHIFT+B / SUPER+Esc | browser / system monitor (btop) special workspace; started the first time |
 | SUPER+U | mute the microphone |
 | SUPER+L | lock |
 | SUPER+SHIFT+S | screenshot a region to the clipboard |

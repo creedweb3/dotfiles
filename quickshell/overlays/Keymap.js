@@ -36,7 +36,7 @@ var groups = [
         ["music", "SUPER+M", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" music"]}, "music"],
         ["chat", "SUPER+C", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" chat"]}, "chat"],
         ["web", "SUPER+SHIFT+B", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" browser"]}, "browserspecial"],
-        ["btop", "SUPER+`", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" sysmon"]}, "sysmon"]]],
+        ["btop", "SUPER+Escape", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" sysmon"]}, "sysmon"]]],
     ["media", [
         ["play key", "XF86AudioPlay", {c: ["playerctl", "play-pause"]}],
         ["volume", "XF86AudioRaiseVolume", {c: ["wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", "5%+"]}],
@@ -67,7 +67,7 @@ var groups = [
         ["rec area", "SUPER+SHIFT+ALT+R", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-record\" region"]}, "recordregion"]]]]
 
 var MEDIA = {XF86AudioPlay: ["play"], XF86AudioRaiseVolume: ["vol +", "vol −"], XF86AudioMute: ["mute"]}
-var NAME = {Return: "⏎", Enter: "⏎", arrows: "← ↑ ↓ →", "1..9, 0": "1 – 0", "1..9": "1 – 9", Delete: "del", SUPER_L: "tap super", Print: "prt", SHIFT: "shift", CTRL: "ctrl", ALT: "alt"}
+var NAME = {Escape: "esc", Return: "⏎", Enter: "⏎", arrows: "← ↑ ↓ →", "1..9, 0": "1 – 0", "1..9": "1 – 9", Delete: "del", SUPER_L: "tap super", Print: "prt", SHIFT: "shift", CTRL: "ctrl", ALT: "alt"}
 // short labels for the lit keys; anything else uses the first word of the action
 var SHORT = {"app launcher": "run", settings: "setup", browser: "web", terminal: "term", "close window": "close", fullscreen: "full",
     "btop": "btop", "mic mute": "mic", "quick panel": "panel", "wallpaper": "wall",
@@ -76,7 +76,7 @@ var SHORT = {"app launcher": "run", settings: "setup", browser: "web", terminal:
 // The drawn keyboard: every row is 15 units. [label, width]; right-hand duplicates carry a trailing
 // space so only the left ones light up.
 var ROWS = [
-    [["`", 1], ["1", 1], ["2", 1], ["3", 1], ["4", 1], ["5", 1], ["6", 1], ["7", 1], ["8", 1], ["9", 1], ["0", 1], ["-", 1], ["=", 1], ["⌫", 2]],
+    [["esc", 1], ["1", 1], ["2", 1], ["3", 1], ["4", 1], ["5", 1], ["6", 1], ["7", 1], ["8", 1], ["9", 1], ["0", 1], ["-", 1], ["=", 1], ["⌫", 2]],
     [["tab", 1.5], ["q", 1], ["w", 1], ["e", 1], ["r", 1], ["t", 1], ["y", 1], ["u", 1], ["i", 1], ["o", 1], ["p", 1], ["[", 1], ["]", 1], ["\\", 1.5]],
     [["caps", 1.8], ["a", 1], ["s", 1], ["d", 1], ["f", 1], ["g", 1], ["h", 1], ["j", 1], ["k", 1], ["l", 1], [";", 1], ["'", 1], ["⏎", 2.2]],
     [["shift", 2.3], ["z", 1], ["x", 1], ["c", 1], ["v", 1], ["b", 1], ["n", 1], ["m", 1], [",", 1], [".", 1], ["/", 1], ["shift ", 2.7]],
@@ -114,11 +114,11 @@ function lit(q, pick) {
         const k = p.k[0], l = SHORT[r[0]] || r[0].split(" ")[0]
         if (k === "1 – 0") { for (let i = 1; i <= 9; i++) M["" + i] = "ws " + i; M["0"] = "ws 10" }
         else if (k === "← ↑ ↓ →") { for (const x of ["←", "↑", "↓", "→"]) M[x] = l }
-        else if (k.length === 1 || k === "⏎") M[k] = l
+        else if (k.length === 1 || k === "⏎" || k === "esc") M[k] = l
     }
     if (pick) for (const k of parse(pick[1]).k) {
         if (k === "shift") M.shift = ""
-        else if ((k.length === 1 || k === "⏎") && M[k] === undefined) M[k] = ""
+        else if ((k.length === 1 || k === "⏎" || k === "esc") && M[k] === undefined) M[k] = ""
     }
     return M
 }
