@@ -1,0 +1,217 @@
+#!/bin/bash
+# rice-lockinfo <widget>: one line (Pango markup) for a hyprlock label, kept quick: hyprlock runs
+# these every second or two while locked (hypr/hyprlock.conf).
+#
+#   greet    "GOOD EVENING" over the user name
+#   status   Wi-Fi network, volume and the sound device
+#   stats    cpu, memory, temperature, uptime on one line
+#   sys      the system card: uptime in its title, then cpu, memory, temperature and disk as bars
+#   prev / ctl / next   the music buttons' glyphs (empty when nothing plays; hyprlock's onclick runs playerctl)
+#   music    now playing: title, artist and a progress bar (empty when nothing plays)
+#   cover    path of the playing track's cover (downloaded once into the cache), for the image widget
+#   cal      this month, today highlighted
+#   hint     the line under the password field: a caps lock warning when caps lock is on
+#   playing  exit 0 when something plays (hyprlock shows the controls only then)
+set -u
+fg=${LOCK_FG:-#ececec}   # hyprlock passes nothing; the colours come from its own label colour
+b() { printf "<span foreground='%s'>%s</span>" "$fg" "$1"; }
+esc() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/rice/lock
+mkdir -p "$cache"
+
+case ${1:-} in
+greet)
+    h=$(date +%-H)
+    if [ "$h" -lt 5 ]; then g="GOOD NIGHT"; elif [ "$h" -lt 12 ]; then g="GOOD MORNING"
+    elif [ "$h" -lt 18 ]; then g="GOOD AFTERNOON"; else g="GOOD EVENING"; fi
+    printf "<span weight='bold' foreground='#ececec'>%s</span>\n%s\n" "$g" "$(b "$(id -un)")"
+    ;;
+status)
+    # the active connection (no Wi-Fi scan: `nmcli dev wifi` rescans and took 4 s)
+    net=$(nmcli -t -f NAME,TYPE con show --active 2>/dev/null | awk -F: '$2 ~ /wireless/ {print $1; exit} $2 ~ /ethernet/ && !w {w="wired"} END {if (w) print w}' | head -1)
+    vol=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+    case $vol in *MUTED*) v=muted ;; *) v="$(awk '{printf "%d%%", $2 * 100}' <<< "$vol")" ;; esac
+    # the sound device by its real name. openTHX is a virtual output: name the device its engine
+    # plays into (followed from its link), else the one openTHX is set to (profiles/output.txt);
+    # just the name, connected or not
+    desc() { pactl list sinks 2>/dev/null | awk -v n="$1" '/^\tName: /{m=($2==n)} m && /^\tDescription: /{sub(/^\tDescription: /,""); print; exit}'; }
+    def=$(pactl get-default-sink 2>/dev/null)
+    dev=$(desc "$def"); [ -z "$dev" ] && dev=$def
+    if [ "$def" = openthx ]; then
+        real=$(pw-link -lo 2>/dev/null | awk '/^openthx-engine:out_FL/{f=1; next} f && /\|->/{sub(/.*\|-> /,""); sub(/:.*/,""); print; exit} f && !/^ /{f=0}')
+        if [ -n "$real" ]; then
+            dev=$(desc "$real"); [ -z "$dev" ] && dev=$real
+        else
+            set_to=$(head -1 "$HOME/.config/openthx/profiles/output.txt" 2>/dev/null)
+            [ -n "$set_to" ] && dev=$set_to
+        fi
+    fi
+    printf "󰖩  %s\n󰕾 %s  ·  %s\n" "$(b "$(printf '%s' "${net:-offline}" | esc)")" "$v" "$(printf '%s' "${dev:-no output}" | cut -c1-40 | esc)"
+    ;;
+stats)
+    # cpu over the last half second
+    read -r _ a1 a2 a3 a4 a5 a6 a7 _ < /proc/stat; sleep 0.5
+    read -r _ b1 b2 b3 b4 b5 b6 b7 _ < /proc/stat
+    busy=$(( (b1+b2+b3+b6+b7) - (a1+a2+a3+a6+a7) )); idle=$(( (b4+b5) - (a4+a5) ))
+    cpu=$(( (busy + idle) > 0 ? 100 * busy / (busy + idle) : 0 ))
+    mem=$(awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf "%d", 100*(t-a)/t}' /proc/meminfo)
+    temp=""
+    for h in /sys/class/hwmon/hwmon*; do
+        case $(cat "$h/name" 2>/dev/null) in k10temp|coretemp|zenpower|cpu_thermal)
+            temp=$(( $(cat "$h/temp1_input" 2>/dev/null || echo 0) / 1000 )); break ;; esac
+    done
+    up=$(awk '{d=int($1/86400); h=int($1%86400/3600); m=int($1%3600/60); if (d) printf "%dd %dh", d, h; else printf "%dh %dm", h, m}' /proc/uptime)
+    printf "cpu %s  ·  mem %s%s  ·  up %s\n" "$(b "$cpu%")" "$(b "$mem%")" "${temp:+  ·  $(b "$temp°")}" "$(b "$up")"
+    ;;
+sys)
+    read -r _ a1 a2 a3 a4 a5 a6 a7 _ < /proc/stat; sleep 0.5
+    read -r _ b1 b2 b3 b4 b5 b6 b7 _ < /proc/stat
+    busy=$(( (b1+b2+b3+b6+b7) - (a1+a2+a3+a6+a7) )); idle=$(( (b4+b5) - (a4+a5) ))
+    cpu=$(( (busy + idle) > 0 ? 100 * busy / (busy + idle) : 0 ))
+    mem=$(awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf "%d", 100*(t-a)/t}' /proc/meminfo)
+    temp=0
+    for h in /sys/class/hwmon/hwmon*; do
+        case $(cat "$h/name" 2>/dev/null) in k10temp|coretemp|zenpower|cpu_thermal)
+            temp=$(( $(cat "$h/temp1_input" 2>/dev/null || echo 0) / 1000 )); break ;; esac
+    done
+    disk=$(df --output=pcent / | tail -1 | tr -dc 0-9)
+    up=$(awk '{d=int($1/86400); h=int($1%86400/3600); m=int($1%3600/60); if (d) printf "%dd %dh", d, h; else printf "%dh %dm", h, m}' /proc/uptime)
+    bar() { local n=$(( ($1 * 12 + 50) / 100 )); [ "$n" -gt 12 ] && n=12   # 12 segments, rounded
+        printf "%s<span foreground='#4a4a4a'>%s</span>" "$(printf '%*s' "$n" '' | sed 's/ /━/g')" "$(printf '%*s' $((12 - n)) '' | sed 's/ /━/g')"; }
+    # uptime in the title, so the card is just the four bar rows
+    # titles: the body size, in bold, normal spacing (wider tracking ran past the card's rows)
+    # SYSTEM on the left, UPTIME … on the right, spaced to exactly the rows' width (24 cells; the
+    # font is monospaced, bold too), so the title's ends line up with the rows below
+    right="UPTIME $(printf '%s' "$up" | tr '[:lower:]' '[:upper:]')"
+    gap=$(( 24 - 6 - ${#right} )); [ $gap -lt 1 ] && gap=1
+    printf "<span weight='bold' foreground='#ececec'>SYSTEM%*s%s</span>\n" "$gap" '' "$right"
+    printf "cpu   %s  %s\n" "$(bar "$cpu")" "$(b "$(printf '%3d%%' "$cpu")")"
+    printf "mem   %s  %s\n" "$(bar "$mem")" "$(b "$(printf '%3d%%' "$mem")")"
+    printf "temp  %s  %s\n" "$(bar "$temp")" "$(b "$(printf '%3d°' "$temp")")"
+    printf "disk  %s  %s\n" "$(bar "$disk")" "$(b "$(printf '%3d%%' "$disk")")"
+    ;;
+prev|next)
+    st=$(playerctl status 2>/dev/null); [ "$st" = Playing ] || [ "$st" = Paused ] || { echo; exit 0; }
+    [ "$1" = prev ] && echo "󰒮" || echo "󰒭"
+    ;;
+music)
+    st=$(playerctl status 2>/dev/null); [ "$st" = Playing ] || [ "$st" = Paused ] || { echo; exit 0; }
+    title=$(playerctl metadata title 2>/dev/null | esc); artist=$(playerctl metadata artist 2>/dev/null | esc)
+    pos=$(playerctl position 2>/dev/null | cut -d. -f1); len=$(( $(playerctl metadata mpris:length 2>/dev/null || echo 0) / 1000000 ))
+    bar=""
+    if [ "${len:-0}" -gt 0 ] && [ -n "$pos" ]; then
+        n=$(( 24 * pos / len )); [ $n -gt 24 ] && n=24
+        bar=$(printf '%*s' "$n" '' | sed 's/ /━/g')"$(printf '%*s' $((24 - n)) '' | sed 's/ /─/g')"
+    fi
+    printf "<span weight='bold' foreground='#ececec'>NOW PLAYING</span>\n%s\n%s\n%s\n" "$(b "${title:0:34}")" "${artist:0:34}" "$bar"
+    ;;
+cover)
+    # the playing track's art, drawn in the music style from Settings (prefs.json mstyle, as the
+    # quick panel): vinyl = the cover as the label of a black record, disc = a circle, poster = a
+    # square. Always centre-cropped to a square first, so art of any shape is never stretched.
+    out="$cache/cover.png"
+    st=$(playerctl status 2>/dev/null)
+    if [ "$st" != Playing ] && [ "$st" != Paused ]; then rm -f "$out"; echo "$out"; exit 0; fi
+    url=$(playerctl metadata mpris:artUrl 2>/dev/null)
+    raw=""
+    case $url in
+        file://*) raw=${url#file://} ;;
+        http*)    raw="$cache/$(printf '%s' "$url" | md5sum | cut -c1-12)"
+                  [ -s "$raw" ] || curl -fsSL --max-time 4 "$url" -o "$raw" 2>/dev/null ;;
+    esac
+    style=$(jq -r '.mstyle // "vinyl"' "$HOME/.config/rice/prefs.json" 2>/dev/null)
+    key="$style:$st:$url"
+    if [ -s "${raw:-/nonexistent}" ]; then
+        if [ "$(cat "$cache/cover.key" 2>/dev/null)" != "$key" ] || [ ! -s "$out" ]; then
+            python3 -I - "$raw" "$out" "$style" "$st" <<'PY' && printf '%s' "$key" > "$cache/cover.key"
+import sys
+from PIL import Image, ImageDraw
+src, out, style = sys.argv[1:4]
+im = Image.open(src).convert("RGBA")
+w, h = im.size; m = min(w, h)
+im = im.crop(((w - m) // 2, (h - m) // 2, (w - m) // 2 + m, (h - m) // 2 + m))
+S = 256
+if style == "poster":
+    im.resize((S, S), Image.LANCZOS).save(out); sys.exit()
+def circle(size):
+    k = Image.new("L", (size * 4, size * 4), 0)
+    ImageDraw.Draw(k).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
+    return k.resize((size, size), Image.LANCZOS)
+canvas = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+if style == "disc":
+    canvas.paste(im.resize((S, S), Image.LANCZOS), (0, 0), circle(S))
+else:   # vinyl, as the quick panel's (panel/Art.qml): a picture disc, the cover edge to edge on
+        # the record, a thin dark pressed rim with a faint light ring inside, a small centre hole,
+        # and the tonearm from the top right corner: on the grooves while playing, beside when not
+    import json, math, os
+    try:
+        pal = json.load(open(os.path.expanduser("~/.cache/rice/palette.json")))
+    except (OSError, ValueError):
+        pal = {}
+    col = lambda k, d: tuple(int(pal.get(k, d)[i:i + 2], 16) for i in (1, 3, 5))
+    fg, acc, dim, panel, muted = col("fg", "#E8E8E8"), col("accent", "#E8E8E8"), col("dim", "#949494"), col("panel", "#171717"), col("muted", "#424242")
+    playing = len(sys.argv) > 4 and sys.argv[4] == "Playing"
+    k = S / 200.0                      # the panel's art is about 200 px: scale its sizes
+    X = 4                              # drawn at 4x, then scaled down for smooth edges
+    big = Image.new("RGBA", (S * X, S * X), (0, 0, 0, 0)); d = ImageDraw.Draw(big)
+    D = int(S * 0.86) * X; o = (S * X - D) // 2; c = S * X // 2
+    art = im.resize((D, D), Image.LANCZOS)
+    m = Image.new("L", (D, D), 0); ImageDraw.Draw(m).ellipse((0, 0, D - 1, D - 1), fill=255)
+    big.paste(art, (o, o), m)
+    rim = max(2, int(D / X * 0.018)) * X
+    d.ellipse((o, o, o + D - 1, o + D - 1), outline=(0, 0, 0, 140), width=rim)
+    d.ellipse((o + rim, o + rim, o + D - 1 - rim, o + D - 1 - rim), outline=(255, 255, 255, 31), width=X)
+    h = max(6 * X, int(D * 0.06)) // 2
+    d.ellipse((c - h, c - h, c + h, c + h), fill=(0, 0, 0, 199), outline=(255, 255, 255, 64), width=X)
+    # tonearm: pivot 12 px in from the top right; rod 62% of the side long, turned 17 deg in while
+    # playing (2 deg at rest), counterweight behind the pivot, the accent head at the end
+    px, py = S * X - 12 * k * X, 12 * k * X
+    L = S * 0.62 * X; a = math.radians(17 if playing else 2)
+    def rot(x, y):   # a point on the arm (x across, y down the rod) turned about the pivot
+        return (px + x * math.cos(a) - y * math.sin(a), py + x * math.sin(a) + y * math.cos(a))
+    def box(x0, y0, x1, y1, fill):
+        d.polygon([rot(x0, y0), rot(x1, y0), rot(x1, y1), rot(x0, y1)], fill=fill)
+    box(-4 * k * X, -18 * k * X, 4 * k * X, -7 * k * X, dim + (255,))                 # counterweight
+    box(-1.5 * k * X, 0, 1.5 * k * X, L, fg + (217,))                                # rod
+    hx, hy = 0, L + 4 * k * X                                                        # head, angled 18 deg
+    a2 = a + math.radians(18); cx, cy = rot(hx, hy)
+    pts = [(-5, -8), (5, -8), (5, 8), (-5, 8)]
+    d.polygon([(cx + (u * k * X) * math.cos(a2) - (v * k * X) * math.sin(a2), cy + (u * k * X) * math.sin(a2) + (v * k * X) * math.cos(a2)) for u, v in pts], fill=acc + (255,))
+    r = 10 * k * X                                                                   # the pivot's base
+    d.ellipse((px - r, py - r, px + r, py + r), fill=panel + (255,), outline=muted + (255,), width=X)
+    r = 3.5 * k * X
+    d.ellipse((px - r, py - r, px + r, py + r), fill=fg + (255,))
+    canvas = big.resize((S, S), Image.LANCZOS)
+canvas.save(out)
+PY
+        fi
+    else
+        rm -f "$out"
+    fi
+    echo "$out"
+    ;;
+cal)
+    m=$(date +%B | tr '[:lower:]' '[:upper:]'); y=$(date +%Y); d=$(date +%-d)
+    printf "<span weight='bold' foreground='#ececec'>%s %s</span>\n" "$m" "$y"
+    cal -m 2>/dev/null | tail -n +2 | sed 's/^/ /' | tr '[:upper:]' '[:lower:]' | cut -c1-21 | awk -v d="$d" -v fg="$fg" '
+        { line=$0; s=sprintf("%2d", d)
+          if (NR > 1 && match(" " line " ", " " s " ")) { p=RSTART   # s starts at p in line
+              line=substr(line,1,p-1) "<span background=\"" fg "\" foreground=\"#111111\"><b>" s "</b></span>" substr(line,p+length(s)) }
+          print line }'
+    ;;
+playing)
+    [ "$(playerctl status 2>/dev/null)" = Playing ] || [ "$(playerctl status 2>/dev/null)" = Paused ]
+    ;;
+ctl)
+    # the middle button: pause while playing, play while paused, nothing otherwise
+    case $(playerctl status 2>/dev/null) in Playing) echo "󰏤" ;; Paused) echo "󰐊" ;; *) echo ;; esac
+    ;;
+hint)
+    caps=0
+    for l in /sys/class/leds/*capslock*/brightness; do [ "$(cat "$l" 2>/dev/null)" = 1 ] && caps=1; done
+    if [ $caps = 1 ]; then echo "<span foreground='#e5534b'>⇪ caps lock is on</span>"
+    else echo "type your password · enter unlocks"; fi
+    ;;
+*)
+    echo "usage: rice-lockinfo greet|status|stats|music|cover|cal|hint" >&2; exit 2 ;;
+esac

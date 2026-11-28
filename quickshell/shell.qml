@@ -6,7 +6,6 @@ import "bar"
 import "panel"
 import "osd"
 import "overlays"
-import "lock"
 
 // The rice's desktop shell (Quickshell). Installed to ~/.config/quickshell/rice and
 // started by Hyprland with `qs -c rice`.
@@ -16,7 +15,8 @@ import "lock"
 //   osd/       volume / mic / brightness pill, notification toasts
 //              (the notification daemon is common/Notifs.qml)  ipc: notifs toggleDnd|clear
 //   overlays/  cheatsheet, settings, wallpaper picker, launcher, polkit prompt
-//   lock/      the manga lock screen                ipc: lock lock
+//   lock/      not loaded: Manga.js, InkPanel.qml and ink.frag, used by the login screen (sddm/,
+//              scripts/boot-theme). The lock screen is hyprlock (hypr/hyprlock.conf, scripts/rice-lock).
 //   common/    theme (palette.json), system state, icons
 ShellRoot {
     Variants {
@@ -28,7 +28,7 @@ ShellRoot {
     // The always-mapped windows (panel hosts, OSD, toasts) are rebuilt when the screen list changes.
     // A monitor that drops out while asleep comes back as a new screen; these windows stayed tied to
     // the gone one, so the quick panel never opened again until a shell restart. The bars rebuild
-    // through Variants; the lock is left alone (rebuilding it while locked would end the lock).
+    // through Variants; 
     id: root
     property bool rebuilding: false
     Connections {
@@ -53,5 +53,4 @@ ShellRoot {
     WallPicker {}
     Launcher {}
     PolkitPopup {}
-    Lock {}
 }

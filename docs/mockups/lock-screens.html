@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lock screen — simple designs</title>
+<style>
+  :root { --fg:#e8e8e8; --dim:#8f8f8f; --muted:#4a4a4a; --line:#6b6b6b;
+          font-family:"JetBrainsMono Nerd Font","JetBrains Mono",ui-monospace,monospace; }
+  body { margin:0; background:#080808; color:var(--fg); padding:32px; }
+  h1 { font-size:15px; letter-spacing:4px; font-weight:500; margin:0 0 6px; }
+  p.lead { color:var(--dim); font-size:12px; margin:0 0 28px; max-width:1100px; line-height:1.6; }
+  .grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:32px; max-width:1500px; }
+  .opt h2 { font-size:12px; letter-spacing:3px; font-weight:500; margin:0 0 4px; }
+  .why { color:var(--dim); font-size:11px; margin:0 0 10px; line-height:1.5; }
+  /* a 16:9 screen */
+  .screen { position:relative; aspect-ratio:16/9; overflow:hidden; border:2px solid var(--muted);
+            background: radial-gradient(circle at 70% 40%, #3a3a3a 0, #151515 45%, #0b0b0b 100%); }
+  .wall { position:absolute; inset:0; background:
+            radial-gradient(ellipse at 72% 45%, rgba(255,255,255,.18) 0, rgba(255,255,255,0) 30%),
+            radial-gradient(ellipse at 25% 80%, rgba(255,255,255,.06) 0, rgba(255,255,255,0) 40%), #121212; }
+  .blur { filter: blur(6px) brightness(.7); }
+  .abs { position:absolute; }
+  .clock { font-weight:800; letter-spacing:-2px; line-height:1; }
+  .ap { font-size:.38em; letter-spacing:0; font-weight:600; margin-left:4px; color:var(--dim); }
+  .date { color:var(--dim); letter-spacing:3px; font-size:11px; text-transform:lowercase; }
+  .field { border:2px solid var(--line); padding:7px 10px; font-size:11px; color:var(--dim); background:rgba(0,0,0,.35); }
+  .field.on { border-color:var(--fg); color:var(--fg); }
+  .dots { letter-spacing:4px; color:var(--fg); }
+  .card { border:2px solid var(--line); background:rgba(14,14,14,.82); }
+  .tag { font-size:10px; letter-spacing:3px; color:var(--dim); }
+  .music { font-size:10px; color:var(--dim); }
+  .music b { color:var(--fg); font-weight:500; }
+  .sym { width:34px; height:34px; border:2px solid var(--fg); border-radius:50%; display:grid; place-items:center; font-size:13px; }
+  .bar { height:3px; background:var(--muted); position:relative; }
+  .bar i { position:absolute; left:0; top:0; bottom:0; width:38%; background:var(--fg); }
+</style>
+</head>
+<body>
+<h1>LOCK SCREEN — SIMPLE DESIGNS</h1>
+<p class="lead">Five plain lock screens to replace the manga one, in the rice's look: mono type, square 2px outlines,
+colours from the wallpaper, the 12-hour clock. The grey glow stands in for your wallpaper. Each can show the date,
+now playing and the preset symbol, or leave them out.</p>
+
+<div class="grid">
+
+<div class="opt">
+  <h2>A · CENTRED</h2>
+  <p class="why">Big clock in the middle, date under it, password field below. The wallpaper stays sharp. The plainest one.</p>
+  <div class="screen"><div class="wall"></div>
+    <div class="abs" style="left:0;right:0;top:30%;text-align:center">
+      <div class="clock" style="font-size:72px">6:24<span class="ap">pm</span></div>
+      <div class="date" style="margin-top:8px">saturday · 28 november</div>
+      <div class="field on" style="width:220px;margin:26px auto 0;text-align:left"><span class="dots">••••••</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="opt">
+  <h2>B · CORNER</h2>
+  <p class="why">Clock and date in the bottom-left corner, like a phone; the field appears there when you start typing. Leaves the wallpaper in view.</p>
+  <div class="screen"><div class="wall"></div>
+    <div class="abs" style="left:7%;bottom:12%">
+      <div class="date">saturday · 28 november</div>
+      <div class="clock" style="font-size:84px;margin-top:6px">6:24<span class="ap">pm</span></div>
+      <div class="field on" style="width:200px;margin-top:16px"><span class="dots">••••</span></div>
+    </div>
+    <div class="abs music" style="right:5%;bottom:12%;text-align:right">now playing<br><b>sekai no owari</b></div>
+  </div>
+</div>
+
+<div class="opt">
+  <h2>C · BLURRED + CARD</h2>
+  <p class="why">The wallpaper blurred and dimmed, one outlined card in the middle: symbol, clock, date, field. Reads like a pop-up of the rice.</p>
+  <div class="screen"><div class="wall blur"></div>
+    <div class="abs card" style="left:50%;top:50%;transform:translate(-50%,-50%);width:300px;padding:20px;text-align:center">
+      <div style="display:flex;justify-content:center"><div class="sym">☠</div></div>
+      <div class="clock" style="font-size:54px;margin-top:12px">6:24<span class="ap">pm</span></div>
+      <div class="date" style="margin-top:6px">saturday · 28 november</div>
+      <div class="field on" style="margin-top:18px;text-align:left"><span class="dots">•••••</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="opt">
+  <h2>D · BAR LOOK</h2>
+  <p class="why">Mirrors the desktop: a row of bar boxes along the top (date, clock, battery-free status), the field centred. Feels like the bar never left.</p>
+  <div class="screen"><div class="wall blur"></div>
+    <div class="abs" style="left:2%;right:2%;top:3%;display:flex;justify-content:space-between;gap:6px;font-size:10px">
+      <div style="display:flex;gap:6px"><span class="field" style="padding:4px 8px">sat 28 nov</span><span class="field" style="padding:4px 8px;color:var(--fg)">6:24 pm</span></div>
+      <span class="field" style="padding:4px 8px">♪ sekai no owari</span>
+      <div style="display:flex;gap:6px"><span class="field" style="padding:4px 8px">52%</span><span class="field" style="padding:4px 8px">wifi</span></div>
+    </div>
+    <div class="abs" style="left:0;right:0;top:44%;text-align:center">
+      <div class="tag">LOCKED</div>
+      <div class="field on" style="width:240px;margin:12px auto 0;text-align:left"><span class="dots">•••</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="opt">
+  <h2>E · SPLIT</h2>
+  <p class="why">A dark panel down the left third with clock, date, now playing and the field; the wallpaper on the right. Calm and structured.</p>
+  <div class="screen"><div class="wall"></div>
+    <div class="abs" style="left:0;top:0;bottom:0;width:34%;background:rgba(10,10,10,.88);border-right:2px solid var(--muted);padding:9% 6%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center">
+      <div class="date">saturday</div>
+      <div class="clock" style="font-size:60px;margin:6px 0">6:24<span class="ap">pm</span></div>
+      <div class="date">28 november</div>
+      <div class="music" style="margin-top:22px">now playing<br><b>sekai no owari</b></div>
+      <div class="bar" style="margin-top:8px"><i></i></div>
+      <div class="field on" style="margin-top:22px"><span class="dots">••••</span></div>
+    </div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>

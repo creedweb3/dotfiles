@@ -1,0 +1,11 @@
+# PAM for hyprlock (the rice's lock screen), installed to /etc/pam.d/hyprlock by install.sh.
+# The packaged file includes the full login chain, whose pam_unix waits about 2 s after a wrong
+# password before saying so. Here pam_unix runs with nodelay, so a wrong password is reported at
+# once. faillock stays as on the rest of the system: 3 wrong attempts in a row lock the account
+# for 10 minutes (/etc/security/faillock.conf).
+auth       required                    pam_faillock.so      preauth
+auth       [success=1 default=bad]     pam_unix.so          try_first_pass nullok nodelay
+auth       [default=die]               pam_faillock.so      authfail
+auth       optional                    pam_permit.so
+auth       required                    pam_env.so
+auth       required                    pam_faillock.so      authsucc
