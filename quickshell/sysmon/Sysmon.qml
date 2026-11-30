@@ -269,7 +269,7 @@ Scope {
                         spacing: page.gap
                         Tile {
                             width: page.w4
-                            height: 104
+                            height: 136
                             title: "cpu temp"
                             value: Stats.cpuTemp >= 0 ? Stats.cpuTemp : "—"
                             unit: "°C"
@@ -278,7 +278,7 @@ Scope {
                         }
                         Tile {
                             width: page.w4
-                            height: 104
+                            height: 136
                             title: "gpu temp"
                             value: Stats.gpuTemp >= 0 ? Stats.gpuTemp : "—"
                             unit: "°C"
@@ -287,7 +287,7 @@ Scope {
                         }
                         Tile {
                             width: page.w4
-                            height: 104
+                            height: 136
                             title: "memory"
                             value: Stats.memUsed.toFixed(1)
                             unit: "GiB used"
@@ -320,7 +320,7 @@ Scope {
                         }
                         Tile {
                             width: page.w4
-                            height: 104
+                            height: 136
                             // memory temperature when a DIMM sensor exists, else swap on its own
                             title: dimmFile.path ? "memory temp" : "swap"
                             value: dimmFile.path ? (root.dimmTemp >= 0 ? root.dimmTemp : "—") : Stats.swapUsed.toFixed(1)
@@ -344,7 +344,7 @@ Scope {
                         spacing: page.gap
                         Tile {
                             width: page.w4
-                            height: 104
+                            height: 136
                             title: "down"
                             value: Stats.down.toFixed(1)
                             unit: "MB/s"
@@ -353,7 +353,7 @@ Scope {
                         }
                         Tile {
                             width: page.w4
-                            height: 104
+                            height: 136
                             title: "up"
                             value: Stats.up.toFixed(1)
                             unit: "MB/s"
@@ -369,7 +369,7 @@ Scope {
                                 readonly property var d: modelData
                                 readonly property var h: d ? (root.io[d.mount] || { read: [], write: [] }) : { read: [], write: [] }
                                 width: page.w4
-                                height: 104
+                                height: 136
                                 title: d ? d.mount + (root.devOf[d.mount] ? " · " + root.devOf[d.mount] : "") : ""
                                 value: d && d.size > 0 ? Math.round(d.used / d.size * 100) : ""
                                 unit: "%"
