@@ -65,7 +65,7 @@ rice expects; anything not listed can stay as it is.
 | Menu entry | Pick | Why |
 |---|---|---|
 | Mirrors | your country | faster downloads |
-| Disk configuration | Use a best-effort default partition layout → your disk → `ext4` or `btrfs` | erases that disk |
+| Disk configuration | Use a best-effort default partition layout → your disk → **`ext4`**, separate `/home` partition: **no** | simple and proven; erases that disk |
 | Disk encryption | optional | the password prompt shows on the themed splash |
 | Bootloader | **Grub** | the rice themes the GRUB menu; systemd-boot works but stays plain |
 | Hostname | any name | your PC's name on the network |
@@ -84,6 +84,17 @@ reboot
 ```
 
 Remove the USB stick while the PC restarts.
+
+<details>
+<summary>Why ext4, and when to pick btrfs</summary>
+
+ext4 is the simplest, most proven choice and needs no thought after the
+install. One partition (no separate `/home`) means no space is stuck on the
+wrong side; back up your files before a reinstall. Pick `btrfs` instead if you
+want snapshots to undo a bad update (with `snapper` and `grub-btrfs`, set up
+later) and transparent compression.
+
+</details>
 
 <details>
 <summary>NVIDIA graphics card</summary>
