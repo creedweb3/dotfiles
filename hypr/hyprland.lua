@@ -129,6 +129,11 @@ hl.config({
         -- allow_session_lock_restore stays off (default): with it on, any client can take over a live
         -- session lock and unlock it. If the Quickshell lock dies, recover from a TTY (lockdead screen).
     },
+    -- no "Hyprland updated" window after an upgrade, and no donation reminder
+    ecosystem = {
+        no_update_news = true,
+        no_donation_nag = true,
+    },
 })
 
 -- Settings > Windows (Quickshell) writes rice-settings.lua and runs hyprctl reload.
