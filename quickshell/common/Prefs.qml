@@ -29,7 +29,7 @@ Singleton {
         // QT_SCALE_FACTOR from it. auto: from the screen height (1080p -> 125%, 1440p -> 150%)
         uiscale: ["auto", ["auto", "100", "125", "150", "175", "200"]],
         anim: ["spin", ["spin", "swing", "none"]],
-        sysic: ["peek", ["text", "icon", "peek"]],
+        sysic: ["text", ["text", "icon", "peek"]],
         wstyle: ["carousel", ["carousel", "side", "grid"]],
         rst: ["list", ["list", "side"]],
         ricon: ["real", ["box", "bare", "circle", "tile", "real", "logo"]],
@@ -37,17 +37,17 @@ Singleton {
         rmatch: ["accent", ["accent", "bold"]],
         mstyle: ["vinyl", ["disc", "poster", "vinyl"]],
         // how panels and pop-ups open (panel/PanelReveal.qml)
-        panim: ["both", ["slide", "pixel", "both"]],
+        panim: ["pixel", ["slide", "pixel", "both"]],
         vtex: ["auto", ["auto", "smoke", "nebula", "ink", "lava", "frost"]],
         slook: ["lined", ["plain", "soft", "lined", "tab"]],
         ntone: ["tinted", ["tinted", "neutral"]],
         pk: ["card", ["card", "corners", "strip"]],
-        sblur: [9, 0, 12],
+        sblur: [12, 0, 12],
         plook: ["lined", ["plain", "soft", "lined", "tab"]],
         depth: ["scrim", ["none", "shadow", "scrim", "both"]],
-        sdim: [25, 0, 70],
+        sdim: [70, 0, 70],
         gstyle: ["flat", ["flat", "tone", "fade", "led", "cap"]],
-        gs: [85, 45, 100],
+        gs: [97, 45, 100],
         // power button (hyprland.lua binds XF86PowerOff; logind must ignore the key, see README)
         pbtn: ["menu", ["menu", "off", "sleep", "nothing"]],
         // default apps the launcher's >music / >chat and SUPER+T start (Settings > Default apps)
@@ -225,24 +225,24 @@ Singleton {
             property string bhide: "off"
             property string uiscale: "auto"
             property string anim: "spin"
-            property string sysic: "peek"
+            property string sysic: "text"
             property string wstyle: "carousel"
             property string rst: "list"
             property string ricon: "real"
             property string rsel: "arrow"
             property string rmatch: "accent"
             property string mstyle: "vinyl"
-            property string panim: "both"
+            property string panim: "pixel"
             property string vtex: "auto"
             property string slook: "lined"
             property string ntone: "tinted"
             property string pk: "card"
-            property int sblur: 9
+            property int sblur: 12
             property string plook: "lined"
             property string depth: "scrim"
-            property int sdim: 25
+            property int sdim: 70
             property string gstyle: "flat"
-            property int gs: 85
+            property int gs: 97
             property string pbtn: "menu"
             property string dterm: "kitty"
             property string dmusic: "tidal-hifi"

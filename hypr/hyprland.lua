@@ -97,7 +97,7 @@ hl.config({
     },
     decoration = {
         rounding = 0,
-        active_opacity = 0.94,
+        active_opacity = 0.91,
         inactive_opacity = 0.88,
         -- No dimming behind a special workspace: its windows tile full size now, so the dim only
         -- showed in the gaps and read as the background changing colour.
