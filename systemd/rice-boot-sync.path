@@ -1,0 +1,12 @@
+# Redraws the boot screens (GRUB menu, Plymouth splash, SDDM login) when the wallpaper or the preset
+# symbol changes. install.sh fills in @HOME@ and installs this to /etc/systemd/system.
+[Unit]
+Description=Redraw the boot screens when the wallpaper changes
+
+[Path]
+PathChanged=@HOME@/.cache/wall/current
+PathChanged=@HOME@/.cache/rice/symbol.svg
+Unit=rice-boot-sync.service
+
+[Install]
+WantedBy=multi-user.target

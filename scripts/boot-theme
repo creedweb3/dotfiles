@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """Draw the boot screens from the current wallpaper and install them.
 
     sudo boot-theme                  GRUB menu, Plymouth splash and disk password, SDDM login screen
@@ -9,9 +9,18 @@ The look matches the desktop: the wallpaper blurred and darkened, the preset
 symbol in the accent, boxed menu entries with the chosen one outlined in the
 accent, and a thin countdown line. GRUB and Plymouth load their images from
 /boot and the initramfs, and SDDM runs before you log in, so none of them can
-follow the wallpaper live: run this again after changing the wallpaper.
+follow the wallpaper live. The rice-boot-sync.path unit (systemd/, enabled by
+install.sh) reruns this as root after each wallpaper change.
+
+Root never opens your files: the images are drawn as you (setpriv) into a folder
+root then checks (plain PNG files of the expected sizes, #rrggbb colours) before
+it writes the themes, fonts and scripts itself.
+
+The login screen is laid out as the hyprlock lock screen. Between the menu and the
+splash nothing else shows: boot-theme removes GRUB's "Loading Linux" lines and sets
+the kernel's quiet options, so the boot log stays hidden behind the splash.
 """
-import argparse, glob, importlib.util, json, os, pwd, re, shutil, struct, subprocess, sys, tempfile
+import argparse, fcntl, glob, hashlib, importlib.util, io, json, os, pwd, re, shutil, stat, struct, subprocess, sys, tempfile, time
 from importlib.machinery import SourceFileLoader
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
@@ -20,25 +29,15 @@ GRUB_DIR, PLY_DIR = "/boot/grub/themes/rice", "/usr/share/plymouth/themes/rice"
 SDDM_DIR, SDDM_CONF = "/usr/share/sddm/themes/rice", "/etc/sddm.conf.d/rice.conf"
 # where the SDDM theme's QML lives: the repo when run from it, else where install.sh puts it
 SDDM_SRC = [os.path.join(HERE, "..", "sddm"), "/usr/local/share/rice/sddm"]
-# the manga page's layout code, panel and ink shader, shared with the Quickshell lock screen
-LOCK_SRC = [os.path.join(HERE, "..", "quickshell", "lock"), "/usr/local/share/rice/sddm"]
-LOCK_FILES = ("Manga.js", "InkPanel.qml", "ink.frag")
-MAX_FRAMES = 80    # the most panels a page can have (Settings > Lock screen's frame count)
-# The lock screen prefs the login page uses, as quickshell/common/Prefs.qml: [default, allowed values]
-LOCK_PREFS = {
-    "mpg": ["grid", ["random", "grid", "slant", "diagonal", "shatter", "cutoff"]],
-    "mfr": [56, [6, 8, 10, 12, 18, 24, 32, 40, 48, 56, 64, 72, 80]],
-    "mpick": ["action", ["action", "any"]],
-    "mink": ["night", ["mono", "accent", "duo", "spot", "riso", "night", "gutter", "colour"]],
-    "macc": ["time", ["full", "soft", "borders", "panels", "time"]],
-    "mday": ["mix", ["tag", "plain", "rule", "kanji", "mix"]],
-    "mdt": ["long", ["long", "short", "num", "iso"]],
-    "mlsym": ["off", ["on", "off"]],
-    "mlday": ["on", ["on", "off"]],
-    "mldate": ["on", ["on", "off"]],
-}
+GREETER_ENV = "QML_XHR_ALLOW_FILE_READ=1"   # lets the login screen read /run/rice/net (sddm/Main.qml)
+STAMP = "/var/lib/rice/boot-theme.stamp"    # what is installed, so an unchanged wallpaper is not redone
+LOCK = "/run/boot-theme.lock"
+SETTLE = 5         # seconds the path unit waits, so a burst of wallpaper changes is drawn once
+MIN_GAP = 60       # seconds between two automatic installs
 DEMO_H = 858       # the demo's desktop height; every size below is in demo pixels, scaled to the screen
 ENTRIES = 4        # menu rows shown before it scrolls (Arch, fallback, Windows, UEFI settings)
+# kernel options for a quiet boot: no boot log over the splash, no blinking cursor before it
+QUIET = ["quiet", "splash", "loglevel=3", "rd.udev.log_level=3", "systemd.show_status=auto", "vt.global_cursor_default=0"]
 GLYPHS = "0x20-0x7E,0xA0-0xFF,0x2022-0x2022,0x2190-0x21FF,0x2500-0x259F"  # keeps the GRUB fonts small; grub-mkfont wants every entry as a range
 
 
@@ -57,11 +56,6 @@ def rgba(h, alpha):
 
 
 # ---------- inputs ----------
-def user_home():
-    name = os.environ.get("SUDO_USER") or pwd.getpwuid(os.getuid()).pw_name
-    return pwd.getpwnam(name).pw_dir
-
-
 def screen_size():
     for status in sorted(glob.glob("/sys/class/drm/card*-*/status")):
         if open(status).read().strip() == "connected":
@@ -70,61 +64,6 @@ def screen_size():
                 w, h = modes[0].split("x")
                 return int(w), int(h)
     return 1920, 1080
-
-
-def inside(path, root, trusted):
-    """The resolved path when path (after following links) is a file inside root and inside one of
-    the trusted dirs, else None. root itself may be a user-made link, so trusted (the user's home and
-    the installed rice share) bounds it too: a user-made pages.json or link must not make this root
-    process copy other files into the world-readable login theme. Callers open the resolved path."""
-    path, root = os.path.realpath(path), os.path.realpath(root)
-    if not os.path.isfile(path) or os.path.commonpath([path, root]) != root:
-        return None
-    return path if any(os.path.commonpath([path, t]) == t for t in trusted) else None
-
-
-def lock_inputs(home):
-    """What the login page needs from the user's lock screen, which SDDM (running as the sddm user)
-    cannot read itself: the lock prefs, the active preset, and the images for the panels (the
-    manga frames from `manga-frames`, else the preset's wallpapers)."""
-    try:
-        with open(os.path.join(home, ".config/rice/prefs.json")) as f:
-            raw = json.load(f)
-    except (OSError, ValueError):
-        raw = {}
-    raw = raw if isinstance(raw, dict) else {}
-    prefs = {k: (raw[k] if raw.get(k) in ok else d) for k, (d, ok) in LOCK_PREFS.items()}
-    # the active preset: the one wallust's symbol template links to (presets/<name>/symbol.svg)
-    sym = os.path.realpath(os.path.join(home, ".config/wallust/templates/symbol.svg"))
-    preset_dir = os.path.dirname(sym)
-    preset = os.path.basename(preset_dir) if os.path.isfile(sym) else ""
-    store = os.path.join(home, ".cache/rice/manga")
-    trusted = [os.path.realpath(home), "/usr/local/share/rice"]
-    try:
-        with open(os.path.join(store, "pages.json")) as f:
-            pages = json.load(f).get(preset) or []
-    except (OSError, ValueError, AttributeError):
-        pages = []
-    pages = [x for x in pages if isinstance(x, dict)] if isinstance(pages, list) else []
-    # as Manga.framePaths: every panel crop with its fight score, best first; "action" keeps the top ~45%
-    frames = []
-    for x in pages:
-        panels, score = x.get("panels"), x.get("score") or []
-        if isinstance(panels, list) and panels:
-            frames += [(f, score[i] if i < len(score) and isinstance(score[i], (int, float)) else 0)
-                       for i, f in enumerate(panels) if isinstance(f, str)]
-        elif isinstance(x.get("file"), str):
-            frames.append((x["file"], 0))
-    frames.sort(key=lambda f: -f[1])
-    if prefs["mpick"] == "action":
-        frames = frames[:max(12, -(-len(frames) * 45 // 100))]
-    images = [r for r in (inside(os.path.join(store, re.sub(r"^manga/", "", f)), store, trusted) for f, _ in frames) if r]
-    has_frames = bool(images)
-    if not images and preset:
-        walls = os.path.join(preset_dir, "wallpapers")
-        images = sorted(r for r in (inside(p, walls, trusted) for p in glob.glob(os.path.join(walls, "*"))
-                                    if p.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))) if r)
-    return {"prefs": prefs, "images": images, "frames": has_frames}
 
 
 def find_font(bold=False):
@@ -180,6 +119,17 @@ def background(wall, size, s, bg):
         shade.putalpha(m)
         im = Image.alpha_composite(im, shade)
     return im.convert("RGB")
+
+
+def lock_background(wall, size):
+    """The wallpaper as hyprlock shows it (blur_passes 3, blur_size 8, brightness 0.45, vibrancy 0.1)."""
+    W, H = size
+    im = Image.open(wall).convert("RGB")
+    k = max(W / im.width, H / im.height)
+    im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    x, y = (im.width - W) // 2, (im.height - H) // 2
+    im = im.crop((x, y, x + W, y + H)).filter(ImageFilter.GaussianBlur(14 * H / 1080))
+    return ImageEnhance.Brightness(ImageEnhance.Color(im).enhance(1.1)).enhance(.45)
 
 
 def nine_slice(out_dir, prefix, w_slice, edge, fill):
@@ -388,39 +338,18 @@ Plymouth.SetDisplayNormalFunction(normal_cb);
 
 
 # ---------- SDDM ----------
-def sddm_theme(out_dir, p, bg_png, sym_png, wall, lock=None):
-    """The login screen: the lock screen's manga page (the repo's QML and the lock's layout code),
-    the panel images, the symbol, and the colours and lock prefs, all next to Main.qml."""
-    lock = lock or {"prefs": {k: d for k, (d, _) in LOCK_PREFS.items()}, "images": [], "frames": False}
-    src = next((d for d in SDDM_SRC if os.path.isfile(os.path.join(d, "Main.qml"))), None)
+def sddm_theme(out_dir, p, backdrop, symbol):
+    """The login screen: the repo's QML, the lock's backdrop, the symbol at the lock's size, the colours."""
+    # The QML runs in the greeter, where passwords are typed: as root, take it only from a root-owned
+    # copy (install.sh's), never from a checkout the user can edit.
+    src = next((d for d in SDDM_SRC if os.path.isfile(os.path.join(d, "Main.qml"))
+                and (os.geteuid() != 0 or os.stat(os.path.join(d, "Main.qml")).st_uid == 0)), None)
     if src:
         for name in ("Main.qml", "metadata.desktop"):
             shutil.copy(os.path.join(src, name), out_dir)
-    lsrc = next((d for d in LOCK_SRC if all(os.path.isfile(os.path.join(d, n)) for n in LOCK_FILES)), None)
-    if lsrc:
-        for name in LOCK_FILES:
-            shutil.copy(os.path.join(lsrc, name), out_dir)
-        ink_shader(os.path.join(out_dir, "ink.frag"), os.path.join(out_dir, "ink.frag.qsb"))
-    else:
-        print("  login screen: the lock's Manga.js / InkPanel.qml not found (run install.sh again)")
-    shutil.copy(bg_png, os.path.join(out_dir, "background.png"))
-    shutil.copy(sym_png, os.path.join(out_dir, "symbol.png"))
-    # the panel images, re-encoded as plain JPEG (the greeter may lack the webp plugin)
-    fdir = os.path.join(out_dir, "frames")
-    os.makedirs(fdir, exist_ok=True)
-    count = 0
-    for path in (lock["images"] or [wall])[:MAX_FRAMES]:
-        try:
-            with Image.open(path) as im:
-                im = im.convert("RGB")
-                im.thumbnail((1600, 1600) if lock["frames"] else (2560, 2560))
-                im.save(os.path.join(fdir, f"{count}.jpg"), quality=85)
-            count += 1
-        except (OSError, ValueError, Image.DecompressionBombError) as e:
-            print(f"  login screen: skipped {path} ({e})")
-    prefs = "".join(f"{k}={v}\n" for k, v in lock["prefs"].items())
-    shader = "ink.frag.qsb" if os.path.isfile(os.path.join(out_dir, "ink.frag.qsb")) else ""
-    open(os.path.join(out_dir, "theme.conf"), "w", newline="\n").write(f"""# Generated by boot-theme from the wallpaper and the lock screen settings; run it again to redraw.
+    backdrop.save(os.path.join(out_dir, "background.png"))
+    symbol.save(os.path.join(out_dir, "symbol.png"))
+    open(os.path.join(out_dir, "theme.conf"), "w", newline="\n").write(f"""# Generated by boot-theme from the wallpaper; run it again to redraw.
 [General]
 background=background.png
 symbol=symbol.png
@@ -428,45 +357,190 @@ font=JetBrainsMono Nerd Font
 bg={p['bg']}
 fg={p['fg']}
 accent={p['accent']}
-accent2={p['accent2']}
+dim={p['dim']}
+warn={p['warn']}
 crit=#e5534b
-frameCount={count}
-hasFrames={'yes' if lock['frames'] else 'no'}
-shader={shader}
-{prefs}""")
+""")
 
 
-def ink_shader(src, out):
-    """Compile the ink shader for the greeter (qsb, from qt6-shadertools); without it panels print plain grey."""
-    q = shutil.which("qsb") or "/usr/lib/qt6/bin/qsb"
-    if not os.path.isfile(q):
-        print("  login screen: qsb not found (pacman -S qt6-shadertools): panels print in plain grey")
-        return
-    if subprocess.run([q, "--qt6", "-o", out, src]).returncode != 0:
-        print("  login screen: the ink shader did not compile: panels print in plain grey")
+# ---------- drawing as the user, building as root ----------
+# The work is split so root never opens the user's files. The draw step runs as the user (setpriv)
+# and writes only these into a folder: palette.json and PNGs. Root reads each file once, refuses
+# links and anything but a plain file, decodes PNG only, checks the sizes and the colours, and
+# writes every config file, script and font itself.
+PALETTE_KEYS = ("bg", "fg", "accent", "muted", "dim", "warn")
+HEX = re.compile(r"#[0-9a-fA-F]{6}")
+MAX_FILE = 64 << 20   # bytes; a 4K PNG is well under this
 
 
-# ---------- main ----------
-def render(out, wall, symbol_svg, size, grub_font_maker=grub_fonts, lock=None):
-    """Draw the themes into out/grub, out/plymouth and out/sddm. Returns the palette."""
+def symbol_heights(size):
+    """The symbol's height on each screen, in pixels."""
+    s = size[1] / DEMO_H
+    return {"symbol-grub.png": round(60 * s), "symbol-splash.png": round(88 * s),
+            "symbol-login.png": round(130 * size[1] / 1080)}
+
+
+def draw(out, wall, symbol_svg, size):
+    """The user's part: the palette and every image made from the wallpaper and the symbol."""
     loader = SourceFileLoader("palette_pick", os.path.join(HERE, "palette-pick"))
     pick = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
     loader.exec_module(pick)  # load_module() is gone in Python 3.15
     p = pick.pick(wall)
-    s = size[1] / DEMO_H
     svg = re.sub(r'fill="[^"]*"', f'fill="{p["accent"]}"', symbol_svg)
+    background(wall, size, size[1] / DEMO_H, p["bg"]).save(os.path.join(out, "background.png"))
+    lock_background(wall, size).save(os.path.join(out, "login.png"))
+    for name, h in symbol_heights(size).items():
+        raster_svg(svg, h, os.path.join(out, name))
+    with open(os.path.join(out, "palette.json"), "w") as f:
+        json.dump({k: p[k] for k in PALETTE_KEYS}, f)
+    return p
+
+
+def read_plain(dir_path, name):
+    """A file's bytes, read once: only a plain file with one link, opened without following links."""
+    # O_NONBLOCK: a FIFO planted in the folder must not hang root (the fstat check then refuses it)
+    fd = os.open(os.path.join(dir_path, name), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY)
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > MAX_FILE:
+            raise ValueError(f"{name}: not a plain file")
+        data = f.read(MAX_FILE + 1)
+    if len(data) > MAX_FILE:
+        raise ValueError(f"{name}: too big")
+    return data
+
+
+def read_stage(dir_path, size):
+    """The draw step's output, checked: {name: bytes}. Raises ValueError on anything unexpected."""
+    files = {name: read_plain(dir_path, name)
+             for name in ("palette.json", "background.png", "login.png", *symbol_heights(size))}
+    palette(files)
+    for name in files:
+        if name.endswith(".png"):
+            png(files, name, size)
+    return files
+
+
+def palette(files):
+    p = json.loads(files["palette.json"])
+    if not isinstance(p, dict) or not all(isinstance(p.get(k), str) and HEX.fullmatch(p[k]) for k in PALETTE_KEYS):
+        raise ValueError("palette.json: colours missing or not #rrggbb")
+    return {k: p[k] for k in PALETTE_KEYS}
+
+
+def png(files, name, size):
+    """One staged PNG, decoded from memory after its size is checked from the header."""
+    im = Image.open(io.BytesIO(files[name]), formats=["PNG"])
+    if name in ("background.png", "login.png"):
+        ok = im.size == tuple(size)
+    else:
+        h = symbol_heights(size)[name]
+        ok = abs(im.height - h) <= 1 and 0 < im.width <= 4 * h
+    if not ok:
+        raise ValueError(f"{name}: unexpected size {im.size}")
+    im.load()
+    return im.convert("RGBA" if name.startswith("symbol") else "RGB")
+
+
+def build(files, out, size, grub_font_maker=grub_fonts):
+    """Root's part: the three themes from checked staged files, into out/grub, out/plymouth, out/sddm."""
+    p, s = palette(files), size[1] / DEMO_H
     g, pl, sd = os.path.join(out, "grub"), os.path.join(out, "plymouth"), os.path.join(out, "sddm")
     for d in (g, pl, sd):
         os.makedirs(d, exist_ok=True)
-    bgimg = background(wall, size, s, p["bg"])
-    bgimg.save(os.path.join(g, "background.png"))
-    bgimg.save(os.path.join(pl, "background.png"))
-    raster_svg(svg, round(60 * s), os.path.join(g, "symbol.png"))
-    raster_svg(svg, round(88 * s), os.path.join(pl, "symbol.png"))
+    bg = png(files, "background.png", size)
+    bg.save(os.path.join(g, "background.png"))
+    bg.save(os.path.join(pl, "background.png"))
+    png(files, "symbol-grub.png", size).save(os.path.join(g, "symbol.png"))
+    png(files, "symbol-splash.png", size).save(os.path.join(pl, "symbol.png"))
     grub_theme(g, p, size, s, os.path.join(g, "symbol.png"), grub_font_maker(g, s))
     plymouth_theme(pl, p, size, s, password_card(os.path.join(pl, "card.png"), p, s))
-    sddm_theme(sd, p, os.path.join(g, "background.png"), os.path.join(g, "symbol.png"), wall, lock)
+    sddm_theme(sd, p, png(files, "login.png", size), png(files, "symbol-login.png", size))
     return p
+
+
+def digest(files, size):
+    h = hashlib.sha256(f"{size[0]}x{size[1]}".encode())
+    for name in sorted(files):
+        h.update(name.encode() + b"\0" + files[name])
+    return h.hexdigest()
+
+
+def stage_as(user, size):
+    """Run the draw step as the user and return its checked files, or None when it fails.
+    The user's folder sits in a root-owned parent the user cannot write, so it cannot be swapped
+    for a link; afterwards it is handed back to root before anything is read."""
+    pw = pwd.getpwnam(user)
+    if pw.pw_uid == 0:
+        sys.exit("boot-theme draws as your user: run it with sudo from your account, not as root")
+    parent = tempfile.mkdtemp(prefix="boot-theme-", dir="/run")
+    try:
+        os.chmod(parent, 0o711)
+        stage = os.path.join(parent, "draw")
+        os.mkdir(stage, 0o700)
+        os.chown(stage, pw.pw_uid, pw.pw_gid)
+        cmd = [shutil.which("setpriv") or "/usr/bin/setpriv", f"--reuid={pw.pw_uid}", f"--regid={pw.pw_gid}",
+               "--init-groups", "--reset-env", "--no-new-privs", "--bounding-set=-all", "--inh-caps=-all",
+               "--", sys.executable, "-I", os.path.realpath(__file__),
+               "--draw", stage, "--size", f"{size[0]}x{size[1]}"]
+        r = subprocess.run(cmd, timeout=300)
+        os.chown(stage, 0, 0)
+        os.chmod(stage, 0o700)
+        if r.returncode != 0:
+            print("boot screens: the draw step failed; nothing changed")
+            return None
+        return read_stage(stage, size)
+    except Exception as e:  # any surprise in the drawn files (PIL also raises SyntaxError, DecompressionBombError)
+        print(f"boot screens: refused the drawn files ({type(e).__name__}: {e}); nothing changed")
+        return None
+    finally:
+        shutil.rmtree(parent, ignore_errors=True)
+
+
+def install(files, size):
+    out = tempfile.mkdtemp(prefix="boot-theme-", dir="/run")
+    try:
+        build(files, out, size)
+        install_grub(os.path.join(out, "grub"), size)
+        install_plymouth(os.path.join(out, "plymouth"))
+        install_sddm(os.path.join(out, "sddm"))
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(os.path.dirname(STAMP), exist_ok=True)
+    with open(STAMP, "w") as f:
+        f.write(digest(files, size) + "\n")
+
+
+def sync(user, size):
+    """For the systemd path unit: wait for the wallpaper to settle, then redraw and install only when
+    the drawn files differ from the installed ones (a login restoring the same wallpaper does nothing).
+    It draws again afterwards, so a change made while it was installing is picked up too."""
+    time.sleep(SETTLE)
+    for _ in range(3):
+        # at most one install a minute, however often the files change (each one rewrites /boot and
+        # the initramfs)
+        try:
+            time.sleep(max(0, MIN_GAP - (time.time() - os.path.getmtime(STAMP))))
+        except OSError:
+            pass
+        files = stage_as(user, size)
+        if files is None:
+            return
+        try:
+            done = open(STAMP).read().strip()
+        except OSError:
+            done = ""
+        if digest(files, size) == done:
+            return
+        install(files, size)
+
+
+def render(out, wall, symbol_svg, size, grub_font_maker=grub_fonts):
+    """Draw and build in one go into out/ (no root, nothing installed). Returns the palette."""
+    stage = os.path.join(out, "drawn")
+    os.makedirs(stage, exist_ok=True)
+    draw(stage, wall, symbol_svg, size)
+    return build(read_stage(stage, size), out, size, grub_font_maker)
 
 
 def set_grub_var(text, key, value):
@@ -477,6 +551,53 @@ def set_grub_var(text, key, value):
         if re.search(pat, text, re.M):
             return re.sub(pat, lambda _: line, text, count=1, flags=re.M)
     return text.rstrip("\n") + "\n" + line + "\n"
+
+
+def quiet_cmdline(text):
+    """GRUB_CMDLINE_LINUX_DEFAULT with the QUIET options added (a key=value one replaces the same key)."""
+    m = re.search(r"""^\s*GRUB_CMDLINE_LINUX_DEFAULT=(["']?)(.*?)\1\s*$""", text, re.M)
+    opts = m.group(2).split() if m else []
+    for q in QUIET:
+        key = q.split("=")[0] + "=" if "=" in q else None
+        opts = [o for o in opts if not (key and o.startswith(key))]
+        if q not in opts:
+            opts.append(q)
+    return set_grub_var(text, "GRUB_CMDLINE_LINUX_DEFAULT", " ".join(opts))
+
+
+LOADING = re.compile(r'^[ \t]*echo[ \t]+\'\$\(echo "\$message" \| grub_quote\)\'[ \t]*\n', re.M)
+
+
+def quiet_grub_scripts():
+    """Drop the `echo 'Loading Linux ...'` / `'Loading initial ramdisk ...'` lines that /etc/grub.d/10_linux
+    writes into each entry, so the screen goes from the menu to the splash. A grub upgrade restores the
+    file; running boot-theme again removes them again."""
+    path = "/etc/grub.d/10_linux"
+    if not os.path.isfile(path):
+        return
+    with open(path) as f:
+        text = f.read()
+    quiet = LOADING.sub("", text)
+    if quiet == text:
+        return  # already removed (or a grub.d of another form: then the lines stay)
+    backup = path + ".rice-backup"
+    if not os.path.exists(backup):
+        shutil.copy(path, backup)
+        os.chmod(backup, 0o644)  # not executable, so grub-mkconfig does not run the copy
+    tmp = "/etc/default/.10_linux.rice-new"  # outside grub.d, same file system: a crash leaves no extra script there
+    with open(tmp, "w") as f:
+        f.write(quiet)
+    shutil.copymode(path, tmp)
+    os.replace(tmp, path)
+
+
+def plymouth_ready():
+    """Plymouth is installed and in the initramfs (the mkinitcpio plymouth hook)."""
+    if not shutil.which("plymouth-set-default-theme"):
+        return False
+    confs = ["/etc/mkinitcpio.conf", *glob.glob("/etc/mkinitcpio.conf.d/*.conf")]
+    hooks = "".join(open(f).read() for f in confs if os.path.exists(f))
+    return bool(re.search(r"^HOOKS=.*\bplymouth\b", hooks, re.M))
 
 
 def install_grub(src, size):
@@ -492,11 +613,18 @@ def install_grub(src, size):
         text = f.read()
     text = set_grub_var(text, "GRUB_THEME", f"{GRUB_DIR}/theme.txt")
     text = set_grub_var(text, "GRUB_GFXMODE", f"{size[0]}x{size[1]},auto")
+    quiet = plymouth_ready()  # quiet boot only once the splash can show, else the screen stays blank
+    if quiet:
+        text = quiet_cmdline(text)
     # Write a copy then rename, so a crash never leaves a truncated /etc/default/grub.
     with open(conf + ".rice-new", "w") as f:
         f.write(text)
     shutil.copymode(conf, conf + ".rice-new")
     os.replace(conf + ".rice-new", conf)
+    if quiet:
+        quiet_grub_scripts()
+    else:
+        print("  boot menu: kept the boot text, because the splash is not set up yet (see below)")
     subprocess.run(["grub-mkconfig", "-o", "/boot/grub/grub.cfg"], check=True)
     print(f"boot menu: {GRUB_DIR}")
 
@@ -508,12 +636,10 @@ def install_plymouth(src):
     shutil.rmtree(PLY_DIR, ignore_errors=True)
     shutil.copytree(src, PLY_DIR)
     subprocess.run(["plymouth-set-default-theme", "rice"], check=True)
-    confs = ["/etc/mkinitcpio.conf", *glob.glob("/etc/mkinitcpio.conf.d/*.conf")]
-    hooks = "".join(open(f).read() for f in confs if os.path.exists(f))
-    if not re.search(r"^HOOKS=.*\bplymouth\b", hooks, re.M):
+    if not plymouth_ready():
         print("splash: theme installed, but mkinitcpio has no plymouth hook yet. Add `plymouth` to HOOKS in\n"
-              "  /etc/mkinitcpio.conf (after `systemd` or `udev`, before `sd-encrypt`/`encrypt`), add `splash` to\n"
-              "  GRUB_CMDLINE_LINUX_DEFAULT in /etc/default/grub, then run `sudo boot-theme` again.")
+              "  /etc/mkinitcpio.conf (after `systemd` or `udev`, before `sd-encrypt`/`encrypt`), then run\n"
+              "  `sudo boot-theme` again: that also hides the boot text so the splash shows alone.")
         return
     subprocess.run(["mkinitcpio", "-P"], check=True)
     print(f"splash: {PLY_DIR} (initramfs rebuilt)")
@@ -530,38 +656,70 @@ def install_sddm(src):
     shutil.copytree(src, SDDM_DIR)
     os.chmod(SDDM_DIR, 0o755)  # the greeter runs as the sddm user
     os.makedirs(os.path.dirname(SDDM_CONF), exist_ok=True)
-    open(SDDM_CONF, "w").write("# Written by boot-theme.\n[Theme]\nCurrent=rice\n")
+    # The login screen reads the network name from /run/rice/net, and QML reads files only with
+    # QML_XHR_ALLOW_FILE_READ=1. GreeterEnvironment is one setting, so keep what other sddm.conf.d
+    # files put in it (ours sorts late and would replace theirs).
+    env = []
+    for f in sorted(glob.glob(os.path.join(os.path.dirname(SDDM_CONF), "*.conf"))):
+        if os.path.realpath(f) != os.path.realpath(SDDM_CONF):
+            for v in re.findall(r"^\s*GreeterEnvironment\s*=\s*(.*?)\s*$", open(f).read(), re.M):
+                env += [x.strip() for x in v.split(",") if x.strip() and x.strip() not in env]
+    env += [GREETER_ENV] if GREETER_ENV not in env else []
+    open(SDDM_CONF, "w").write("# Written by boot-theme.\n[Theme]\nCurrent=rice\n\n"
+                               f"[General]\nGreeterEnvironment={','.join(env)}\n")
     print(f"login screen: {SDDM_DIR} (shows at the next login)")
-    # /etc/sddm.conf is read after sddm.conf.d, so a theme set there wins over ours
+    # /etc/sddm.conf is read after sddm.conf.d, so a theme or greeter environment set there wins over ours
     main_conf = open("/etc/sddm.conf").read() if os.path.exists("/etc/sddm.conf") else ""
     m = re.search(r"^\s*Current\s*=\s*(\S+)", main_conf, re.M)
     if m and m.group(1) != "rice":
         print(f"  note: /etc/sddm.conf sets Current={m.group(1)}, which overrides this; remove that line")
+    m = re.search(r"^\s*GreeterEnvironment\s*=\s*(.*)$", main_conf, re.M)
+    if m and GREETER_ENV not in m.group(1):
+        print(f"  note: /etc/sddm.conf sets GreeterEnvironment, which overrides ours; add {GREETER_ENV} to it"
+              " or the login screen shows no network")
+
+
+def wallpaper_and_symbol():
+    """The current user's wallpaper and symbol (read in the draw step, never as root)."""
+    home = pwd.getpwuid(os.getuid()).pw_dir
+    try:
+        wall = open(os.path.join(home, ".cache/wall/current")).read().strip()
+        symbol = open(os.path.join(home, ".cache/rice/symbol.svg")).read()
+    except OSError as e:
+        sys.exit(f"no current wallpaper or symbol ({e.filename}): set one with `wall <image>` first")
+    return wall, symbol
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--size", help="screen size as WxH")
     ap.add_argument("--render", metavar="DIR", help="only draw the theme files into DIR")
+    ap.add_argument("--draw", metavar="DIR", help=argparse.SUPPRESS)   # the user's step, run by root via setpriv
+    ap.add_argument("--sync", metavar="USER", help=argparse.SUPPRESS)  # the systemd path unit's run
     a = ap.parse_args()
-    if not a.render and os.geteuid() != 0:
-        sys.exit("run it with sudo: sudo boot-theme")
-    home = user_home()
-    try:
-        wall = open(os.path.join(home, ".cache/wall/current")).read().strip()
-        symbol = open(os.path.join(home, ".cache/rice/symbol.svg")).read()
-    except OSError as e:
-        sys.exit(f"no current wallpaper or symbol ({e.filename}): set one with `wall <image>` first")
     size = tuple(map(int, a.size.lower().split("x"))) if a.size else screen_size()
-    out = a.render or tempfile.mkdtemp(prefix="boot-theme-")
-    p = render(out, wall, symbol, size, lock=lock_inputs(home))
-    print(f"drew the boot screens for {size[0]}x{size[1]} from {wall} (accent {p['accent']})")
-    if a.render:
+    if a.draw or a.render:
+        if os.geteuid() == 0:
+            sys.exit("the draw step runs as your user, not root")
+        wall, symbol = wallpaper_and_symbol()
+        p = render(a.render, wall, symbol, size) if a.render else draw(a.draw, wall, symbol, size)
+        print(f"drew the boot screens for {size[0]}x{size[1]} from {wall} (accent {p['accent']})")
         return
-    install_grub(os.path.join(out, "grub"), size)
-    install_plymouth(os.path.join(out, "plymouth"))
-    install_sddm(os.path.join(out, "sddm"))
-    shutil.rmtree(out, ignore_errors=True)
+    if os.geteuid() != 0:
+        sys.exit("run it with sudo: sudo boot-theme")
+    user = a.sync or os.environ.get("SUDO_USER")
+    if not user:
+        sys.exit("run it with sudo from your account (sudo boot-theme), so it knows whose wallpaper to use")
+    # one run at a time: the path unit and a manual `sudo boot-theme` could overlap
+    with open(LOCK, "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if a.sync:
+            sync(user, size)
+            return
+        files = stage_as(user, size)
+        if files is None:
+            sys.exit(1)
+        install(files, size)
 
 
 if __name__ == "__main__":
