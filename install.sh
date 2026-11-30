@@ -346,7 +346,7 @@ EOT
     # (dispatcher scripts must be root-owned and not writable by others, or NetworkManager skips them)
     sudo install -Dm755 -o root -g root networkmanager/90-rice-greeter /etc/NetworkManager/dispatcher.d/90-rice-greeter
     # the boot screens follow the wallpaper: a root path unit reruns boot-theme after each change,
-    # once sudo boot-theme has been run by hand (until then it does nothing)
+    # starting with the first theme step below writing ~/.cache/wall/current
     for u in rice-boot-sync.path rice-boot-sync.service; do
         sed -e "s|@HOME@|$HOME|g" -e "s|@USER@|$(id -un)|g" "systemd/$u" | sudo install -Dm644 /dev/stdin "/etc/systemd/system/$u"
     done
@@ -461,8 +461,9 @@ finish() {
         "  3. SUPER+/   see every shortcut" \
         "" \
         "Optional" \
-        "  · sudo boot-theme              theme GRUB, Plymouth, login screen (then wallpaper changes redraw them)" \
-        "  · sudo systemctl enable sddm   use the themed login screen")
+        "  · sudo systemctl enable sddm   use the themed login screen" \
+        "" \
+        "GRUB, the splash and the login screen follow the wallpaper by themselves.")
     echo
     if [ "$fancy" = 1 ]; then gum style --margin "0 2" "$next"; else echo "$next" | sed 's/^/  /'; fi
     echo
