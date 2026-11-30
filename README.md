@@ -67,9 +67,9 @@ rice expects; anything not listed can stay as it is.
 | Archinstall language | English | the installer's own menus only |
 | Locales | **keyboard layout: yours** (e.g. `us`); language `en_US.UTF-8` | a wrong layout makes your password hard to type |
 | Mirrors and repositories | mirror region: your country; optional repositories: `multilib` | faster downloads; `multilib` only for Steam |
-| Disk configuration | Use a best-effort default partition layout → your disk → **`ext4`**, separate `/home` partition: **no** | simple and proven; erases that disk. Disk encryption is in here too (optional, good on a laptop; the password prompt shows on the themed splash) |
+| Disk configuration | Use a best-effort default partition layout → your disk → **`ext4`**, separate `/home` partition: **no** | simple and proven; erases that disk, so check its name (NVMe SSDs show as `/dev/nvme0n1`, SATA disks as `/dev/sda`). Disk encryption is in here too (optional, good on a laptop; the password prompt shows on the themed splash) |
 | Swap | zram (default) | compressed swap in RAM, nothing to size |
-| Bootloader | **Grub**; unified kernel images: no | the rice themes the GRUB menu; systemd-boot works but stays plain |
+| Bootloader | **Grub**; UKI (unified kernel images): **off**; removable: either | the rice themes the GRUB menu; UKI is for systemd-boot and with GRUB can leave the menu without the normal initramfs it boots. Removable also puts GRUB at the fallback path, which helps if the firmware forgets boot entries |
 | Kernels | `linux` (default) | |
 | Additional firmware | default | |
 | Hostname | any name | your PC's name on the network |
@@ -104,7 +104,7 @@ later) and transparent compression.
 <details>
 <summary>NVIDIA graphics card</summary>
 
-Add `nvidia-open nvidia-utils` to **Additional packages**. Hyprland on NVIDIA
+Add `nvidia-open-dkms nvidia-utils linux-headers` to **Additional packages** (the `-dkms` driver builds for any kernel and needs the headers). Hyprland on NVIDIA
 may need a few more settings; see the
 [Hyprland NVIDIA page](https://wiki.hyprland.org/Nvidia/). AMD and Intel need
 nothing extra.
