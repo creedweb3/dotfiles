@@ -207,10 +207,12 @@ Package lists live in `packages/`:
 - `core.pacman`: the rice's packages from the official repos
 - `core.aur`: the few from the AUR
 - `apps.conf`: the optional apps (id, source `pacman` or `aur`, package,
-  category, name). Add a line to offer another app.
+  category, name). All of them install with yay; the source is a label. Add a
+  line to offer another app.
 
 Optional apps: Brave, Vesktop (Discord), Spotify, Spicetify, Tidal, VS Code,
-Claude, Claude Code, Steam (needs the multilib repo), qBittorrent, VLC and 7-Zip.
+Claude, Claude Code, Steam (needs the multilib repo), qBittorrent, VLC, 7-Zip and
+Proton Authenticator.
 None are installed unless picked. They install one at a time: if one fails
 (an AUR build, a signing key, a download), the others still install and the
 summary at the end says which to retry and how.
