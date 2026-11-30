@@ -8,7 +8,8 @@
 #   --demo     walk through the installer screens without installing or changing anything
 #   --personal restore the setup saved in personal/ by scripts/rice-snapshot: its apps, wallpaper and
 #              preset, Settings choices, window / power / night light / shortcut changes, openTHX EQ
-#              profiles and app modes, and this PC's audio rules (for reinstalling your own machine)
+#              profiles and app modes, this PC's audio rules and hidden / switched-off sound devices
+#              (for reinstalling your own machine)
 # In a terminal the menus and progress use gum (installed first if missing);
 # without a terminal, or with --yes, it prints plain lines.
 set -euo pipefail
@@ -338,6 +339,7 @@ EOT
     install -Dm755 scripts/rice-thx "$HOME/.local/bin/rice-thx"
     install -Dm755 scripts/rice-lockinfo "$HOME/.local/bin/rice-lockinfo"
     install -Dm755 scripts/rice-prewarm "$HOME/.local/bin/rice-prewarm"
+    install -Dm755 scripts/rice-noise "$HOME/.local/bin/rice-noise"
     # linked, not copied: it finds the repo (and personal/) through the link
     ln -sfn "$here/scripts/rice-snapshot" "$HOME/.local/bin/rice-snapshot"
     echo "== boot and login screens"
@@ -441,6 +443,7 @@ step_personal() {
     local f
     mkdir -p "$HOME/.config/rice" "$HOME/.config/hypr"
     [ -s personal/prefs.json ] && cp personal/prefs.json "$HOME/.config/rice/prefs.json"
+    [ -s personal/audio.json ] && cp personal/audio.json "$HOME/.config/rice/audio.json"
     [ -s personal/deck.conf ] && cp personal/deck.conf "$HOME/.config/rice/deck.conf"
     for f in personal/hypr/rice-*; do [ -s "$f" ] && cp "$f" "$HOME/.config/hypr/"; done
     if [ -d personal/wireplumber ]; then

@@ -9,9 +9,13 @@ import "Ui.js" as Ui
 
 // Settings > Sound, from PipeWire:
 //   out  volume and balance of the output in use, a test sound, the list of outputs (click one
-//        to use it) and openTHX (openthx-ctl: spatial on / off, open the window)
-//   inp  the same for microphones, a live input level (pw-record) and noise suppression (an
-//        rnnoise filter-chain in ~/.config/pipewire/pipewire.conf.d; needs noise-suppression-for-voice)
+//        to use it) and openTHX (openthx-ctl: spatial on / off, open the window). Pointing at a
+//        device shows "hide" (left out of the lists here and in the bar) and, for a sound card
+//        (motherboard jack, HDMI, USB), "off" (no sound in or out, as if unplugged); both are
+//        undone from the "hidden and off" box below the list (Sys.qml, ~/.config/rice/audio.json)
+//   inp  the same for microphones, a live input level (pw-record) and noise suppression
+//        (scripts/rice-noise: an rnnoise filter as its own user service, no PipeWire restart;
+//        needs noise-suppression-for-voice)
 //   mix  a volume slider per app that is playing
 Column {
     id: page
@@ -19,7 +23,10 @@ Column {
     spacing: Theme.cardGap   // global spacing (Theme)
 
     readonly property var audioNodes: Pipewire.nodes.values.filter(n => n.audio)
-    readonly property var devices: audioNodes.filter(n => !n.isStream && n.isSink === (kind === "out"))
+    readonly property var allDevices: audioNodes.filter(n => !n.isStream && n.isSink === (kind === "out"))
+    // the one in use stays in the list even when hidden, so the list never hides what is playing
+    readonly property var devices: allDevices.filter(n => !Sys.isHidden(n) || n === current)
+    readonly property var hiddenDevices: allDevices.filter(n => Sys.isHidden(n) && n !== current)
     readonly property var streams: audioNodes.filter(n => n.isStream && !n.isSink)
     readonly property var current: kind === "inp" ? Pipewire.defaultAudioSource : Pipewire.defaultAudioSink
 
@@ -61,36 +68,26 @@ Column {
         stdout: SplitParser { onRead: line => page.level = parseInt(line) || 0 }
     }
 
-    // ---- noise suppression: on while the filter-chain file exists
-    readonly property string nsFile: Quickshell.env("HOME") + "/.config/pipewire/pipewire.conf.d/99-rice-rnnoise.conf"
+    // ---- noise suppression: rice-noise (on / off / status). It starts and stops a small filter
+    // service and never restarts PipeWire, so Bluetooth headphones keep their music profile.
     property bool nsOn: false
-    readonly property string nsConf: "# Written by the rice settings window (Sound > Input): an rnnoise-filtered mic.\n"
-        + "context.modules = [\n{ name = libpipewire-module-filter-chain\n  args = {\n"
-        + "    node.description = \"Noise suppressed mic\"\n    media.name = \"Noise suppressed mic\"\n"
-        + "    filter.graph = { nodes = [ { type = ladspa name = rnnoise plugin = /usr/lib/ladspa/librnnoise_ladspa.so\n"
-        + "        label = noise_suppressor_mono control = { \"VAD Threshold (%)\" = 50.0 } } ] }\n"
-        + "    capture.props = { node.name = \"capture.rice_rnnoise\" node.passive = true audio.rate = 48000 }\n"
-        + "    playback.props = { node.name = \"rice_rnnoise\" media.class = Audio/Source audio.rate = 48000 }\n  }\n}\n]\n"
+    property bool nsBusy: false
     Process {
+        id: nsCheck
         running: page.kind === "inp"
-        command: ["test", "-e", page.nsFile]
+        command: [Quickshell.env("HOME") + "/.local/bin/rice-noise", "status"]
         onExited: code => page.nsOn = code === 0
     }
-    function setNoise(on) {
-        nsOn = on
-        const write = on ? "mkdir -p \"$(dirname \"$2\")\" && printf '%s' \"$1\" > \"$2\"" : "rm -f \"$2\""
-        Quickshell.execDetached(["sh", "-c", write + "; systemctl --user restart pipewire pipewire-pulse wireplumber",
-            "sh", nsConf, nsFile])
-        if (on) nsPick.restart()
+    Process {
+        id: nsSet
+        onExited: code => { page.nsBusy = false; nsCheck.running = true }
     }
-    // once PipeWire is back, make the filtered mic the input
-    Timer {
-        id: nsPick
-        interval: 3000
-        onTriggered: {
-            const n = Pipewire.nodes.values.find(x => x.name === "rice_rnnoise")
-            if (n) Pipewire.preferredDefaultAudioSource = n
-        }
+    function setNoise(on) {
+        if (nsBusy) return
+        nsOn = on
+        nsBusy = true
+        nsSet.command = [Quickshell.env("HOME") + "/.local/bin/rice-noise", on ? "on" : "off"]
+        nsSet.running = true
     }
 
     function nameOf(n) { return n ? (n.isStream ? (n.description || n.nickname || n.name) : Sys.deviceName(n)) : "" }
@@ -98,6 +95,23 @@ Column {
 
     // Volume and mute are only live on nodes that are tracked.
     PwObjectTracker { objects: page.kind === "mix" ? page.streams : page.devices }
+
+    // A small link at the right of a device row: "hide", "off", "show", "turn on".
+    component RowLink: Text {
+        signal clicked()
+        property alias hovered: linkArea.containsMouse
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        font { family: Theme.fontFamily; pixelSize: 12 }
+        color: linkArea.containsMouse ? Theme.accent : Theme.dim
+        MouseArea {
+            id: linkArea
+            anchors.fill: parent
+            anchors.margins: -4
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: parent.clicked()
+        }
+    }
 
     // One volume row: slider, value, mute toggle.
     component VolumeRow: SetRow {
@@ -198,9 +212,9 @@ Column {
             label: "noise suppression"
             Row {
                 spacing: 10
-                SettingsNetSwitch { on: page.nsOn; onToggled: page.setNoise(!page.nsOn) }
+                SettingsNetSwitch { on: page.nsOn; enabled: !page.nsBusy; onToggled: page.setNoise(!page.nsOn) }
                 Text {
-                    text: "rnnoise filter · restarts PipeWire"
+                    text: page.nsBusy ? "switching…" : "rnnoise filter · makes it the input"
                     font { family: Theme.fontFamily; pixelSize: 11 }
                     color: Theme.dim
                 }
@@ -227,15 +241,17 @@ Column {
         Repeater {
             model: page.devices
             Rectangle {
+                id: devRow
                 required property var modelData
                 readonly property bool on: modelData === page.current
+                readonly property bool pointed: area.containsMouse || hideLink.hovered || offLink.hovered
                 width: parent.width
                 height: 32
-                color: area.containsMouse ? Ui.alpha(Theme.accent, 0.10) : "transparent"
+                color: pointed ? Ui.alpha(Theme.accent, 0.10) : "transparent"
                 border.color: on ? Theme.accent : "transparent"
                 Text {
                     x: 8
-                    width: parent.width - 16
+                    width: (links.visible ? links.x - 12 : parent.width - 8) - x
                     anchors.verticalCenter: parent.verticalCenter
                     elide: Text.ElideRight
                     text: page.nameOf(parent.modelData)
@@ -251,6 +267,21 @@ Column {
                         else Pipewire.preferredDefaultAudioSink = parent.modelData
                     }
                 }
+                // not on the one in use: hiding it or switching it off would leave nothing playing
+                Row {
+                    id: links
+                    visible: devRow.pointed && !devRow.on
+                    anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    height: parent.height
+                    spacing: 14
+                    RowLink { id: hideLink; text: "hide"; onClicked: Sys.hideNode(devRow.modelData) }
+                    RowLink {
+                        id: offLink
+                        visible: Sys.cardOf(devRow.modelData) !== ""
+                        text: "off"
+                        onClicked: Sys.cardOff(devRow.modelData)
+                    }
+                }
             }
         }
         Text {
@@ -258,6 +289,61 @@ Column {
             text: "no devices"
             font { family: Theme.fontFamily; pixelSize: 13 }
             color: Theme.dim
+        }
+    }
+
+    // hidden devices (still working, left out of the lists) and sound cards switched off
+    SetCard {
+        visible: page.kind !== "mix" && (page.hiddenDevices.length > 0 || Sys.audioOff.length > 0)
+        title: "hidden and off"
+        Repeater {
+            model: page.hiddenDevices
+            Item {
+                required property var modelData
+                width: parent.width
+                height: 28
+                Text {
+                    x: 8
+                    width: showLink.x - 12 - x
+                    anchors.verticalCenter: parent.verticalCenter
+                    elide: Text.ElideRight
+                    text: page.nameOf(parent.modelData) + "  ·  hidden"
+                    font { family: Theme.fontFamily; pixelSize: 13 }
+                    color: Theme.dim
+                }
+                RowLink {
+                    id: showLink
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    text: "show"
+                    onClicked: Sys.showNode(parent.modelData.name)
+                }
+            }
+        }
+        Repeater {
+            model: Sys.audioOff
+            Item {
+                required property var modelData
+                width: parent.width
+                height: 28
+                Text {
+                    x: 8
+                    width: onLink.x - 12 - x
+                    anchors.verticalCenter: parent.verticalCenter
+                    elide: Text.ElideRight
+                    // the whole card: for the motherboard, its jack output and its mic
+                    text: (parent.modelData.label || parent.modelData.card) + "  ·  off"
+                    font { family: Theme.fontFamily; pixelSize: 13 }
+                    color: Theme.dim
+                }
+                RowLink {
+                    id: onLink
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    text: "turn on"
+                    onClicked: Sys.cardOn(parent.modelData.card)
+                }
+            }
         }
     }
 

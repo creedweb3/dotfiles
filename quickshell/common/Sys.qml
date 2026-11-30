@@ -70,6 +70,88 @@ Singleton {
             source.audio.muted = !source.audio.muted;
     }
 
+    // ---- hidden and switched-off sound devices (Settings > Sound), in ~/.config/rice/audio.json:
+    //   hidden  node names left out of the output / input lists; the device still works
+    //   off     sound cards (motherboard jack, HDMI, USB) with their profile set to off: no outputs
+    //           or inputs at all, as if unplugged. { card, label }: label is the name shown before.
+    // Cards go off and back on live through pactl, never by restarting WirePlumber: a restart drops
+    // connected Bluetooth headphones and speakers to their call (headset) profile until reconnected.
+    property var audioHidden: []
+    property var audioOff: []
+    property bool audioApplied: false
+    readonly property string audioFile: Quickshell.env("HOME") + "/.config/rice/audio.json"
+
+    FileView {
+        id: audioView
+        path: root.audioFile
+        watchChanges: true
+        printErrors: false   // missing until the first hide or off
+        onFileChanged: reload()
+        onLoaded: {
+            let d = {};
+            try {
+                d = JSON.parse(text()) || {};
+            } catch (e) {}
+            root.audioHidden = Array.isArray(d.hidden) ? d.hidden.filter(x => typeof x === "string") : [];
+            root.audioOff = Array.isArray(d.off) ? d.off.filter(x => x && typeof x.card === "string") : [];
+            // once per shell start: cards saved as off stay off (after a reboot, a replug or an install)
+            if (!root.audioApplied) {
+                root.audioApplied = true;
+                for (const o of root.audioOff)
+                    root.cardProfile(o.card, false);
+            }
+        }
+    }
+
+    function saveAudio() {
+        audioView.setText(JSON.stringify({ hidden: audioHidden, off: audioOff }, null, 2) + "\n");
+    }
+
+    function isHidden(n) {
+        return !!n && audioHidden.indexOf(n.name) >= 0;
+    }
+    function hideNode(n) {
+        if (!n || isHidden(n))
+            return;
+        audioHidden = audioHidden.concat([n.name]);
+        saveAudio();
+    }
+    function showNode(name) {
+        audioHidden = audioHidden.filter(x => x !== name);
+        saveAudio();
+    }
+
+    // The sound card a motherboard, HDMI or USB node belongs to ("alsa_output.pci-0000_0c_00.4.analog-stereo"
+    // -> "alsa_card.pci-0000_0c_00.4"); "" for Bluetooth, openTHX and other virtual devices, which
+    // can be hidden but not switched off here (Bluetooth: disconnect it instead).
+    function cardOf(n) {
+        const m = n ? /^alsa_(?:output|input)\.(.+)\.[^.]+$/.exec(n.name || "") : null;
+        return m ? "alsa_card." + m[1] : "";
+    }
+    function cardOff(n) {
+        const card = cardOf(n);
+        if (card === "")
+            return;
+        if (!audioOff.some(o => o.card === card))
+            audioOff = audioOff.concat([{ card: card, label: deviceName(n) }]);
+        saveAudio();
+        cardProfile(card, false);
+    }
+    function cardOn(card) {
+        audioOff = audioOff.filter(o => o.card !== card);
+        saveAudio();
+        cardProfile(card, true);
+    }
+    // off: profile "off"; on: the card's best available profile (highest priority, as WirePlumber
+    // would pick), e.g. analog stereo output + input for the motherboard
+    function cardProfile(card, on) {
+        Quickshell.execDetached(["sh", "-c", on
+            ? 'p=$(pactl -f json list cards | jq -r --arg c "$1" \'.[] | select(.name == $c) | .profiles | to_entries'
+              + ' | map(select(.value.available and .key != "off")) | max_by(.value.priority) | .key // empty\');'
+              + ' [ -n "$p" ] && pactl set-card-profile "$1" "$p"'
+            : 'pactl set-card-profile "$1" off', "sh", card]);
+    }
+
     // ---- network (NetworkManager through Quickshell.Networking)
     readonly property var devices: Networking.devices.values
     readonly property var wifiDevice: devices.find(d => d.type === DeviceType.Wifi) ?? null
@@ -110,6 +192,23 @@ Singleton {
                 best[k] = d;
         }
         return list.filter(d => best[d.deviceName] === d);
+    }
+
+    // An icon-theme name for a Bluetooth device's kind, from the icon BlueZ gives it (its device
+    // class): headset, headphones, mouse, phone... BlueZ calls a speaker "audio-card", which icon
+    // themes draw as a PC sound card, so that one becomes audio-speakers.
+    function btIcon(d) {
+        const ic = d ? (d.icon || "") : "";
+        return ic === "audio-card" ? "audio-speakers" : ic || "bluetooth";
+    }
+
+    // The paired device a Bluetooth notification is about: blueman titles its connect, disconnect
+    // and battery notifications with the device's name. null when it is not about one.
+    function btDeviceNamed(name) {
+        if (!btAdapter || !name)
+            return null;
+        const n = name.trim();
+        return btAdapter.devices.values.find(d => !btHidden(d) && (d.name || d.deviceName) === n) ?? null;
     }
 
     function toggleBt() {

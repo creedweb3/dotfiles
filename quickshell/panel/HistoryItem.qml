@@ -40,7 +40,7 @@ Item {
             Label {
                 id: appName
                 width: parent.width - stamp.implicitWidth - 30
-                text: (root.n.appName || "notification").toUpperCase()
+                text: Notifs.appLabel(root.n).toUpperCase()
                 color: Theme.dim
                 font.pixelSize: 10
                 font.letterSpacing: 1

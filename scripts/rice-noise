@@ -1,0 +1,107 @@
+#!/bin/bash
+# rice-noise: the noise-suppressed mic (Settings > Sound > Input > noise suppression), an rnnoise
+# filter (noise-suppression-for-voice) that shows up as the input "Noise suppressed mic".
+#
+#   rice-noise on       turn it on and make it the input; stays on after a reboot
+#   rice-noise off      turn it off (the input goes back to the mic itself)
+#   rice-noise status   exit 0 while it is on
+#
+# The filter runs as its own small PipeWire client (`pipewire -c rice-rnnoise.conf`) in the user
+# service rice-rnnoise, so turning it on or off never restarts PipeWire or WirePlumber: a restart
+# drops connected Bluetooth headphones and speakers to their call (headset) profile until they
+# reconnect. Earlier versions put the filter in pipewire.conf.d and restarted everything; that file
+# is removed and its filter unloaded from the running PipeWire here, without a restart.
+set -u
+
+conf_dir="$HOME/.config/pipewire"
+conf="$conf_dir/rice-rnnoise.conf"
+unit_dir="$HOME/.config/systemd/user"
+unit="$unit_dir/rice-rnnoise.service"
+old="$conf_dir/pipewire.conf.d/99-rice-rnnoise.conf"
+plugin=/usr/lib/ladspa/librnnoise_ladspa.so
+
+write_files() {
+    mkdir -p "$conf_dir" "$unit_dir"
+    cat > "$conf" <<EOF
+# Written by rice-noise (Settings > Sound > Input): an rnnoise-filtered mic, run as its own
+# PipeWire client by rice-rnnoise.service (the layout of /usr/share/pipewire/filter-chain.conf).
+context.properties = { log.level = 0 }
+context.spa-libs = {
+    audio.convert.* = audioconvert/libspa-audioconvert
+    support.*       = support/libspa-support
+}
+context.modules = [
+    { name = libpipewire-module-rt args = { } flags = [ ifexists nofail ] }
+    { name = libpipewire-module-protocol-native }
+    { name = libpipewire-module-client-node }
+    { name = libpipewire-module-adapter }
+    { name = libpipewire-module-filter-chain
+      args = {
+        node.description = "Noise suppressed mic"
+        media.name = "Noise suppressed mic"
+        filter.graph = { nodes = [ { type = ladspa name = rnnoise plugin = $plugin
+            label = noise_suppressor_mono control = { "VAD Threshold (%)" = 50.0 } } ] }
+        capture.props = { node.name = "capture.rice_rnnoise" node.passive = true audio.rate = 48000 }
+        playback.props = { node.name = "rice_rnnoise" media.class = Audio/Source audio.rate = 48000 }
+      }
+    }
+]
+EOF
+    cat > "$unit" <<EOF
+# Written by rice-noise (Settings > Sound > Input > noise suppression).
+[Unit]
+Description=rice: noise-suppressed mic (rnnoise)
+After=pipewire.service
+BindsTo=pipewire.service
+
+[Service]
+ExecStart=/usr/bin/pipewire -c rice-rnnoise.conf
+Restart=on-failure
+
+[Install]
+WantedBy=pipewire.service
+EOF
+    systemctl --user daemon-reload
+}
+
+# the filter an earlier version loaded into PipeWire itself: drop its file and remove it from the
+# running PipeWire now. A client may not unload a module PipeWire loaded at start ("no permission"),
+# but it may destroy the module's nodes, which takes the filter down. Runs before the service
+# starts (on) or stops (off), so every rice_rnnoise node found is the old one or about to go anyway.
+unload_old() {
+    [ -e "$old" ] || return 0
+    rm -f "$old"
+    local id
+    for id in $(pw-dump 2>/dev/null | jq -r '.[] | select(.type == "PipeWire:Interface:Node"
+            and ((.info.props["node.name"] // "") | test("^(capture\\.)?rice_rnnoise$"))) | .id'); do
+        pw-cli destroy "$id" >/dev/null 2>&1
+    done
+}
+
+case "${1:-}" in
+    on)
+        [ -e "$plugin" ] || { echo "rice-noise: needs noise-suppression-for-voice (sudo pacman -S noise-suppression-for-voice)" >&2; exit 1; }
+        unload_old
+        write_files
+        systemctl --user enable --now rice-rnnoise.service || exit 1
+        # make it the input once it is there
+        for _ in $(seq 20); do
+            pactl list sources short 2>/dev/null | grep -q $'\trice_rnnoise\t' && { pactl set-default-source rice_rnnoise; exit 0; }
+            sleep 0.2
+        done
+        echo "rice-noise: the filter started but no rice_rnnoise input showed up (journalctl --user -u rice-rnnoise)" >&2
+        exit 1
+        ;;
+    off)
+        unload_old
+        systemctl --user disable --now rice-rnnoise.service 2>/dev/null
+        exit 0
+        ;;
+    status)
+        systemctl --user is-active --quiet rice-rnnoise.service || [ -e "$old" ]
+        ;;
+    *)
+        echo "usage: rice-noise on|off|status" >&2
+        exit 2
+        ;;
+esac

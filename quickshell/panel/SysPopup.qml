@@ -62,7 +62,9 @@ Rectangle {
             title: "output"
 
             Repeater {
-                model: root.kind === "sound" ? Pipewire.nodes.values.filter(n => n.audio && n.isSink && !n.isStream) : []
+                // devices hidden in Settings > Sound are left out, unless in use
+                model: root.kind === "sound" ? Pipewire.nodes.values.filter(n => n.audio && n.isSink && !n.isStream
+                    && (!Sys.isHidden(n) || n === Pipewire.defaultAudioSink)) : []
 
                 ListRow {
                     required property var modelData

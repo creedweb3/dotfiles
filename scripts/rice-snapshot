@@ -10,6 +10,7 @@
 #   personal/apps                  optional apps (packages/apps.conf ids) installed here
 #   personal/openthx/              openTHX EQ profiles and per-app modes (no control token)
 #   personal/wireplumber/          audio rules for this PC's hardware
+#   personal/audio.json            sound devices hidden or switched off in Settings > Sound
 #
 # Nothing secret is saved: no tokens, passwords or network names. Run it again whenever you
 # change things you want the next install to keep, then commit personal/.
@@ -24,6 +25,7 @@ copy() {  # copy <source> <dest in personal/>: only files with content
 }
 
 copy "$cfg/rice/prefs.json" prefs.json
+copy "$cfg/rice/audio.json" audio.json
 if [ -s "$cfg/rice/deck.conf" ] && ! cmp -s "$cfg/rice/deck.conf" "$repo/rice/deck.conf"; then
     copy "$cfg/rice/deck.conf" deck.conf
 else
