@@ -1,0 +1,42 @@
+# Lints the shell scripts, Python scripts and QML on every push and pull request.
+# Runs on Arch so qmllint sees the real Quickshell types, as on the machine.
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install linters
+        run: pacman -Syu --noconfirm --needed git shellcheck ruff qt6-declarative quickshell
+
+      - uses: actions/checkout@v4
+
+      # Scripts have no extension, so pick them by their #! line.
+      - name: Find scripts
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          for f in $(git ls-files); do
+            IFS= read -r first < "$f" || true
+            case "$first" in
+              '#!'*python*) echo "$f" >> /tmp/py ;;
+              '#!'*sh*)     echo "$f" >> /tmp/sh ;;
+            esac
+          done
+          echo "shell:"; cat /tmp/sh; echo "python:"; cat /tmp/py
+
+      - name: shellcheck
+        run: xargs -a /tmp/sh shellcheck --severity=warning
+
+      # Syntax errors and pyflakes checks (undefined names, unused imports).
+      - name: ruff
+        run: xargs -a /tmp/py ruff check --select E9,F --output-format github
+
+      # Fails on QML syntax errors; type and binding warnings are printed for reading.
+      - name: qmllint
+        run: /usr/lib/qt6/bin/qmllint $(git ls-files '*.qml')
