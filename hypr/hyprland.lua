@@ -64,8 +64,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(home .. "/.local/bin/rice-shell")
     hl.exec_cmd("hypridle")
     -- Spacing watcher (scripts/rice-gapcheck): re-checks gaps and borders after every window, workspace
-    -- or pop-up change; resyncs the bar's outlines if they drift from the window borders, and sends a
-    -- notification for anything it can't fix. Waits for the shell to be up first.
+    -- or pop-up change and resyncs the bar's outlines if they drift from the window borders. Quiet: add
+    -- --notify to get a desktop notification for anything it can't fix. Waits for the shell to be up first.
     hl.exec_cmd("sleep 8 && " .. home .. "/.local/bin/rice-gapcheck --watch")
     -- The system is on a hard drive: read Brave, Tidal, Spotify, Vesktop and Claude into RAM once,
     -- at idle disk priority, so even their first launch is fast (scripts/rice-prewarm).
