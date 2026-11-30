@@ -196,19 +196,33 @@ off normally because, while on, any program could replace a running lock.
 
 Draws the GRUB menu, the Plymouth splash and the disk-password screen from the
 current wallpaper (blurred backdrop, the preset symbol in the accent) and
-installs them. Boot files cannot change live, so run it again after picking a
-new wallpaper. It only sets `GRUB_THEME` and `GRUB_GFXMODE` in
-`/etc/default/grub` (the original is kept as `grub.rice-backup`). For the splash,
-install `plymouth`, add the `plymouth` hook and the `splash` kernel option; the
-command tells you if they are missing.
+installs them. They follow the wallpaper by themselves: install.sh enables
+`rice-boot-sync.path`, a root systemd unit that reruns boot-theme a few seconds
+after the wallpaper or preset changes (only when the result differs, so logging in
+does nothing; the splash's initramfs rebuild runs at low priority in the
+background). Root never opens your files: the images are drawn as your user and
+root checks them (plain PNGs of the expected sizes, `#rrggbb` colours) before
+writing the themes. Watch it with `journalctl -u rice-boot-sync`. In `/etc/default/grub` it sets `GRUB_THEME`, `GRUB_GFXMODE` and
+the quiet kernel options (`quiet splash loglevel=3 rd.udev.log_level=3
+systemd.show_status=auto vt.global_cursor_default=0`), keeping the original as
+`grub.rice-backup`. It also removes the "Loading Linux" / "Loading initial
+ramdisk" lines from `/etc/grub.d/10_linux` (original kept as
+`10_linux.rice-backup`), so the screen goes straight from the menu to the splash
+with no text in between. A grub upgrade brings those lines back; run boot-theme
+again. Both quiet steps wait until the splash is set up (`plymouth` installed
+and its mkinitcpio hook added; the command tells you if the hook is missing),
+so the screen is never blank between the menu and the login.
 
 It also installs the SDDM login screen (`/usr/share/sddm/themes/rice`, selected
-in `/etc/sddm.conf.d/rice.conf`): a manga page (the layout code in quickshell/lock/), with the user,
-the password and sleep / restart / shut down in the time panel. It always starts
-Hyprland. SDDM cannot read your home folder, so boot-theme copies in the panel
-images (your fetched manga frames, else the preset's wallpapers), the colours and
-the Settings > Lock screen choices: run it again after changing any of them.
-SDDM is installed but not enabled; turn it on with `sudo systemctl enable sddm`.
+in `/etc/sddm.conf.d/rice.conf`), laid out as the hyprlock lock screen: the
+blurred wallpaper, symbol, weekday, clock, date and password field in the
+middle, a greeting with the user top left (click to switch user), the Wi-Fi
+network top right, the session bottom left (Hyprland by default, click to switch)
+and sleep / restart / shut down bottom right. SDDM cannot read your home folder,
+so boot-theme copies in the backdrop, the symbol and the colours. The network name comes from a NetworkManager
+dispatcher script (`/etc/NetworkManager/dispatcher.d/90-rice-greeter`, installed by
+install.sh), which keeps it in `/run/rice/net` for the login screen. SDDM is installed but not enabled; turn it on with
+`sudo systemctl enable sddm`.
 
 Extras: `tty-clock -c -C 4 -b` for the big clock, `cava` for the visualiser,
 `btop` for the monitor. In Vesktop, enable the "wallust" theme once in

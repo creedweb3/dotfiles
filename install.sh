@@ -340,8 +340,16 @@ EOT
     sudo install -d /usr/local/share/rice && sudo cp -r presets /usr/local/share/rice/
     # boot-theme runs as root (sudo boot-theme), so it lives where sudo finds it; it loads palette-pick beside it.
     sudo install -Dm755 -t /usr/local/bin scripts/boot-theme scripts/palette-pick
-    sudo install -Dm644 -t /usr/local/share/rice/sddm sddm/Main.qml sddm/metadata.desktop sddm/theme.conf \
-        quickshell/lock/Manga.js quickshell/lock/InkPanel.qml quickshell/lock/ink.frag
+    sudo install -Dm644 -t /usr/local/share/rice/sddm sddm/Main.qml sddm/metadata.desktop sddm/theme.conf
+    # the login screen's network name: NetworkManager runs this as root and it writes /run/rice/net
+    # (dispatcher scripts must be root-owned and not writable by others, or NetworkManager skips them)
+    sudo install -Dm755 -o root -g root networkmanager/90-rice-greeter /etc/NetworkManager/dispatcher.d/90-rice-greeter
+    # the boot screens follow the wallpaper: a root path unit reruns boot-theme after each change
+    for u in rice-boot-sync.path rice-boot-sync.service; do
+        sed -e "s|@HOME@|$HOME|g" -e "s|@USER@|$(id -un)|g" "systemd/$u" | sudo install -Dm644 /dev/stdin "/etc/systemd/system/$u"
+    done
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now rice-boot-sync.path
     mkdir -p "$HOME/Pictures/wallpapers"
     # the presets' wallpapers, plus any of your own dropped in wallpapers/ (not tracked)
     cp -n presets/*/wallpapers/* wallpapers/* "$HOME/Pictures/wallpapers/" 2>/dev/null || true
@@ -360,8 +368,9 @@ EOT
 }
 
 step_services() {
-    # Settings > Bluetooth and Power need these daemons running.
-    sudo systemctl enable --now bluetooth.service power-profiles-daemon.service
+    # Settings > Bluetooth and Power need these daemons running; the dispatcher runs NetworkManager's
+    # event scripts (the login screen's network name).
+    sudo systemctl enable --now bluetooth.service power-profiles-daemon.service NetworkManager-dispatcher.service
     # Quickshell is the notification daemon now. An installed mako can still be started by D-Bus
     # before Quickshell is up and then keeps the notification service, so ask for it to go.
     if pacman -Qq mako >/dev/null 2>&1; then
@@ -450,7 +459,7 @@ finish() {
         "  3. SUPER+/   see every shortcut" \
         "" \
         "Optional" \
-        "  · sudo boot-theme              GRUB, Plymouth, login screen" \
+        "  · sudo boot-theme              GRUB, Plymouth, login screen now (wallpaper changes redraw them)" \
         "  · sudo systemctl enable sddm   use the themed login screen")
     echo
     if [ "$fancy" = 1 ]; then gum style --margin "0 2" "$next"; else echo "$next" | sed 's/^/  /'; fi
