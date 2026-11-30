@@ -351,6 +351,9 @@ EOT
     # the login screen's network name: NetworkManager runs this as root and it writes /run/rice/net
     # (dispatcher scripts must be root-owned and not writable by others, or NetworkManager skips them)
     sudo install -Dm755 -o root -g root networkmanager/90-rice-greeter /etc/NetworkManager/dispatcher.d/90-rice-greeter
+    # the lock and login screens' PAM chains: the packaged ones wait ~2 s before rejecting a wrong password
+    sudo install -Dm644 -o root -g root pam/hyprlock /etc/pam.d/hyprlock
+    sudo install -Dm644 -o root -g root pam/sddm /etc/pam.d/sddm
     # the splash needs plymouth in the initramfs: its mkinitcpio hook goes right after systemd or udev,
     # so before any encrypt hook (the disk password then shows on the splash). boot-theme rebuilds the
     # initramfs when it themes the splash, and hides the boot text once this hook is there.

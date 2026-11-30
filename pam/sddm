@@ -1,0 +1,30 @@
+#%PAM-1.0
+# PAM for SDDM (the rice's login screen), installed to /etc/pam.d/sddm by install.sh.
+# The packaged file includes system-login for auth, whose pam_unix and pam_faillock wait about 2 s
+# after a wrong password before saying so. This file spells out the same auth chain (system-login,
+# then system-auth) with nodelay, so a wrong password is reported at once. faillock stays as on the
+# rest of the system: 3 wrong attempts in a row lock the account for 10 minutes
+# (/etc/security/faillock.conf). Everything after auth is the packaged file unchanged.
+
+# auth: system-login's checks, then system-auth's chain with nodelay
+auth       required                    pam_shells.so
+auth       requisite                   pam_nologin.so
+auth       required                    pam_faillock.so      preauth nodelay
+-auth      [success=2 default=ignore]  pam_systemd_home.so
+auth       [success=1 default=bad]     pam_unix.so          try_first_pass nullok nodelay
+auth       [default=die]               pam_faillock.so      authfail nodelay
+auth       optional                    pam_permit.so
+auth       required                    pam_env.so
+auth       required                    pam_faillock.so      authsucc
+-auth      optional                    pam_gnome_keyring.so
+-auth      optional                    pam_kwallet5.so
+
+account     include     system-login
+
+password    include     system-login
+-password   optional    pam_gnome_keyring.so    use_authtok
+
+session     optional    pam_keyinit.so          force revoke
+session     include     system-login
+-session    optional    pam_gnome_keyring.so    auto_start
+-session    optional    pam_kwallet5.so         auto_start
