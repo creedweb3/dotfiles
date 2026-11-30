@@ -18,7 +18,7 @@ Column {
 
     readonly property string file: Quickshell.env("HOME") + "/.config/hypr/rice-settings.lua"
     // Hyprland's values in hyprland.lua, used until the file exists and by "reset".
-    readonly property var defaults: ({active_opacity: 0.94, inactive_opacity: 0.88, blur_size: 6, border_size: 2, border_tint: 0.4, gaps_out: 14, gaps_in: 6})
+    readonly property var defaults: ({active_opacity: 0.91, inactive_opacity: 0.88, blur_size: 6, border_size: 2, border_tint: 0.4, gaps_out: 14, gaps_in: 6})
     property var values: Object.assign({}, defaults)
     // [key, label, from, to, step, unit, factor shown]
     readonly property var rows: [
