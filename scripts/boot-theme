@@ -133,10 +133,13 @@ def lock_background(wall, size):
 
 
 def nine_slice(out_dir, prefix, w_slice, edge, fill):
-    """GRUB pixmap style: prefix_{nw,n,ne,w,c,e,sw,s,se}.png. w_slice is the left column (1 px wide or more)."""
+    """GRUB pixmap style: prefix_{nw,n,ne,w,c,e,sw,s,se}.png. w_slice is the left column (1 px wide or more).
+    GRUB draws the corners at their own size and starts the top and bottom edges after the left column,
+    so nw and sw must be as wide as w_slice, or the border has a gap there."""
     one = lambda c: Image.new("RGBA", (1, 1), c)
-    for name, im in {"nw": one(edge), "n": one(edge), "ne": one(edge), "e": one(edge),
-                     "sw": one(edge), "s": one(edge), "se": one(edge), "c": one(fill), "w": w_slice}.items():
+    corner = Image.new("RGBA", (w_slice.width, 1), edge)
+    for name, im in {"nw": corner, "n": one(edge), "ne": one(edge), "e": one(edge),
+                     "sw": corner, "s": one(edge), "se": one(edge), "c": one(fill), "w": w_slice}.items():
         im.save(os.path.join(out_dir, f"{prefix}_{name}.png"))
 
 
@@ -168,7 +171,17 @@ def grub_fonts(out_dir, s):
     fonts = {}
     for key, bold, px in (("item", False, 16), ("sel", True, 16), ("foot", False, 12)):
         out = os.path.join(out_dir, f"{key}.pf2")
-        subprocess.run(["grub-mkfont", "-s", str(round(px * s)), "-r", GLYPHS, "-o", out, find_font(bold)], check=True)
+        # GRUB fonts are 1-bit (no smoothing); FreeType's autohinter snaps the strokes to whole pixels,
+        # which keeps the letters much cleaner than the font's own hinting
+        r = subprocess.run(["grub-mkfont", "-a", "-s", str(round(px * s)), "-r", GLYPHS, "-o", out, find_font(bold)],
+                           capture_output=True, text=True)
+        # JetBrains Mono's named stylistic sets carry OpenType feature parameters, which grub-mkfont
+        # skips with a warning per feature on every build; the glyphs are unaffected, so drop that line
+        noise = re.compile(r"^WARNING: unsupported font feature parameters: \w+$")
+        for line in (r.stdout + r.stderr).splitlines():
+            if not noise.match(line):
+                print(line)
+        r.check_returncode()
         fonts[key] = pf2_name(out)
     return fonts
 
@@ -568,36 +581,74 @@ def quiet_cmdline(text):
 LOADING = re.compile(r'^[ \t]*echo[ \t]+\'\$\(echo "\$message" \| grub_quote\)\'[ \t]*\n', re.M)
 
 
-def quiet_grub_scripts():
-    """Drop the `echo 'Loading Linux ...'` / `'Loading initial ramdisk ...'` lines that /etc/grub.d/10_linux
-    writes into each entry, so the screen goes from the menu to the splash. A grub upgrade restores the
-    file; running boot-theme again removes them again."""
-    path = "/etc/grub.d/10_linux"
+def patch_grub_script(name, edit):
+    """Rewrite /etc/grub.d/<name> as edit(text), keeping a one-time backup beside it. A grub upgrade
+    restores the file; running boot-theme again patches it again. When edit changes nothing (already
+    patched, or a grub.d of another form) the file is left alone."""
+    path = os.path.join("/etc/grub.d", name)
     if not os.path.isfile(path):
         return
     with open(path) as f:
         text = f.read()
-    quiet = LOADING.sub("", text)
-    if quiet == text:
-        return  # already removed (or a grub.d of another form: then the lines stay)
+    new = edit(text)
+    if new == text:
+        return
     backup = path + ".rice-backup"
     if not os.path.exists(backup):
         shutil.copy(path, backup)
         os.chmod(backup, 0o644)  # not executable, so grub-mkconfig does not run the copy
-    tmp = "/etc/default/.10_linux.rice-new"  # outside grub.d, same file system: a crash leaves no extra script there
+    tmp = f"/etc/default/.{name}.rice-new"  # outside grub.d, same file system: a crash leaves no extra script there
     with open(tmp, "w") as f:
-        f.write(quiet)
+        f.write(new)
     shutil.copymode(path, tmp)
     os.replace(tmp, path)
+
+
+def quiet_grub_scripts():
+    """Drop the `echo 'Loading Linux ...'` / `'Loading initial ramdisk ...'` lines that /etc/grub.d/10_linux
+    writes into each entry, so the screen goes from the menu to the splash."""
+    patch_grub_script("10_linux", lambda text: LOADING.sub("", text))
+
+
+# In /etc/grub.d/31_efi_bootnext's loop over the firmware's boot entries, right after it skips unnamed ones
+BOOTNEXT_LOOP = re.compile(r'^([ \t]*)\[ -z "\$\{label\}" \] && continue[ \t]*\n', re.M)
+FALLBACK_MARK = "# rice: skip the firmware's fallback loaders"
+
+
+def hide_fallback_entries(text):
+    """Leave out the firmware entries that start a removable-media fallback loader (\\EFI\\BOOT\\BOOTX64.EFI,
+    which firmware lists as "UEFI OS"). That is never an OS of its own: it is a copy of a boot loader
+    already listed (or of this GRUB, which would just open this menu again). grub's own filter for them
+    needs os-prober and efibootmgr's older File(...) output, so it lets them through here."""
+    if FALLBACK_MARK in text:
+        return text
+    def add(m):
+        i = m.group(1)
+        return (m.group(0) + f"{i}{FALLBACK_MARK} (\\EFI\\BOOT\\BOOT*.EFI, shown as \"UEFI OS\"), added by boot-theme\n"
+                f"{i}case \"$(printf '%s' \"${{devpath}}\" | tr 'a-z' 'A-Z')\" in\n"
+                f"{i}    *'\\EFI\\BOOT\\BOOT'*'.EFI'*) continue ;;\n"
+                f"{i}esac\n")
+    return BOOTNEXT_LOOP.sub(add, text, count=1)
+
+
+def mkinitcpio_conf():
+    confs = ["/etc/mkinitcpio.conf", *glob.glob("/etc/mkinitcpio.conf.d/*.conf")]
+    return "".join(open(f).read() for f in confs if os.path.exists(f))
 
 
 def plymouth_ready():
     """Plymouth is installed and in the initramfs (the mkinitcpio plymouth hook)."""
     if not shutil.which("plymouth-set-default-theme"):
         return False
-    confs = ["/etc/mkinitcpio.conf", *glob.glob("/etc/mkinitcpio.conf.d/*.conf")]
-    hooks = "".join(open(f).read() for f in confs if os.path.exists(f))
-    return bool(re.search(r"^HOOKS=.*\bplymouth\b", hooks, re.M))
+    return bool(re.search(r"^HOOKS=.*\bplymouth\b", mkinitcpio_conf(), re.M))
+
+
+def nvidia_late_kms():
+    """The NVIDIA driver is in use but not in the initramfs. Plymouth then has no screen to draw on
+    (it skips the firmware's simpledrm one) until the driver loads from the root disk, which on a
+    fast boot is about when the splash is told to quit: the splash never shows."""
+    return os.path.isdir("/sys/module/nvidia_drm") and \
+        not re.search(r"^MODULES=.*\bnvidia_drm\b", mkinitcpio_conf(), re.M)
 
 
 def install_grub(src, size):
@@ -625,6 +676,7 @@ def install_grub(src, size):
         quiet_grub_scripts()
     else:
         print("  boot menu: kept the boot text, because the splash is not set up yet (see below)")
+    patch_grub_script("31_efi_bootnext", hide_fallback_entries)
     subprocess.run(["grub-mkconfig", "-o", "/boot/grub/grub.cfg"], check=True)
     print(f"boot menu: {GRUB_DIR}")
 
@@ -643,6 +695,10 @@ def install_plymouth(src):
         return
     subprocess.run(["mkinitcpio", "-P"], check=True)
     print(f"splash: {PLY_DIR} (initramfs rebuilt)")
+    if nvidia_late_kms():
+        print("  note: the NVIDIA driver is not in the initramfs, so the splash has no screen and will not show.\n"
+              "  In /etc/mkinitcpio.conf set MODULES=(nvidia nvidia_modeset nvidia_uvm nvidia_drm) and remove\n"
+              "  `kms` from HOOKS, then run `sudo mkinitcpio -P` (Arch wiki: NVIDIA, Early loading).")
 
 
 def install_sddm(src):

@@ -367,6 +367,22 @@ EOT
             note "splash: no systemd or udev hook in /etc/mkinitcpio.conf; add plymouth to HOOKS by hand"
         fi
     fi
+    # NVIDIA: the driver goes in the initramfs too (early KMS). Plymouth skips the firmware's simpledrm
+    # screen, so without it the splash has nothing to draw on until the driver loads from the root disk,
+    # about when the splash is told to quit. `kms` comes out so the initramfs carries no nouveau
+    # (Arch wiki: NVIDIA, Early loading).
+    if pacman -Qq nvidia-utils &>/dev/null &&
+        ! grep -qsE '^MODULES=.*\bnvidia_drm\b' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf; then
+        if grep -qsE '^(MODULES|HOOKS)=' /etc/mkinitcpio.conf.d/*.conf; then
+            note "splash: mkinitcpio is set in /etc/mkinitcpio.conf.d/; add nvidia nvidia_modeset nvidia_uvm nvidia_drm to MODULES there and remove kms from HOOKS"
+        elif grep -qE '^MODULES=\(' /etc/mkinitcpio.conf; then
+            sudo cp -n /etc/mkinitcpio.conf /etc/mkinitcpio.conf.rice-backup
+            sudo sed -i -E -e '/^MODULES=\(/ { s/\)/ nvidia nvidia_modeset nvidia_uvm nvidia_drm)/; s/\( /(/ }' \
+                -e '/^HOOKS=/ s/ kms\b//' /etc/mkinitcpio.conf
+        else
+            note "splash: no MODULES line in /etc/mkinitcpio.conf; add nvidia nvidia_modeset nvidia_uvm nvidia_drm to it by hand"
+        fi
+    fi
     # the boot screens follow the wallpaper: a root path unit reruns boot-theme after each change,
     # starting with the first theme step below writing ~/.cache/wall/current
     for u in rice-boot-sync.path rice-boot-sync.service; do
