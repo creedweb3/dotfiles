@@ -345,6 +345,19 @@ EOT
     # the login screen's network name: NetworkManager runs this as root and it writes /run/rice/net
     # (dispatcher scripts must be root-owned and not writable by others, or NetworkManager skips them)
     sudo install -Dm755 -o root -g root networkmanager/90-rice-greeter /etc/NetworkManager/dispatcher.d/90-rice-greeter
+    # the splash needs plymouth in the initramfs: its mkinitcpio hook goes right after systemd or udev,
+    # so before any encrypt hook (the disk password then shows on the splash). boot-theme rebuilds the
+    # initramfs when it themes the splash, and hides the boot text once this hook is there.
+    if ! grep -qsE '^HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf; then
+        if grep -qsE '^HOOKS=' /etc/mkinitcpio.conf.d/*.conf; then
+            note "splash: HOOKS is set in /etc/mkinitcpio.conf.d/; add plymouth there, after systemd or udev"
+        elif grep -qE '^HOOKS=\(.*\b(systemd|udev)\b' /etc/mkinitcpio.conf; then
+            sudo cp -n /etc/mkinitcpio.conf /etc/mkinitcpio.conf.rice-backup
+            sudo sed -i -E '/^HOOKS=/ s/\b(systemd|udev)\b/& plymouth/' /etc/mkinitcpio.conf
+        else
+            note "splash: no systemd or udev hook in /etc/mkinitcpio.conf; add plymouth to HOOKS by hand"
+        fi
+    fi
     # the boot screens follow the wallpaper: a root path unit reruns boot-theme after each change,
     # starting with the first theme step below writing ~/.cache/wall/current
     for u in rice-boot-sync.path rice-boot-sync.service; do

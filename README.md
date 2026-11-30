@@ -210,8 +210,11 @@ ramdisk" lines from `/etc/grub.d/10_linux` (original kept as
 `10_linux.rice-backup`), so the screen goes straight from the menu to the splash
 with no text in between. A grub upgrade brings those lines back; run boot-theme
 again. Both quiet steps wait until the splash is set up (`plymouth` installed
-and its mkinitcpio hook added; the command tells you if the hook is missing),
-so the screen is never blank between the menu and the login.
+and its mkinitcpio hook added), so the screen is never blank between the menu
+and the login. install.sh does both: it installs `plymouth` and adds the hook
+right after `systemd` or `udev` in `/etc/mkinitcpio.conf` (the original kept as
+`mkinitcpio.conf.rice-backup`). If HOOKS is set in `/etc/mkinitcpio.conf.d/`
+instead, it leaves it and tells you to add the hook there.
 
 It also installs the SDDM login screen (`/usr/share/sddm/themes/rice`, selected
 in `/etc/sddm.conf.d/rice.conf`), laid out as the hyprlock lock screen: the
