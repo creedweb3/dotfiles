@@ -514,7 +514,12 @@ def install(files, size):
 def sync(user, size):
     """For the systemd path unit: wait for the wallpaper to settle, then redraw and install only when
     the drawn files differ from the installed ones (a login restoring the same wallpaper does nothing).
-    It draws again afterwards, so a change made while it was installing is picked up too."""
+    It draws again afterwards, so a change made while it was installing is picked up too.
+    Nothing happens until boot-theme has been run once by hand (sudo boot-theme): the boot screens
+    are opt-in, and installing the rice alone must not edit GRUB or rebuild the initramfs."""
+    if not os.path.exists(STAMP):
+        print("boot-theme: not set up yet; run sudo boot-theme once to theme the boot screens")
+        return
     time.sleep(SETTLE)
     for _ in range(3):
         # at most one install a minute, however often the files change (each one rewrites /boot and
