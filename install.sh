@@ -282,6 +282,7 @@ step_configs() {
 }
 
 step_theming() {
+    echo "== Qt and GTK look"
     # Qt 6 apps: Fusion style, the wallust palette, JetBrains Mono.
     local qt="$HOME/.config/qt6ct/qt6ct.conf"
     if [ -e "$qt" ] && [ ! -L "$qt" ]; then mkdir -p "$backup/qt6ct"; mv "$qt" "$backup/qt6ct/"; fi
@@ -312,6 +313,7 @@ EOT
     if [ -f "$HOME/.config/btop/btop.conf" ] && [ ! -L "$HOME/.config/btop/btop.conf" ]; then
         mkdir -p "$backup/btop"; cp "$HOME/.config/btop/btop.conf" "$backup/btop/"
     fi
+    echo "== btop settings"
     # the rice's btop settings (btop/rice.conf): each key replaced or added, the rest kept
     local key line
     touch "$HOME/.config/btop/btop.conf"
@@ -323,6 +325,7 @@ EOT
             echo "$line" >> "$HOME/.config/btop/btop.conf"
         fi
     done < <(grep -E '^[a-z_]+ = ' btop/rice.conf)
+    echo "== rice commands"
     install -Dm755 scripts/wall "$HOME/.local/bin/wall"
     install -Dm755 scripts/cursor-theme "$HOME/.local/bin/cursor-theme"
     install -Dm755 scripts/rice-lock "$HOME/.local/bin/rice-lock"
@@ -335,6 +338,7 @@ EOT
     install -Dm755 scripts/rice-prewarm "$HOME/.local/bin/rice-prewarm"
     # linked, not copied: it finds the repo (and personal/) through the link
     ln -sfn "$here/scripts/rice-snapshot" "$HOME/.local/bin/rice-snapshot"
+    echo "== boot and login screens"
     # boot-theme runs as root (sudo boot-theme), so it lives where sudo finds it; it loads palette-pick beside it.
     sudo install -Dm755 -t /usr/local/bin scripts/boot-theme scripts/palette-pick
     sudo install -Dm644 -t /usr/local/share/rice/sddm sddm/Main.qml sddm/metadata.desktop sddm/theme.conf
@@ -345,6 +349,19 @@ EOT
     # the login screen's network name: NetworkManager runs this as root and it writes /run/rice/net
     # (dispatcher scripts must be root-owned and not writable by others, or NetworkManager skips them)
     sudo install -Dm755 -o root -g root networkmanager/90-rice-greeter /etc/NetworkManager/dispatcher.d/90-rice-greeter
+    # the splash needs plymouth in the initramfs: its mkinitcpio hook goes right after systemd or udev,
+    # so before any encrypt hook (the disk password then shows on the splash). boot-theme rebuilds the
+    # initramfs when it themes the splash, and hides the boot text once this hook is there.
+    if ! grep -qsE '^HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf; then
+        if grep -qsE '^HOOKS=' /etc/mkinitcpio.conf.d/*.conf; then
+            note "splash: HOOKS is set in /etc/mkinitcpio.conf.d/; add plymouth there, after systemd or udev"
+        elif grep -qE '^HOOKS=\(.*\b(systemd|udev)\b' /etc/mkinitcpio.conf; then
+            sudo cp -n /etc/mkinitcpio.conf /etc/mkinitcpio.conf.rice-backup
+            sudo sed -i -E '/^HOOKS=/ s/\b(systemd|udev)\b/& plymouth/' /etc/mkinitcpio.conf
+        else
+            note "splash: no systemd or udev hook in /etc/mkinitcpio.conf; add plymouth to HOOKS by hand"
+        fi
+    fi
     # the boot screens follow the wallpaper: a root path unit reruns boot-theme after each change,
     # starting with the first theme step below writing ~/.cache/wall/current
     for u in rice-boot-sync.path rice-boot-sync.service; do
@@ -353,9 +370,11 @@ EOT
     sudo systemctl daemon-reload
     sudo systemctl enable --now rice-boot-sync.path
     mkdir -p "$HOME/Pictures/wallpapers"
+    echo "== wallpapers"
     # the presets' wallpapers, plus any of your own dropped in wallpapers/ (not tracked)
     cp -n presets/*/wallpapers/* wallpapers/* "$HOME/Pictures/wallpapers/" 2>/dev/null || true
 
+    echo "== app themes"
     # Spotify theme (if Spotify is installed): colours come from wallust.
     if command -v spicetify >/dev/null && [ -d "$HOME/.config/spicetify" ]; then
         mkdir -p "$HOME/.config/spicetify/Themes/wallust"
@@ -373,6 +392,15 @@ step_services() {
     # Settings > Bluetooth and Power need these daemons running; the dispatcher runs NetworkManager's
     # event scripts (the login screen's network name).
     sudo systemctl enable --now bluetooth.service power-profiles-daemon.service NetworkManager-dispatcher.service
+    # The themed login screen from the next boot (enabled, not started: starting it now would end
+    # this session). A different login manager already in use is left alone, with a note on switching.
+    echo "== login screen"
+    local dm=""
+    [ -L /etc/systemd/system/display-manager.service ] && dm=$(basename "$(readlink /etc/systemd/system/display-manager.service)")
+    case "$dm" in
+        "" | sddm.service) sudo systemctl enable sddm.service ;;
+        *) note "login screen: ${dm%.service} is your login manager; to use the rice's: sudo systemctl disable $dm && sudo systemctl enable sddm" ;;
+    esac
     # Quickshell is the notification daemon now. An installed mako can still be started by D-Bus
     # before Quickshell is up and then keeps the notification service, so ask for it to go.
     if pacman -Qq mako >/dev/null 2>&1; then
@@ -413,6 +441,7 @@ step_theme() {
     [ -e wallust/templates/symbol.svg ] || ln -sfn ../../presets/naruto/symbol.svg wallust/templates/symbol.svg
     [ -z "$img" ] && img=$(find "$HOME/Pictures/wallpapers" -type f -print -quit)
     if [ -n "$img" ]; then
+        echo "== colours from $(basename "$img")"
         mkdir -p "$HOME/.cache/wall"; realpath "$img" > "$HOME/.cache/wall/current"
         "$HOME/.local/bin/wall" --colours "$img"
     fi
@@ -422,18 +451,48 @@ steps=(packages "packages" aur "AUR packages" extras "apps" configs "configs" th
        services "services" personal "your settings" theme "first theme")
 total=$((${#steps[@]} / 2))
 
+# What a step is doing now: the newest line it wrote to the log (pacman's "(12/80) installing x",
+# yay's build output, or the "== ..." markers in the steps), without colour codes or carriage returns.
+activity() {  # activity <log offset where the step started>
+    local size; size=$(stat -c %s "$log")
+    [ "$size" -gt "$1" ] || return 0
+    tail -c "$(( size - $1 < 4096 ? size - $1 : 4096 ))" "$log" | tr '\r' '\n' \
+        | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/^[[:space:]]*//; s/^== //; /^$/d' | tail -n 1
+}
+
+# The running step as one line redrawn in place: spinner, time so far and what it is doing,
+# cut to the terminal width so it never wraps.
+watch_step() {  # watch_step <pid> <label> <start time> <log offset>
+    local pid=$1 label=$2 t0=$3 from=$4 n=0 head act cols
+    local frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+    printf '\e[?25l'
+    while kill -0 "$pid" 2>/dev/null; do
+        cols=$(tput cols 2>/dev/null || echo 80)
+        head="  $label ${frames[n % ${#frames[@]}]} $(mmss $((SECONDS - t0)))  "
+        act=$(activity "$from")
+        act=${act:0:$(( cols - ${#head} - 1 > 0 ? cols - ${#head} - 1 : 0 ))}
+        printf '\r\e[K%s%s%s%s' "$head" "$dim" "$act" "$off"
+        n=$((n + 1)); sleep 0.2
+    done
+    printf '\r\e[K\e[?25h'
+}
+
+demo_step() {  # stands in for a step in --demo: a few made-up log lines over 2-4 s
+    local k n=$((10 + RANDOM % 10))
+    for ((k = 1; k <= n; k++)); do echo "($k/$n) demo: working on item $k"; sleep 0.2; done
+}
+
 run_step() {  # run_step <index> <name> <title>
-    local i=$1 fn="step_$2" title=$3 t0=$SECONDS rc=0 label
+    local i=$1 fn="step_$2" title=$3 t0=$SECONDS rc=0 label from
     label=$(printf '[%d/%d] %-16s' "$i" "$total" "$title")
     echo "==== $title" >> "$log"
+    from=$(stat -c %s "$log")
     # In the background so set -e still stops the step at its first failing command
     # (it is ignored inside a function called as `fn || ...`).
-    if [ "$demo" = 1 ]; then sleep $((1 + RANDOM % 3)) & else "$fn" >> "$log" 2>&1 & fi
+    if [ "$demo" = 1 ]; then demo_step >> "$log" 2>&1 & else "$fn" >> "$log" 2>&1 & fi
     local pid=$!
-    if [ "$fancy" = 1 ]; then
-        gum spin --spinner dot --spinner.foreground "$accent" --title "$label" -- \
-            sh -c "while kill -0 $pid 2>/dev/null; do sleep 0.2; done"
-    fi
+    if [ -t 1 ]; then watch_step "$pid" "$label" "$t0" "$from"
+    else echo "  $label ..."; fi
     wait "$pid" || rc=$?
     if [ "$rc" = 0 ]; then
         printf '  %s %s %s\n' "$label" "$ok" "$dim$(mmss $((SECONDS - t0)))$off"
@@ -456,12 +515,9 @@ finish() {
     local next
     next=$(printf '%s\n' \
         "Next" \
-        "  1. Log out and choose Hyprland" \
+        "  1. Reboot and log in (the login screen starts Hyprland)" \
         "  2. SUPER+W   pick a wallpaper" \
         "  3. SUPER+/   see every shortcut" \
-        "" \
-        "Optional" \
-        "  · sudo systemctl enable sddm   use the themed login screen" \
         "" \
         "GRUB, the splash and the login screen follow the wallpaper by themselves.")
     echo
@@ -479,11 +535,13 @@ pick_apps
 check_multilib
 pick_preset
 confirm
+# the progress line hides the cursor while it redraws: always give it back
+[ -t 1 ] && trap 'tput cnorm 2>/dev/null || true' EXIT
 if [ "$demo" = 0 ]; then
     sudo -v || die "sudo failed"
     # Ctrl-C stops the running step too (background jobs ignore SIGINT); on exit, end the keepalive below.
-    trap 'echo; say "$bad" "cancelled (log: $log)"; trap - INT TERM; kill 0' INT TERM
-    trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+    trap '[ -t 1 ] && tput cnorm 2>/dev/null; echo; say "$bad" "cancelled (log: $log)"; trap - INT TERM; kill 0' INT TERM
+    trap '[ -t 1 ] && tput cnorm 2>/dev/null; kill $(jobs -p) 2>/dev/null || true' EXIT
     # keep sudo's timestamp fresh while steps run behind the spinner
     while kill -0 $$ 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done &
 fi
