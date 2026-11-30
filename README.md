@@ -4,7 +4,7 @@ A tinted, translucent Hyprland rice for Arch Linux. Every colour comes from
 the wallpaper: `wall <image>` (or SUPER+W) sets it and re-themes Hyprland,
 the Quickshell bar, pop-ups and notifications, kitty, rofi, btop, cava, fastfetch,
 Spotify (spicetify) and Discord (Vesktop), yazi, GTK and Qt apps, the cursor,
-and (with `sudo boot-theme`) the boot and login screens. JetBrains Mono is the
+and the boot and login screens. JetBrains Mono is the
 font everywhere.
 
 Colours: `wall` picks the palette with `palette-pick` (the same picker the demo
@@ -12,6 +12,124 @@ and `boot-theme` use), writes it to `~/.cache/rice/palette.json` for Quickshell,
 and feeds it to every wallust template through `wallust cs`. Red, green, yellow
 and magenta keep their meaning for errors and success, lightened until they are
 readable.
+
+## From a blank PC
+
+Everything from an empty disk to the finished rice, in five steps. Already on
+Arch? Skip to [Install](#install).
+
+> [!WARNING]
+> Installing Arch erases the disk you pick in step 3. Back up anything on it first.
+
+### 1. Make the USB
+
+1. Download the ISO from [archlinux.org/download](https://archlinux.org/download/).
+2. Write it to a USB stick (8 GB or more) with [Ventoy](https://www.ventoy.net),
+   [Rufus](https://rufus.ie) or [balenaEtcher](https://etcher.balena.io).
+3. Boot from the stick (the boot menu key is usually F12, F11, F8 or Esc).
+   Turn off **Secure Boot** in the firmware settings if the stick does not start.
+
+### 2. Get online
+
+A network cable needs nothing: skip to the ping. For Wi-Fi, use `iwctl` in the
+live system:
+
+```sh
+iwctl device list                                  # your Wi-Fi device, usually wlan0
+iwctl station wlan0 scan
+iwctl station wlan0 get-networks                   # the networks in range
+iwctl --passphrase "your-password" station wlan0 connect "Network Name"
+```
+
+Check the connection:
+
+```sh
+ping -c 3 archlinux.org
+```
+
+Three replies mean you are online. `Temporary failure in name resolution` means
+not yet: wait a few seconds and ping again, or check the password.
+
+### 3. Install Arch with archinstall
+
+Update the installer first, then start it:
+
+```sh
+pacman -Sy archinstall
+archinstall
+```
+
+Go through the menu with the arrow keys and Enter. These are the choices the
+rice expects; anything not listed can stay as it is.
+
+| Menu entry | Pick | Why |
+|---|---|---|
+| Mirrors | your country | faster downloads |
+| Disk configuration | Use a best-effort default partition layout → your disk → `ext4` or `btrfs` | erases that disk |
+| Disk encryption | optional | the password prompt shows on the themed splash |
+| Bootloader | **Grub** | the rice themes the GRUB menu; systemd-boot works but stays plain |
+| Hostname | any name | your PC's name on the network |
+| Authentication → User account | add yourself, **superuser: yes** | the rice installer uses sudo |
+| Profile | **Minimal** | the rice installs Hyprland, the login screen and the rest |
+| Audio | **Pipewire** | |
+| Network configuration | **Use NetworkManager** | the bar, Settings and login screen use it |
+| Additional packages | `git` | to download the rice |
+| Optional repositories | `multilib` | only for Steam |
+| Timezone | yours | |
+
+Then pick **Install**. When it finishes, answer **no** to chrooting in, then:
+
+```sh
+reboot
+```
+
+Remove the USB stick while the PC restarts.
+
+<details>
+<summary>NVIDIA graphics card</summary>
+
+Add `nvidia-open nvidia-utils` to **Additional packages**. Hyprland on NVIDIA
+may need a few more settings; see the
+[Hyprland NVIDIA page](https://wiki.hyprland.org/Nvidia/). AMD and Intel need
+nothing extra.
+
+</details>
+
+### 4. First boot: get online again
+
+Log in with your user at the text prompt. Wi-Fi is now handled by
+NetworkManager:
+
+```sh
+nmcli device wifi list                                       # the networks in range
+nmcli device wifi connect "Network Name" password "your-password"
+ping -c 3 archlinux.org
+```
+
+It reconnects by itself from now on.
+
+### 5. Install the rice
+
+```sh
+git clone https://github.com/creedweb3/dotfiles ~/dotfiles && cd ~/dotfiles
+./install.sh
+```
+
+Pick your apps and a starting preset, confirm, and wait for every step to
+show a ✓ (about 10 to 30 minutes, mostly downloads). Then:
+
+```sh
+reboot
+```
+
+You get the themed boot menu, the splash, then the login screen. Log in, and
+you are in Hyprland. Press **SUPER+W** to pick a wallpaper and **SUPER+/** to see
+every shortcut.
+
+> [!TIP]
+> Something failed? The installer prints the last lines and the full log path
+> (`~/.cache/rice-install.log`). Fix the cause, then run `./install.sh` again:
+> it is safe to repeat.
 
 ## Install
 
