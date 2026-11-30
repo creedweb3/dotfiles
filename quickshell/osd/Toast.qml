@@ -74,21 +74,21 @@ Rectangle {
             spinning: root.music && Sys.player !== null && Sys.player.isPlaying
         }
 
+        // the app's icon or picture fills the 32 px square; the outlined box is only for the bell
+        // shown when there is none (a full-colour app tile inside the box looked shrunken)
         Rectangle {
             visible: !root.music
             width: 32
             height: 32
             color: "transparent"
-            border.width: 1
+            border.width: pic.status === Image.Ready ? 0 : 1
             border.color: root.crit ? Theme.crit : Theme.muted
 
             Image {
                 id: pic
                 visible: status === Image.Ready
-                anchors.centerIn: parent
-                width: 20
-                height: 20
-                sourceSize: Qt.size(40, 40)
+                anchors.fill: parent
+                sourceSize: Qt.size(64, 64)
                 fillMode: Image.PreserveAspectFit
                 source: root.pic !== "" ? root.pic : root.n.appName === "rice" ? Theme.symbolPath : ""
                 asynchronous: true
