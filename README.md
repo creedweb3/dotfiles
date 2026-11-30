@@ -65,7 +65,7 @@ rice expects; anything not listed can stay as it is.
 | Menu entry | Pick | Why |
 |---|---|---|
 | Archinstall language | English | the installer's own menus only |
-| Locales | **keyboard layout: yours** (e.g. `us`); language `en_US.UTF-8` | a wrong layout makes your password hard to type |
+| Locales | **keyboard layout: `us`** (`@` on Shift+2; `uk` puts `"` there); language `en_US.UTF-8` | the rice uses `us` in Hyprland too; a different layout here makes your password hard to type at the login screen |
 | Mirrors and repositories | mirror region: your country; optional repositories: `multilib` | faster downloads; `multilib` only for Steam |
 | Disk configuration | Use a best-effort default partition layout → your disk → **`ext4`**, separate `/home` partition: **no** | simple and proven; erases that disk, so check its name (NVMe SSDs show as `/dev/nvme0n1`, SATA disks as `/dev/sda`). Disk encryption is in here too (optional, good on a laptop; the password prompt shows on the themed splash) |
 | Swap | zram (default) | compressed swap in RAM, nothing to size |
