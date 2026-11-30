@@ -225,24 +225,20 @@ step_aur() {
 # yay without questions: no build-file diffs or clean-build prompts, build deps removed afterwards
 yay_flags=(--needed --noconfirm --answerdiff None --answerclean None --answeredit None --removemake)
 
-# Optional apps, each with its own manager: official-repo apps with pacman first,
-# so a failing AUR build cannot stop them, then AUR apps with yay.
+# Optional apps, all with yay: it installs from the official repos and the AUR alike,
+# the same tool used to update the system afterwards. The source column in apps.conf is a label only.
 step_extras() {
-    local id i repo=() aur=()
+    local id i apps=()
     for id in "${extra[@]+"${extra[@]}"}"; do
         i=$(app_index "$id")
-        if [ "${app_src[i]}" = pacman ]; then repo+=("${app_pkg[i]}"); else aur+=("${app_pkg[i]}"); fi
+        apps+=("${app_pkg[i]}")
     done
     # One app at a time: a single app that fails (an AUR build, a signing key, a download) used to
     # stop every optional app and the whole install. Now it is noted, the others carry on, and the
     # summary at the end lists what to retry.
     local pkg failed=()
-    for pkg in "${repo[@]+"${repo[@]}"}"; do
-        echo "== app (pacman): $pkg"
-        sudo pacman -S --needed --noconfirm "$pkg" || failed+=("$pkg|sudo pacman -S $pkg")
-    done
-    for pkg in "${aur[@]+"${aur[@]}"}"; do
-        echo "== app (AUR): $pkg"
+    for pkg in "${apps[@]+"${apps[@]}"}"; do
+        echo "== app: $pkg"
         yay -S "${yay_flags[@]}" "$pkg" || failed+=("$pkg|yay -S $pkg")
     done
     local f
