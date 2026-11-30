@@ -45,7 +45,7 @@ fi
 # optional apps installed here, by their packages/apps.conf id
 apps=()
 installed=$(pacman -Qq)
-while IFS='|' read -r id src pkg _; do
+while IFS='|' read -r id _ pkg _; do
     id=${id%%#*}; id=${id//[[:space:]]/}; pkg=${pkg//[[:space:]]/}   # no spaces in ids / package names
     [ -z "$id" ] || [ -z "$pkg" ] && continue
     # the -bin, -git or plain build of the same app all count (tidal-hifi-git here, -bin in apps.conf)
