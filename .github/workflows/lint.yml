@@ -15,7 +15,7 @@ jobs:
       - name: Install linters
         run: pacman -Syu --noconfirm --needed git shellcheck ruff qt6-declarative quickshell
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # Scripts have no extension, so pick them by their #! line.
       - name: Find scripts
