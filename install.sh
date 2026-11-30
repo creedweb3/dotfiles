@@ -340,6 +340,13 @@ EOT
     install -Dm755 scripts/rice-lockinfo "$HOME/.local/bin/rice-lockinfo"
     install -Dm755 scripts/rice-prewarm "$HOME/.local/bin/rice-prewarm"
     install -Dm755 scripts/rice-noise "$HOME/.local/bin/rice-noise"
+    # noise suppression used to be a filter in pipewire.conf.d that restarted PipeWire on every toggle;
+    # one left on by an earlier version moves to rice-noise's user service (removed from the running
+    # PipeWire, no restart)
+    if [ -e "$HOME/.config/pipewire/pipewire.conf.d/99-rice-rnnoise.conf" ]; then
+        "$HOME/.local/bin/rice-noise" on ||
+            note "noise suppression: could not move it to the new service; turn it off and on in Settings > Sound > Input"
+    fi
     # linked, not copied: it finds the repo (and personal/) through the link
     ln -sfn "$here/scripts/rice-snapshot" "$HOME/.local/bin/rice-snapshot"
     echo "== boot and login screens"
