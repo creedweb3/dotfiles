@@ -26,8 +26,24 @@ Singleton {
         return n.urgency === NotificationUrgency.Critical;
     }
 
+    // The name a notification shows as its sender: the app's own name, except helpers whose
+    // name means nothing to most people (blueman is the Bluetooth tray app and pairing agent).
+    function appLabel(n) {
+        const a = n.appName || "";
+        return /^blueman/i.test(a) ? "Bluetooth" : a || "notification";
+    }
+
     // A path, URL or icon-theme name for the notification's picture; "" when it has none.
     function iconOf(n) {
+        // Bluetooth (blueman): the device's own kind (speaker, headphones, headset, mouse...)
+        // rather than the icon sent, which is BlueZ's "audio-card" for a speaker (a PC sound card
+        // in icon themes) or a battery for "Connected 38%". Checked first: blueman sends its icon
+        // as the notification's image, not only as the app icon.
+        if (/blueman|bluetooth/i.test(n.appName || "")) {
+            const d = Sys.btDeviceNamed(n.summary);
+            if (d)
+                return Quickshell.iconPath(Sys.btIcon(d), true);
+        }
         if (n.image)
             return n.image;
         const ic = n.appIcon || "";
@@ -37,7 +53,7 @@ Singleton {
             return "file://" + ic;
         if (ic.includes("://"))
             return ic;
-        return Quickshell.iconPath(ic, true);
+        return Quickshell.iconPath(ic === "audio-card" ? "audio-speakers" : ic, true);
     }
 
     function hideToast(n) {
