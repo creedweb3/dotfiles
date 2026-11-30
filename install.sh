@@ -392,6 +392,15 @@ step_services() {
     # Settings > Bluetooth and Power need these daemons running; the dispatcher runs NetworkManager's
     # event scripts (the login screen's network name).
     sudo systemctl enable --now bluetooth.service power-profiles-daemon.service NetworkManager-dispatcher.service
+    # The themed login screen from the next boot (enabled, not started: starting it now would end
+    # this session). A different login manager already in use is left alone, with a note on switching.
+    echo "== login screen"
+    local dm=""
+    [ -L /etc/systemd/system/display-manager.service ] && dm=$(basename "$(readlink /etc/systemd/system/display-manager.service)")
+    case "$dm" in
+        "" | sddm.service) sudo systemctl enable sddm.service ;;
+        *) note "login screen: ${dm%.service} is your login manager; to use the rice's: sudo systemctl disable $dm && sudo systemctl enable sddm" ;;
+    esac
     # Quickshell is the notification daemon now. An installed mako can still be started by D-Bus
     # before Quickshell is up and then keeps the notification service, so ask for it to go.
     if pacman -Qq mako >/dev/null 2>&1; then
@@ -506,12 +515,9 @@ finish() {
     local next
     next=$(printf '%s\n' \
         "Next" \
-        "  1. Log out and choose Hyprland" \
+        "  1. Reboot and log in (the login screen starts Hyprland)" \
         "  2. SUPER+W   pick a wallpaper" \
         "  3. SUPER+/   see every shortcut" \
-        "" \
-        "Optional" \
-        "  · sudo systemctl enable sddm   use the themed login screen" \
         "" \
         "GRUB, the splash and the login screen follow the wallpaper by themselves.")
     echo

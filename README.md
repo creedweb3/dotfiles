@@ -224,8 +224,9 @@ network top right, the session bottom left (Hyprland by default, click to switch
 and sleep / restart / shut down bottom right. SDDM cannot read your home folder,
 so boot-theme copies in the backdrop, the symbol and the colours. The network name comes from a NetworkManager
 dispatcher script (`/etc/NetworkManager/dispatcher.d/90-rice-greeter`, installed by
-install.sh), which keeps it in `/run/rice/net` for the login screen. SDDM is installed but not enabled; turn it on with
-`sudo systemctl enable sddm`.
+install.sh), which keeps it in `/run/rice/net` for the login screen. install.sh enables SDDM, so it is the login screen from the next boot; if
+another login manager is already enabled, it leaves it and tells you how to
+switch.
 
 Extras: `tty-clock -c -C 4 -b` for the big clock, `cava` for the visualiser,
 `btop` for a monitor in a text console or over SSH (themed like the sysmon). In Vesktop, enable the "wallust" theme once in
