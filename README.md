@@ -64,18 +64,23 @@ rice expects; anything not listed can stay as it is.
 
 | Menu entry | Pick | Why |
 |---|---|---|
-| Mirrors | your country | faster downloads |
-| Disk configuration | Use a best-effort default partition layout → your disk → `ext4` or `btrfs` | erases that disk |
-| Disk encryption | optional | the password prompt shows on the themed splash |
-| Bootloader | **Grub** | the rice themes the GRUB menu; systemd-boot works but stays plain |
+| Archinstall language | English | the installer's own menus only |
+| Locales | **keyboard layout: `us`** (`@` on Shift+2; `uk` puts `"` there); language `en_US.UTF-8` | the rice uses `us` in Hyprland too; a different layout here makes your password hard to type at the login screen |
+| Mirrors and repositories | mirror region: your country; optional repositories: `multilib` | faster downloads; `multilib` only for Steam |
+| Disk configuration | Use a best-effort default partition layout → your disk → **`ext4`**, separate `/home` partition: **no** | simple and proven; erases that disk, so check its name (NVMe SSDs show as `/dev/nvme0n1`, SATA disks as `/dev/sda`). Disk encryption is in here too (optional, good on a laptop; the password prompt shows on the themed splash) |
+| Swap | zram (default) | compressed swap in RAM, nothing to size |
+| Bootloader | **Grub**; UKI (unified kernel images): **off**; removable: either | the rice themes the GRUB menu; UKI is for systemd-boot and with GRUB can leave the menu without the normal initramfs it boots. Removable also puts GRUB at the fallback path, which helps if the firmware forgets boot entries |
+| Kernels | `linux` (default) | |
+| Additional firmware | default | |
 | Hostname | any name | your PC's name on the network |
-| Authentication → User account | add yourself, **superuser: yes** | the rice installer uses sudo |
+| Authentication | user account: add yourself, **superuser: yes**; root password: leave empty | the rice installer uses sudo |
 | Profile | **Minimal** | the rice installs Hyprland, the login screen and the rest |
-| Audio | **Pipewire** | |
+| Applications | audio: **Pipewire**; Bluetooth: any | the rice sets up Bluetooth itself |
 | Network configuration | **Use NetworkManager** | the bar, Settings and login screen use it |
+| Pacman | parallel downloads: 5 or more | faster downloads |
 | Additional packages | `git` | to download the rice |
-| Optional repositories | `multilib` | only for Steam |
 | Timezone | yours | |
+| Automatic time sync (NTP) | on (default) | |
 
 Then pick **Install**. When it finishes, answer **no** to chrooting in, then:
 
@@ -86,9 +91,20 @@ reboot
 Remove the USB stick while the PC restarts.
 
 <details>
+<summary>Why ext4, and when to pick btrfs</summary>
+
+ext4 is the simplest, most proven choice and needs no thought after the
+install. One partition (no separate `/home`) means no space is stuck on the
+wrong side; back up your files before a reinstall. Pick `btrfs` instead if you
+want snapshots to undo a bad update (with `snapper` and `grub-btrfs`, set up
+later) and transparent compression.
+
+</details>
+
+<details>
 <summary>NVIDIA graphics card</summary>
 
-Add `nvidia-open nvidia-utils` to **Additional packages**. Hyprland on NVIDIA
+Add `nvidia-open-dkms nvidia-utils linux-headers` to **Additional packages** (the `-dkms` driver builds for any kernel and needs the headers). Hyprland on NVIDIA
 may need a few more settings; see the
 [Hyprland NVIDIA page](https://wiki.hyprland.org/Nvidia/). AMD and Intel need
 nothing extra.
