@@ -64,18 +64,23 @@ rice expects; anything not listed can stay as it is.
 
 | Menu entry | Pick | Why |
 |---|---|---|
-| Mirrors | your country | faster downloads |
-| Disk configuration | Use a best-effort default partition layout → your disk → **`ext4`**, separate `/home` partition: **no** | simple and proven; erases that disk |
-| Disk encryption | optional | the password prompt shows on the themed splash |
-| Bootloader | **Grub** | the rice themes the GRUB menu; systemd-boot works but stays plain |
+| Archinstall language | English | the installer's own menus only |
+| Locales | **keyboard layout: yours** (e.g. `us`); language `en_US.UTF-8` | a wrong layout makes your password hard to type |
+| Mirrors and repositories | mirror region: your country; optional repositories: `multilib` | faster downloads; `multilib` only for Steam |
+| Disk configuration | Use a best-effort default partition layout → your disk → **`ext4`**, separate `/home` partition: **no** | simple and proven; erases that disk. Disk encryption is in here too (optional, good on a laptop; the password prompt shows on the themed splash) |
+| Swap | zram (default) | compressed swap in RAM, nothing to size |
+| Bootloader | **Grub**; unified kernel images: no | the rice themes the GRUB menu; systemd-boot works but stays plain |
+| Kernels | `linux` (default) | |
+| Additional firmware | default | |
 | Hostname | any name | your PC's name on the network |
-| Authentication → User account | add yourself, **superuser: yes** | the rice installer uses sudo |
+| Authentication | user account: add yourself, **superuser: yes**; root password: leave empty | the rice installer uses sudo |
 | Profile | **Minimal** | the rice installs Hyprland, the login screen and the rest |
-| Audio | **Pipewire** | |
+| Applications | audio: **Pipewire**; Bluetooth: any | the rice sets up Bluetooth itself |
 | Network configuration | **Use NetworkManager** | the bar, Settings and login screen use it |
+| Pacman | parallel downloads: 5 or more | faster downloads |
 | Additional packages | `git` | to download the rice |
-| Optional repositories | `multilib` | only for Steam |
 | Timezone | yours | |
+| Automatic time sync (NTP) | on (default) | |
 
 Then pick **Install**. When it finishes, answer **no** to chrooting in, then:
 
