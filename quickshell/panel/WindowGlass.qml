@@ -11,7 +11,7 @@ Item {
 
     readonly property string file: Quickshell.env("HOME") + "/.config/hypr/rice-settings.lua"
     // hyprland.lua's own values, used until the file has its own (as Settings > Windows)
-    readonly property var defaults: ({active_opacity: 0.94, inactive_opacity: 0.88, blur_size: 6, border_size: 2})
+    readonly property var defaults: ({active_opacity: 0.91, inactive_opacity: 0.88, blur_size: 6, border_size: 2})
     readonly property var order: ["active_opacity", "inactive_opacity", "blur_size", "border_size"]
     property var values: Object.assign({}, defaults)
 
