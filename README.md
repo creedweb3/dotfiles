@@ -210,8 +210,11 @@ ramdisk" lines from `/etc/grub.d/10_linux` (original kept as
 `10_linux.rice-backup`), so the screen goes straight from the menu to the splash
 with no text in between. A grub upgrade brings those lines back; run boot-theme
 again. Both quiet steps wait until the splash is set up (`plymouth` installed
-and its mkinitcpio hook added; the command tells you if the hook is missing),
-so the screen is never blank between the menu and the login.
+and its mkinitcpio hook added), so the screen is never blank between the menu
+and the login. install.sh does both: it installs `plymouth` and adds the hook
+right after `systemd` or `udev` in `/etc/mkinitcpio.conf` (the original kept as
+`mkinitcpio.conf.rice-backup`). If HOOKS is set in `/etc/mkinitcpio.conf.d/`
+instead, it leaves it and tells you to add the hook there.
 
 It also installs the SDDM login screen (`/usr/share/sddm/themes/rice`, selected
 in `/etc/sddm.conf.d/rice.conf`), laid out as the hyprlock lock screen: the
@@ -221,8 +224,9 @@ network top right, the session bottom left (Hyprland by default, click to switch
 and sleep / restart / shut down bottom right. SDDM cannot read your home folder,
 so boot-theme copies in the backdrop, the symbol and the colours. The network name comes from a NetworkManager
 dispatcher script (`/etc/NetworkManager/dispatcher.d/90-rice-greeter`, installed by
-install.sh), which keeps it in `/run/rice/net` for the login screen. SDDM is installed but not enabled; turn it on with
-`sudo systemctl enable sddm`.
+install.sh), which keeps it in `/run/rice/net` for the login screen. install.sh enables SDDM, so it is the login screen from the next boot; if
+another login manager is already enabled, it leaves it and tells you how to
+switch.
 
 Extras: `tty-clock -c -C 4 -b` for the big clock, `cava` for the visualiser,
 `btop` for a monitor in a text console or over SSH (themed like the sysmon). In Vesktop, enable the "wallust" theme once in
