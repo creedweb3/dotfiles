@@ -7,7 +7,8 @@
   rice-gapcheck <popup>...      named pop-ups: cheatsheet settings launcher panel
   rice-gapcheck --shot FILE     measure one screenshot of a pop-up that is already open
   rice-gapcheck --watch         stay running: re-check after every window / workspace / pop-up
-                                change and send a notification when something is off (autostarted)
+                                change; problems are printed, not shown (autostarted)
+  --watch --notify              the same, and also send a desktop notification for each new problem
   --keep                        keep the screenshots (paths printed); failures always keep theirs
 
 Rules (G = Hyprland gaps_out, I = gaps_in, B = border_size, bar = bottom of the rice-bar layer):
@@ -438,7 +439,7 @@ def quiet(fn, *a):
     return n, lines
 
 
-def watch():
+def watch(notify=False):
     """Live mode: re-check after every change Hyprland reports, notify only about new problems.
 
     Listens on Hyprland's event socket. A window opening, closing, moving, floating, going fullscreen
@@ -449,7 +450,8 @@ def watch():
     A rice pop-up opening (openlayer rice-*) is measured from a screenshot once its animation is
     done, without opening or closing anything. Changes are batched (0.8s quiet), and the same
     problem is reported once until it clears. The quick panel's layer never closes, so it is only
-    checked by the manual run.
+    checked by the manual run. The notification toasts and the OSD are not framed pop-ups, so they
+    are never measured. Desktop notifications only with notify=True (--notify).
     """
     import fcntl
     import socket
@@ -478,7 +480,8 @@ def watch():
             reported.discard(key)
         if new:
             body = "\n".join(new[:6]) + (f"\n… {len(new) - 6} more" if len(new) > 6 else "")
-            sh("notify-send", "-a", "rice-gapcheck", "-u", "normal", f"spacing off: {what}", body)
+            if notify:
+                sh("notify-send", "-a", "rice-gapcheck", "-u", "normal", f"spacing off: {what}", body)
             print(f"[{time.strftime('%H:%M:%S')}] {what}: " + " | ".join(new), flush=True)
 
     def check_once():
@@ -526,7 +529,7 @@ def watch():
                 ev, _, arg = line.decode(errors="replace").partition(">>")
                 if ev in WIN_EVENTS:
                     pending_win = True
-                elif ev == "openlayer" and arg.startswith("rice-") and arg not in ("rice-bar", "rice-panel"):
+                elif ev == "openlayer" and arg.startswith("rice-") and arg not in ("rice-bar", "rice-panel", "rice-toasts", "rice-osd"):
                     pending_popups.add(arg[len("rice-"):])
         except socket.timeout:
             pass
@@ -543,7 +546,7 @@ def main():
     args = sys.argv[1:]
     if "--watch" in args:
         try:
-            watch()
+            watch(notify="--notify" in args)
         except (ConnectionError, OSError) as e:
             print("rice-gapcheck --watch:", e, file=sys.stderr)
             sys.exit(1)
