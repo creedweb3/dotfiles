@@ -327,7 +327,7 @@ Quickshell is the notification daemon. If mako is installed, remove it
   notifications picks a wallpaper tint or neutral.
 - **Notification centre:** click the clock. It has the date, a month calendar
   with week numbers, focus mode (no pop-ups; critical ones still show) and the
-  history with dismiss and clear all. The clock counts what came in since you
+  history, each with its whole message, with dismiss and clear all. The clock counts what came in since you
   last opened it. `qs -c rice ipc call notifs toggleDnd` and
   `... notifs clear` do the same from scripts.
 - **Bar pop-ups:** the sound, Bluetooth and Wi-Fi icons open small pop-ups on
@@ -388,6 +388,12 @@ SUPER+L, the idle timer and sleep lock with hyprlock (`hypr/hyprlock.conf`):
 Settings > Lock screen switches each part on or off and picks the day and date
 style; "lock now" tries it.
 
+A wrong password is rejected at once: install.sh replaces hyprlock's PAM file
+with `pam/hyprlock`, which skips the usual ~2 s wait (the login screen gets the
+same, see [What it changes on the system](#what-it-changes-on-the-system)).
+Three wrong passwords in a row still lock the account for 10 minutes;
+`faillock --reset` from a text console clears that.
+
 If hyprlock ever crashes, the screen stays locked. Switch to a text console
 (Ctrl+Alt+F2), log in and run:
 
@@ -438,6 +444,12 @@ To redraw at once, for example after a grub upgrade, run `sudo boot-theme`.
   instead, it leaves it and tells you to add the hook there. The quiet GRUB
   steps wait until the hook is in place, so the screen is never blank between
   the menu and the login.
+- **Passwords on the lock and login screens:** install.sh installs `pam/hyprlock`
+  and `pam/sddm` as `/etc/pam.d/hyprlock` and `/etc/pam.d/sddm` (originals kept
+  as `hyprlock.rice-backup` and `sddm.rice-backup`). They are the stock chains
+  with `nodelay`, so a wrong password is rejected at once instead of after
+  ~2 s; sudo and polkit keep the delay. If an update to `/etc/pam.d/system-auth`
+  matters to you, compare it with `pam/sddm`, which copies its auth lines.
 - **systemd-boot** instead of GRUB: the login screen and the splash theme are
   installed, but the boot menu stays plain, and the splash only shows once you
   add `quiet splash` to the boot entry's options yourself.
