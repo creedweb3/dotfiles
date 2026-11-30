@@ -84,7 +84,9 @@ preset=""
 fancy=0
 [ -t 0 ] && [ -t 1 ] && [ "$yes" = 0 ] && fancy=1
 accent="15"   # black and white: bright white for highlights, faint for the rest
-if [ -t 1 ]; then ok=$'\e[1m✓\e[0m'; bad=$'\e[1m✗\e[0m'; warn=$'\e[1m!\e[0m'; dim=$'\e[2m'; off=$'\e[0m'
+# the Linux console (TERM=linux, before Hyprland exists) has no ✓ ✗ or braille glyphs: plain ASCII there
+if [ -t 1 ] && [ "${TERM:-}" = linux ]; then ok=$'\e[1mok\e[0m'; bad=$'\e[1mFAIL\e[0m'; warn=$'\e[1m!\e[0m'; dim=$'\e[2m'; off=$'\e[0m'
+elif [ -t 1 ]; then ok=$'\e[1m✓\e[0m'; bad=$'\e[1m✗\e[0m'; warn=$'\e[1m!\e[0m'; dim=$'\e[2m'; off=$'\e[0m'
 else ok="ok"; bad="FAIL"; warn="!"; dim=""; off=""; fi
 
 say()  { printf '  %s %s\n' "$1" "$2"; }
@@ -216,7 +218,11 @@ step_aur() {
     if ! command -v yay >/dev/null; then
         sudo pacman -S --needed --noconfirm git base-devel
         local tmp; tmp=$(mktemp -d); git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$tmp/yay"
-        (cd "$tmp/yay" && makepkg -si --noconfirm)
+        # Build only, then install with the same sudo the other steps use: makepkg -i asked for the
+        # password itself, behind the spinner where it could not be seen, and timed out.
+        (cd "$tmp/yay" && makepkg --noconfirm)
+        # --packagelist names the built file (a yay-bin-debug package may sit beside it: skip that)
+        sudo pacman -U --noconfirm "$(cd "$tmp/yay" && makepkg --packagelist | grep -v -- '-debug-')"
         rm -rf "$tmp"
     fi
     yay -S "${yay_flags[@]}" "${aur_core[@]}"
@@ -461,6 +467,7 @@ activity() {  # activity <log offset where the step started>
 watch_step() {  # watch_step <pid> <label> <start time> <log offset>
     local pid=$1 label=$2 t0=$3 from=$4 n=0 head act cols
     local frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+    [ "${TERM:-}" = linux ] && frames=('|' '/' '-' '\')
     printf '\e[?25l'
     while kill -0 "$pid" 2>/dev/null; do
         cols=$(tput cols 2>/dev/null || echo 80)
@@ -482,6 +489,9 @@ run_step() {  # run_step <index> <name> <title>
     local i=$1 fn="step_$2" title=$3 t0=$SECONDS rc=0 label from
     label=$(printf '[%d/%d] %-16s' "$i" "$total" "$title")
     echo "==== $title" >> "$log"
+    # A step runs behind the spinner, so a sudo prompt inside it would be invisible. Refresh sudo here,
+    # in the open: if the password is needed again, the prompt shows before the spinner starts.
+    if [ "$demo" = 0 ]; then sudo -v || die "sudo failed"; fi
     from=$(stat -c %s "$log")
     # In the background so set -e still stops the step at its first failing command
     # (it is ignored inside a function called as `fn || ...`).
