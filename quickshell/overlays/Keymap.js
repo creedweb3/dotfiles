@@ -36,7 +36,7 @@ var groups = [
         ["music", "SUPER+M", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" music"]}, "music"],
         ["chat", "SUPER+C", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" chat"]}, "chat"],
         ["web", "SUPER+SHIFT+B", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" browser"]}, "browserspecial"],
-        ["btop", "SUPER+Escape", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" sysmon"]}, "sysmon"]]],
+        ["system monitor", "SUPER+Escape", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" sysmon"]}, "sysmon"]]],
     ["media", [
         ["play key", "XF86AudioPlay", {c: ["playerctl", "play-pause"]}],
         ["volume", "XF86AudioRaiseVolume", {c: ["wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", "5%+"]}],
@@ -70,7 +70,7 @@ var MEDIA = {XF86AudioPlay: ["play"], XF86AudioRaiseVolume: ["vol +", "vol −"]
 var NAME = {Escape: "esc", Return: "⏎", Enter: "⏎", arrows: "← ↑ ↓ →", "1..9, 0": "1 – 0", "1..9": "1 – 9", Delete: "del", SUPER_L: "tap super", Print: "prt", SHIFT: "shift", CTRL: "ctrl", ALT: "alt"}
 // short labels for the lit keys; anything else uses the first word of the action
 var SHORT = {"app launcher": "run", settings: "setup", browser: "web", terminal: "term", "close window": "close", fullscreen: "full",
-    "btop": "btop", "mic mute": "mic", "quick panel": "panel", "wallpaper": "wall",
+    "system monitor": "sysmon", "mic mute": "mic", "quick panel": "panel", "wallpaper": "wall",
     "shortcuts sheet": "help", "width": "size", "clipboard": "clip", "move focus": "focus"}
 
 // The drawn keyboard: every row is 15 units. [label, width]; right-hand duplicates carry a trailing

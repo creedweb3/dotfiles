@@ -14,6 +14,7 @@ Singleton {
     id: root
 
     property bool detail: false
+    property bool sysmon: false   // the sysmon window is showing (sysmon/Sysmon.qml): read everything, as for the panel
     property string view: ""      // system tab detail view: "", cpu, mem, gpu, disk, net
     readonly property int interval: 2000
     readonly property int histLength: 60
@@ -333,7 +334,7 @@ Singleton {
         onTriggered: {
             statFile.reload();
             memFile.reload();
-            if (!root.detail)
+            if (!root.detail && !root.sysmon)
                 return;
             netFile.reload();
             loadFile.reload();
@@ -346,7 +347,7 @@ Singleton {
                 amdProc.running = true;
             if (!diskProc.running)
                 diskProc.running = true;
-            if (root.view === "cpu")
+            if (root.view === "cpu" || root.sysmon)
                 cpuinfoFile.reload();
             if ((root.view === "cpu" || root.view === "mem") && !topProc.running) {
                 topProc.sort = root.view;
