@@ -196,7 +196,7 @@ off normally because, while on, any program could replace a running lock.
 
 Draws the GRUB menu, the Plymouth splash and the disk-password screen from the
 current wallpaper (blurred backdrop, the preset symbol in the accent) and
-installs them. They follow the wallpaper by themselves: install.sh enables
+installs them. You rarely need to run it: they follow the wallpaper by themselves. install.sh enables
 `rice-boot-sync.path`, a root systemd unit that reruns boot-theme a few seconds
 after the wallpaper or preset changes (only when the result differs, so logging in
 does nothing; the splash's initramfs rebuild runs at low priority in the
