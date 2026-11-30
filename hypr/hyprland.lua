@@ -182,7 +182,8 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.5, bezier = 
 -- shown over the current one; the same key hides them again. Their windows tile like any other
 -- (full size, window gaps), not as a small floating box.
 -- browser and sysmon are rice-started windows (scripts/rice-special) with their own class, so the
--- normal browser (SUPER+B) and terminals stay on the workspaces.
+-- normal browser (SUPER+B) and terminals stay on the workspaces. The sysmon is a Quickshell window,
+-- matched by its title (rice-sysmon) below; the class here still catches a `kitty --class rice-sysmon`.
 local special = {
     music = "^(Spotify|spotify|tidal-hifi|TIDAL|rice-music)$",   -- rice-music: ncmpcpp for mpd
     chat = "^(vesktop|discord|org\\.telegram\\.desktop|telegram-desktop)$",
@@ -197,6 +198,12 @@ for name, class in pairs(special) do
         opacity = "0.96 0.96",
     })
 end
+hl.window_rule({
+    name = "special-sysmon-qs",
+    match = { title = "^(rice-sysmon)$" },
+    workspace = "special:sysmon silent",
+    opacity = "0.96 0.96",
+})
 -- Apps (kitty among them) ask to open maximized, which on a busy workspace looked like a new terminal
 -- opening fullscreen. Ignore the request: windows tile; SUPER+F / SUPER+ALT+F still maximize on demand.
 hl.window_rule({ name = "no-maximize-request", match = { class = ".*" }, suppress_event = "maximize" })
