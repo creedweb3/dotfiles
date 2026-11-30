@@ -1,22 +1,29 @@
 # dotfiles
 
-A tinted, translucent Hyprland rice for Arch Linux. Every colour comes from
-the wallpaper: `wall <image>` (or SUPER+W) sets it and re-themes Hyprland,
-the Quickshell bar, pop-ups and notifications, kitty, rofi, btop, cava, fastfetch,
-Spotify (spicetify) and Discord (Vesktop), yazi, GTK and Qt apps, the cursor,
-and the boot and login screens. JetBrains Mono is the
-font everywhere.
+A tinted, translucent Hyprland rice for Arch Linux, where every colour comes from
+the wallpaper. Pick a wallpaper with **SUPER+W** (or `wall <image>`) and everything
+re-themes to match:
 
-Colours: `wall` picks the palette with `palette-pick` (the same picker the demo
-and `boot-theme` use), writes it to `~/.cache/rice/palette.json` for Quickshell,
-and feeds it to every wallust template through `wallust cs`. Red, green, yellow
-and magenta keep their meaning for errors and success, lightened until they are
-readable.
+- **Desktop:** Hyprland, the Quickshell bar, quick panel, pop-ups, notifications,
+  launcher, settings and system monitor
+- **Apps:** kitty, rofi, btop, cava, fastfetch, yazi, Spotify (Spicetify), Discord
+  (Vesktop), GTK and Qt apps, and the cursor
+- **Boot to desktop:** the GRUB menu, the Plymouth splash, the login screen (SDDM)
+  and the lock screen (hyprlock)
+
+JetBrains Mono is the font everywhere.
+
+**Contents:** [From a blank PC](#from-a-blank-pc) ·
+[The installer](#the-installer) · [Keys](#keys) · [Quick panel](#quick-panel) ·
+[Notifications and bar pop-ups](#notifications-and-bar-pop-ups) ·
+[Settings](#settings) · [Lock screen](#lock-screen) ·
+[Boot and login screens](#boot-and-login-screens) · [Extras](#extras) ·
+[Layout](#layout) · [License](#license)
 
 ## From a blank PC
 
 Everything from an empty disk to the finished rice, in five steps. Already on
-Arch? Skip to [Install](#install).
+Arch? Skip to [The installer](#the-installer).
 
 > [!WARNING]
 > Installing Arch erases the disk you pick in step 3. Back up anything on it first.
@@ -104,8 +111,8 @@ later) and transparent compression.
 <details>
 <summary>NVIDIA graphics card</summary>
 
-The driver packages are in the **Additional packages** row above. Hyprland on NVIDIA
-may need a few more settings; see the
+The driver packages are in the **Additional packages** row above. Hyprland on
+NVIDIA may need a few more settings; see the
 [Hyprland NVIDIA page](https://wiki.hyprland.org/Nvidia/). AMD and Intel need
 nothing extra.
 
@@ -147,22 +154,42 @@ every shortcut.
 > (`~/.cache/rice-install.log`). Fix the cause, then run `./install.sh` again:
 > it is safe to repeat.
 
-## Install
+## The installer
 
-Arch Linux and Arch-based distros (EndeavourOS, CachyOS, ...). It needs
-Hyprland 0.57+ and Quickshell. Read `install.sh` before running it: it uses sudo,
-runs a full system upgrade (`pacman -Syu`), and builds AUR packages (yay, the
-core AUR packages and any AUR apps you pick) without showing their PKGBUILDs.
+For Arch Linux and Arch-based distros (EndeavourOS, CachyOS, ...), with
+Hyprland 0.57+ and Quickshell.
 
-    git clone https://github.com/creedweb3/dotfiles ~/dotfiles && cd ~/dotfiles
-    ./install.sh
+```sh
+git clone https://github.com/creedweb3/dotfiles ~/dotfiles && cd ~/dotfiles
+./install.sh
+```
 
-In a terminal it checks the system, offers the optional apps and a starting
-preset in menus, shows a summary to confirm, then installs with a progress line
-per step. Each run keeps its full output in `~/.cache/rice-install/<date>.log`
-(`~/.cache/rice-install.log` points at the newest). The menus use
+> [!NOTE]
+> Read `install.sh` before running it. It uses sudo, runs a full system
+> upgrade (`pacman -Syu`), and builds AUR packages (yay, the core AUR packages
+> and any AUR apps you pick) without showing their PKGBUILDs.
+
+It checks the system, offers the optional apps and a starting preset in menus,
+shows a summary to confirm, then works through eight steps. The running step
+shows a live line with a spinner, the time so far and what it is doing now;
+finished steps stay as a ✓ with their time. The menus use
 [gum](https://github.com/charmbracelet/gum), installed first if missing.
-Existing configs are moved to `~/.config/rice-backup-<date>` first.
+
+What it sets up:
+
+- **Packages:** everything in `packages/` (pacman, then the AUR through yay,
+  which it installs if missing), and the optional apps you picked.
+- **Configs:** linked from this repo into `~/.config`. Existing ones are moved
+  to `~/.config/rice-backup-<date>` first.
+- **Boot and login screens:** Plymouth with its mkinitcpio hook, the SDDM login
+  screen (enabled from the next boot), and the unit that keeps them matched to
+  the wallpaper. See [Boot and login screens](#boot-and-login-screens).
+- **Services:** Bluetooth, power profiles, and NetworkManager's dispatcher
+  (for the login screen's network name).
+- **First theme:** the starting wallpaper and its colours.
+
+Each run keeps its full output in `~/.cache/rice-install/<date>.log`
+(`~/.cache/rice-install.log` points at the newest).
 
 | Option | Does |
 |---|---|
@@ -173,12 +200,14 @@ Existing configs are moved to `~/.config/rice-backup-<date>` first.
 | `--demo` | walk through the screens without installing or changing anything |
 | `wallpaper` | start from this image instead of a preset wallpaper |
 
+### Packages and optional apps
+
 Package lists live in `packages/`:
 
-- `core.pacman` - the rice's packages from the official repos (pacman)
-- `core.aur` - the few from the AUR (yay, set up if missing)
-- `apps.conf` - the optional apps: id, source (`pacman` or `aur`), package,
-  category, name. Add a line to offer another app.
+- `core.pacman`: the rice's packages from the official repos
+- `core.aur`: the few from the AUR
+- `apps.conf`: the optional apps (id, source `pacman` or `aur`, package,
+  category, name). Add a line to offer another app.
 
 Optional apps: Brave, Vesktop (Discord), Spotify, Spicetify, Tidal, VS Code,
 Claude, Claude Code, Steam (needs the multilib repo), qBittorrent, VLC and 7-Zip.
@@ -195,14 +224,17 @@ dependencies to find there.
 
 ### Reinstalling your own machine
 
-`scripts/rice-snapshot` saves this machine's personal state into `personal/`:
-Settings choices, window / power / night light / display / shortcut changes,
-the wallpaper and its preset, which optional apps are installed, openTHX EQ
-profiles and app modes, and this PC's audio rules. Nothing secret (no tokens,
-passwords or network names). Run it, commit `personal/`, then on the new install:
+`scripts/rice-snapshot` (or CTRL+SUPER+S) saves this machine's personal state
+into `personal/`: Settings choices, window / power / night light / display /
+shortcut changes, the wallpaper and its preset, which optional apps are
+installed, openTHX EQ profiles and app modes, and this PC's audio rules.
+Nothing secret (no tokens, passwords or network names). Run it, commit
+`personal/`, then on the new install:
 
-    git clone https://github.com/creedweb3/dotfiles ~/dotfiles && cd ~/dotfiles
-    ./install.sh --personal
+```sh
+git clone https://github.com/creedweb3/dotfiles ~/dotfiles && cd ~/dotfiles
+./install.sh --personal
+```
 
 That installs the saved apps, starts from the saved wallpaper and preset, and
 puts the settings back. openTHX is installed separately (its own repo): after
@@ -214,31 +246,56 @@ restores its EQ profiles and app modes.
 | Keys | Action |
 |---|---|
 | SUPER+/ | every shortcut; type to search, enter runs one |
-| SUPER+T | terminal (kitty; Settings > Default apps) |
 | tap SUPER | launcher: apps, `>` rice commands, `=` calculator, `:` emoji, `;` clipboard, `@` power |
+| SUPER+T | terminal (kitty; Settings > Default apps) |
 | SUPER+E / B | yazi (files) / browser |
 | SUPER+S | settings |
 | SUPER+X | quick panel |
 | SUPER+W | pick a wallpaper (arrows preview, enter applies) and re-theme |
 | SUPER+Q | close window |
 | SUPER+F / SUPER+ALT+Space | fullscreen / float |
-| SUPER+V | clipboard history |
+| SUPER+V / SUPER+. | clipboard history / emoji |
 | SUPER+1..9, 0 / SUPER+ALT+1..9, 0 / SUPER+SHIFT+1..9, 0 | workspaces / move window and follow / move window, stay here |
 | SUPER+M / C | music / chat special workspace |
-| SUPER+SHIFT+B / SUPER+Esc | browser / system monitor (the rice's sysmon) special workspace; started the first time |
+| SUPER+SHIFT+B / SUPER+Esc | browser / system monitor special workspace; started the first time |
 | SUPER+U | mute the microphone |
-| SUPER+L | lock |
-| SUPER+SHIFT+S | screenshot a region to the clipboard |
+| SUPER+L / SUPER+SHIFT+L | lock / sleep |
+| SUPER+SHIFT+S / Print | screenshot a region / the whole screen |
 | SUPER+SHIFT+C | colour picker |
 
+<details>
+<summary>More keys</summary>
+
+| Keys | Action |
+|---|---|
+| SUPER+arrows / SUPER+SHIFT+arrows | focus / move window in that direction |
+| SUPER+- / = (SHIFT for height) | shrink / grow the window |
+| SUPER+J | switch the split direction |
+| SUPER+ALT+F / SUPER+P | maximise / pin a floating window on every workspace |
+| CTRL+SUPER+\ / SUPER+ALT+\ | centre the window / picture-in-picture |
+| ALT+Tab / SHIFT+ALT+Tab | cycle windows on the workspace |
+| CTRL+SUPER+left / right | previous / next workspace |
+| CTRL+SUPER+Space / = / - | play-pause / next / previous track |
+| CTRL+ALT+V | audio mixer (pavucontrol) |
+| CTRL+ALT+R / SUPER+SHIFT+ALT+R | record the screen / a region |
+| CTRL+ALT+C | clear notifications |
+| CTRL+ALT+Delete | power menu |
+| SUPER+A | openTHX pop-up (only when openTHX is installed) |
+| CTRL+SUPER+ALT+R / CTRL+SUPER+SHIFT+R | restart the shell / reload Hyprland |
+| SUPER+SHIFT+E | log out of Hyprland |
+
+</details>
+
 These are the defaults. To change one, open Settings > Shortcuts, click it and
-press the new keys (esc cancels; with no modifier held, SUPER is added). A key
+press the new keys (Esc cancels; with no modifier held, SUPER is added). A key
 that is already taken is refused. Changes go to `~/.config/hypr/rice-keys.lua`
 and apply at once (`hyprctl reload`); the SUPER+/ sheet shows them too. "reset
-shortcuts" puts them all back. While it records, Hyprland is in an empty submap
-so the old shortcut does not run; if Quickshell dies mid-recording, press
-CTRL+ALT+Escape (or run `hyprctl dispatch 'hl.dsp.submap("reset")'`). Workspace numbers, arrows, mouse
-and media keys can't be changed there. Symbol keys assume a US layout.
+shortcuts" puts them all back. Workspace numbers, arrows, mouse and media keys
+can't be changed there. Symbol keys assume a US layout.
+
+While it records, Hyprland is in an empty submap so the old shortcut does not
+run. If Quickshell dies mid-recording, press CTRL+ALT+Escape (or run
+`hyprctl dispatch 'hl.dsp.submap("reset")'`).
 
 Apps that ask for admin rights show the rice's own password prompt (Quickshell
 is the polkit agent).
@@ -247,141 +304,194 @@ is the polkit agent).
 
 SUPER+X, or click the bar's centre. Tabs: Dashboard, Media, System, Deck and Theme.
 
-- **Deck**: twelve buttons (screenshot, record, colour picker, terminal, files, browser,
-  mute mic, game mode, clipboard, emoji, calculator, stay awake). Each runs its line from
-  `~/.config/rice/deck.conf`; install.sh copies `rice/deck.conf` there once, then never
-  touches it. Toggles light up from a `key?:` check line (exit 0 = on). Game mode turns
-  off animations and blur until pressed again or logout; stay awake stops hypridle.
-- **Theme**: the current wallpaper with previous / next arrows, the palette, the presets
-  as tiles, and the panel dim and graph strength sliders. The rest is in Settings.
+- **Deck:** twelve buttons (screenshot, record, colour picker, terminal, files,
+  browser, mute mic, game mode, clipboard, emoji, calculator, stay awake). Each
+  runs its line from `~/.config/rice/deck.conf`; install.sh copies
+  `rice/deck.conf` there once, then never touches it. Toggles light up from a
+  `key?:` check line (exit 0 = on). Game mode turns off animations and blur
+  until pressed again or logout; stay awake stops hypridle.
+- **Theme:** the current wallpaper with previous / next arrows, the palette, the
+  presets as tiles, and the panel dim and graph strength sliders. The rest is in
+  Settings.
 
 ## Notifications and bar pop-ups
 
-Quickshell is the notification daemon (no mako; if mako is installed, remove it with
-`sudo pacman -Rns mako`, or it can grab notifications before Quickshell starts). Pop-ups stack under the bar on the
-right, newest on top, at most three plus "+N more"; the line along the bottom is the
-time left and pauses while you point at one. Critical ones stay until dismissed.
-Settings > Panels > notifications picks a wallpaper tint or neutral.
+Quickshell is the notification daemon. If mako is installed, remove it
+(`sudo pacman -Rns mako`): it can grab notifications before Quickshell starts.
 
-Click the clock for the notification centre: the date, a month calendar with week
-numbers, focus mode (no pop-ups, critical ones still show) and the history with
-dismiss and clear all. The clock counts what came in since you last opened it.
-`qs -c rice ipc call notifs toggleDnd` and `... notifs clear` do the same from scripts.
+- **Pop-ups** stack under the bar on the right, newest on top, at most three
+  plus "+N more". The line along the bottom is the time left and pauses while
+  you point at one. Critical ones stay until dismissed. Settings > Panels >
+  notifications picks a wallpaper tint or neutral.
+- **Notification centre:** click the clock. It has the date, a month calendar
+  with week numbers, focus mode (no pop-ups; critical ones still show) and the
+  history with dismiss and clear all. The clock counts what came in since you
+  last opened it. `qs -c rice ipc call notifs toggleDnd` and
+  `... notifs clear` do the same from scripts.
+- **Bar pop-ups:** the sound, Bluetooth and Wi-Fi icons open small pop-ups on
+  click (volume and output, openTHX on / off; devices; networks), each with
+  "more settings". Right click still mutes or turns off; scroll on sound
+  changes the volume.
 
-The bar's sound, Bluetooth and Wi-Fi icons open small pop-ups on click (volume and
-output, openTHX on / off; devices; networks), each with "more settings". Right click
-still mutes or turns off; scroll on sound changes the volume. While a special
-workspace shows (SUPER+M / C), the workspace numbers turn into its icons.
+While a special workspace shows (SUPER+M / C), the workspace numbers turn into
+its icons.
 
 ## Settings
 
 SUPER+S opens settings: theme, bar, windows, panels, lock screen, graphs,
 shortcuts, sound, Wi-Fi, wired, VPN, Bluetooth, monitors, night light, power
-and default apps. Look options are saved in `~/.config/rice/prefs.json`.
-Display, night light, power and lock options are saved in
-`~/.config/hypr/rice-monitors.lua`, `rice-night.conf`, `rice-idle.conf` and
-`rice-lock.conf`; hyprland.lua, hyprsunset, hypridle and hyprlock read them.
-Monitor changes revert after 15 s unless kept.
+and default apps.
 
-Each look option shows ✓ when it is at its default. Otherwise ↺ puts it back and
-☆ makes the current value your default (saved in `~/.config/rice/defaults.json`).
-"reset ‹page›" under a page and "reset all" in the side menu go back to your
-defaults; "factory reset" forgets them and goes back to the rice's own look.
+- **Where they are saved:** look options in `~/.config/rice/prefs.json`;
+  display, night light, power and lock options in
+  `~/.config/hypr/rice-monitors.lua`, `rice-night.conf`, `rice-idle.conf` and
+  `rice-lock.conf`, which hyprland.lua, hyprsunset, hypridle and hyprlock read.
+  Monitor changes revert after 15 s unless kept.
+- **Defaults:** each look option shows ✓ when it is at its default. Otherwise
+  ↺ puts it back and ☆ makes the current value your default (saved in
+  `~/.config/rice/defaults.json`). "reset ‹page›" under a page and "reset all"
+  in the side menu go back to your defaults; "factory reset" forgets them and
+  goes back to the rice's own look.
+- **Noise suppression** (Sound > Input) writes an rnnoise filter to
+  `~/.config/pipewire/pipewire.conf.d/99-rice-rnnoise.conf`, restarts PipeWire
+  and makes "Noise suppressed mic" the input.
 
-The power button (Settings > Power) can open the power menu, shut down, sleep or
-do nothing. Hyprland handles it, so logind must leave the key alone. Run this
-once (it needs sudo, so install.sh does not do it):
+Two settings need a one-time system change that install.sh does not make:
 
-    sudo mkdir -p /etc/systemd/logind.conf.d
-    printf '[Login]\nHandlePowerKey=ignore\n' | sudo tee /etc/systemd/logind.conf.d/rice-power-key.conf
-    sudo systemctl kill -s HUP systemd-logind
+- **Power button** (Settings > Power: power menu, shut down, sleep or nothing).
+  Hyprland handles the key, so logind must leave it alone:
 
-Sound > Input > noise suppression writes an rnnoise filter to
-`~/.config/pipewire/pipewire.conf.d/99-rice-rnnoise.conf`, restarts PipeWire and
-makes "Noise suppressed mic" the input.
+  ```sh
+  sudo mkdir -p /etc/systemd/logind.conf.d
+  printf '[Login]\nHandlePowerKey=ignore\n' | sudo tee /etc/systemd/logind.conf.d/rice-power-key.conf
+  sudo systemctl kill -s HUP systemd-logind
+  ```
 
-Brightness of external monitors (DDC/CI) needs the `i2c-dev` module and your
-user in the `i2c` group; install.sh does not change that.
+- **External monitor brightness** (DDC/CI) needs the `i2c-dev` module and your
+  user in the `i2c` group.
 
 ## Lock screen
 
 SUPER+L, the idle timer and sleep lock with hyprlock (`hypr/hyprlock.conf`):
-the wallpaper blurred behind the preset's symbol, the weekday, a big 12-hour
-clock, the date and a square password field; around it a greeting (top left),
-network, volume and the sound device (top right), now playing with the cover in
-the music style (vinyl, disc or poster) and clickable ⏮ ⏯ ⏭ (bottom left), and a
-system card with uptime, cpu, memory, temperature and disk (bottom right). The hint
-under the field turns into a warning when caps lock is on. The live parts come
-from `scripts/rice-lockinfo`.
+
+- **Middle:** the wallpaper blurred behind the preset's symbol, the weekday, a
+  big 12-hour clock, the date and a square password field. The hint under the
+  field turns into a warning when caps lock is on.
+- **Corners:** a greeting (top left); network, volume and the sound device (top
+  right); now playing with the cover in the music style (vinyl, disc or poster)
+  and clickable ⏮ ⏯ ⏭ (bottom left); a system card with uptime, cpu, memory,
+  temperature and disk (bottom right). The live parts come from
+  `scripts/rice-lockinfo`.
 
 Settings > Lock screen switches each part on or off and picks the day and date
-style; "lock now" tries it. If hyprlock ever crashes, the screen stays locked.
-Switch to a text console (Ctrl+Alt+F2), log in and run:
+style; "lock now" tries it.
 
-    hyprctl --instance 0 eval 'hl.config({ misc = { allow_session_lock_restore = true } })'
-    hyprctl --instance 0 dispatch 'hl.dsp.exec_cmd("hyprlock")'
+If hyprlock ever crashes, the screen stays locked. Switch to a text console
+(Ctrl+Alt+F2), log in and run:
+
+```sh
+hyprctl --instance 0 eval 'hl.config({ misc = { allow_session_lock_restore = true } })'
+hyprctl --instance 0 dispatch 'hl.dsp.exec_cmd("hyprlock")'
+```
 
 then unlock and turn the option off again (or log out and back in). It stays
 off normally because, while on, any program could replace a running lock.
 
-## Boot screens
+## Boot and login screens
 
-    sudo boot-theme
+The GRUB menu, the Plymouth splash (with the disk password prompt, if the disk
+is encrypted) and the SDDM login screen are drawn from the current wallpaper:
+its blurred backdrop, the preset symbol and the palette. **There is nothing to
+run:** install.sh sets them up, and they follow every wallpaper or preset change
+by themselves.
 
-Draws the GRUB menu, the Plymouth splash and the disk-password screen from the
-current wallpaper (blurred backdrop, the preset symbol in the accent) and
-installs them. You rarely need to run it: they follow the wallpaper by themselves. install.sh enables
-`rice-boot-sync.path`, a root systemd unit that reruns boot-theme a few seconds
-after the wallpaper or preset changes (only when the result differs, so logging in
-does nothing; the splash's initramfs rebuild runs at low priority in the
-background). Root never opens your files: the images are drawn as your user and
-root checks them (plain PNGs of the expected sizes, `#rrggbb` colours) before
-writing the themes. Watch it with `journalctl -u rice-boot-sync`. In `/etc/default/grub` it sets `GRUB_THEME`, `GRUB_GFXMODE` and
-the quiet kernel options (`quiet splash loglevel=3 rd.udev.log_level=3
-systemd.show_status=auto vt.global_cursor_default=0`), keeping the original as
-`grub.rice-backup`. It also removes the "Loading Linux" / "Loading initial
-ramdisk" lines from `/etc/grub.d/10_linux` (original kept as
-`10_linux.rice-backup`), so the screen goes straight from the menu to the splash
-with no text in between. A grub upgrade brings those lines back; run boot-theme
-again. Both quiet steps wait until the splash is set up (`plymouth` installed
-and its mkinitcpio hook added), so the screen is never blank between the menu
-and the login. install.sh does both: it installs `plymouth` and adds the hook
-right after `systemd` or `udev` in `/etc/mkinitcpio.conf` (the original kept as
-`mkinitcpio.conf.rice-backup`). If HOOKS is set in `/etc/mkinitcpio.conf.d/`
-instead, it leaves it and tells you to add the hook there.
+### How they stay in sync
 
-It also installs the SDDM login screen (`/usr/share/sddm/themes/rice`, selected
-in `/etc/sddm.conf.d/rice.conf`), laid out as the hyprlock lock screen: the
-blurred wallpaper, symbol, weekday, clock, date and password field in the
-middle, a greeting with the user top left (click to switch user), the Wi-Fi
-network top right, the session bottom left (Hyprland by default, click to switch)
-and sleep / restart / shut down bottom right. SDDM cannot read your home folder,
-so boot-theme copies in the backdrop, the symbol and the colours. The network name comes from a NetworkManager
-dispatcher script (`/etc/NetworkManager/dispatcher.d/90-rice-greeter`, installed by
-install.sh), which keeps it in `/run/rice/net` for the login screen. install.sh enables SDDM, so it is the login screen from the next boot; if
+install.sh enables `rice-boot-sync.path`, a root systemd unit that reruns
+`boot-theme` a few seconds after the wallpaper or symbol changes.
+
+- **Only when needed:** nothing is rewritten when the result is unchanged (a
+  login restoring the same wallpaper costs nothing), and there is at most one
+  install a minute.
+- **Low priority:** the splash's initramfs rebuild runs in the background.
+- **Safe:** root never opens your files. The images are drawn as your user, and
+  root checks them (plain PNGs of the expected sizes, `#rrggbb` colours) before
+  writing the themes.
+- **Watch it:** `journalctl -u rice-boot-sync`.
+
+To redraw at once, for example after a grub upgrade, run `sudo boot-theme`.
+
+### What it changes on the system
+
+- **GRUB:** in `/etc/default/grub` it sets `GRUB_THEME`, `GRUB_GFXMODE` and the
+  quiet kernel options (`quiet splash loglevel=3 rd.udev.log_level=3
+  systemd.show_status=auto vt.global_cursor_default=0`), keeping the original as
+  `grub.rice-backup`. It also removes the "Loading Linux" / "Loading initial
+  ramdisk" lines from `/etc/grub.d/10_linux` (original kept as
+  `10_linux.rice-backup`), so the screen goes straight from the menu to the
+  splash. A grub upgrade brings those lines back until the next sync.
+- **Plymouth:** install.sh installs `plymouth` and adds its hook right after
+  `systemd` or `udev` in `/etc/mkinitcpio.conf` (original kept as
+  `mkinitcpio.conf.rice-backup`). If HOOKS is set in `/etc/mkinitcpio.conf.d/`
+  instead, it leaves it and tells you to add the hook there. The quiet GRUB
+  steps wait until the hook is in place, so the screen is never blank between
+  the menu and the login.
+- **systemd-boot** instead of GRUB: the login screen and the splash theme are
+  installed, but the boot menu stays plain, and the splash only shows once you
+  add `quiet splash` to the boot entry's options yourself.
+
+### The login screen
+
+SDDM shows a twin of the lock screen (`/usr/share/sddm/themes/rice`, selected in
+`/etc/sddm.conf.d/rice.conf`):
+
+- **Middle:** the blurred wallpaper, symbol, weekday, clock, date and password
+  field.
+- **Corners:** a greeting with the user (top left, click to switch user), the
+  Wi-Fi network (top right), the session (bottom left; Hyprland by default,
+  click to switch), and sleep / restart / shut down icons (bottom right).
+
+SDDM cannot read your home folder, so boot-theme copies in the backdrop, the
+symbol and the colours. The network name comes from a NetworkManager dispatcher
+script (`/etc/NetworkManager/dispatcher.d/90-rice-greeter`), which keeps it in
+`/run/rice/net`.
+
+install.sh enables SDDM, so it is the login screen from the next boot. If
 another login manager is already enabled, it leaves it and tells you how to
 switch.
 
-Extras: `tty-clock -c -C 4 -b` for the big clock, `cava` for the visualiser,
-`btop` for a monitor in a text console or over SSH (themed like the sysmon). In Vesktop, enable the "wallust" theme once in
-Settings > Themes.
+## Extras
+
+- `tty-clock -c -C 4 -b` for the big clock, `cava` for the visualiser.
+- `btop` for a monitor in a text console or over SSH, themed like the sysmon.
+- In Vesktop, enable the "wallust" theme once in Settings > Themes.
 
 ## Layout
 
-- `hypr/hyprland.lua` - compositor, gaps, blur, opacity, keys (Hyprland 0.57+ reads only Lua)
-- `hypr/hyprlock.conf`, `hypr/hypridle.conf` - lock screen and idle timeouts
-- `quickshell/` - bar, quick panel, OSD, shortcuts sheet, launcher, wallpaper picker,
-  settings and password prompt; linked to `~/.config/quickshell/rice`, run as `qs -c rice`
-- `wallust/` - palette settings and one template per app
-- `kitty/`, `rofi/`, `fastfetch/` - app configs (colours come from wallust)
-- `fontconfig/` - JetBrains Mono as the default sans, serif and monospace font
-- `scripts/wall` - wallpaper + re-theme command
-- `scripts/palette-pick` - the palette from a wallpaper
-- `scripts/cursor-theme` - the "dart" cursor (XCursor and hyprcursor), links in the accent
-- `scripts/boot-theme` - GRUB, Plymouth and SDDM themes from the wallpaper (run with sudo)
-- `sddm/` - the login screen theme
-- `rice/deck.conf` - default commands for the quick panel's deck buttons
-- `packages/` - what install.sh installs: core packages and the optional apps
+- `hypr/hyprland.lua`: compositor, gaps, blur, opacity, keys (Hyprland 0.57+
+  reads only Lua)
+- `hypr/hyprlock.conf`, `hypr/hypridle.conf`: lock screen and idle timeouts
+- `quickshell/`: bar, quick panel, OSD, shortcuts sheet, launcher, wallpaper
+  picker, settings, system monitor (`sysmon/`) and password prompt; linked to
+  `~/.config/quickshell/rice`, run as `qs -c rice`
+- `wallust/`: palette settings and one template per app
+- `presets/`: each preset's wallpapers and symbol
+- `kitty/`, `rofi/`, `fastfetch/`, `btop/`, ...: app configs (colours come
+  from wallust)
+- `fontconfig/`: JetBrains Mono as the default sans, serif and monospace font
+- `scripts/wall`: the wallpaper + re-theme command
+- `scripts/palette-pick`: the palette from a wallpaper (`wall` and `boot-theme`
+  use it). Red, green, yellow and magenta keep their meaning for errors and
+  success, lightened until readable.
+- `scripts/cursor-theme`: the "dart" cursor (XCursor and hyprcursor), links in
+  the accent
+- `scripts/boot-theme`: GRUB, Plymouth and SDDM themes from the wallpaper
+- `sddm/`: the login screen theme
+- `systemd/`: the unit that keeps the boot screens in sync
+- `networkmanager/`: the login screen's network name
+- `rice/deck.conf`: default commands for the quick panel's deck buttons
+- `packages/`: what install.sh installs, core packages and the optional apps
+- `.github/workflows/lint.yml`: shellcheck, ruff and qmllint on every push
 
 ## License
 
