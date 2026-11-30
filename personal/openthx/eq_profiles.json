@@ -1,5 +1,5 @@
 {
-  "selectedIndex": 2,
+  "selectedIndex": 3,
   "profiles": [
     {
       "name": "Default",
@@ -45,7 +45,7 @@
         2
       ],
       "bassBoost": {
-        "value": 70,
+        "value": 40,
         "isEnabled": true
       },
       "soundNormalization": {
@@ -73,7 +73,7 @@
         3
       ],
       "bassBoost": {
-        "value": 70,
+        "value": 40,
         "isEnabled": true
       },
       "soundNormalization": {
@@ -101,7 +101,7 @@
         0
       ],
       "bassBoost": {
-        "value": 70,
+        "value": 40,
         "isEnabled": true
       },
       "soundNormalization": {
