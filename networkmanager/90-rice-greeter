@@ -1,0 +1,16 @@
+#!/bin/sh
+# NetworkManager dispatcher script (install.sh puts it in /etc/NetworkManager/dispatcher.d/; NetworkManager
+# runs it as root on network events). Keeps the active network's name in /run/rice/net for the login screen
+# (sddm/Main.qml), which runs before you log in and cannot ask NetworkManager itself. The file holds the
+# Wi-Fi network's name, else "wired", else nothing; /run is emptied at every boot, so it is never stale.
+case $2 in up|down|vpn-up|vpn-down|connectivity-change) ;; *) exit 0 ;; esac
+
+# the same pick as the lock screen (scripts/rice-lockinfo status). TYPE goes first: it never holds a
+# ":", while a name may (nmcli -t writes it as "\:"), so the rest of the line is the name.
+net=$(nmcli -t -f TYPE,NAME con show --active 2>/dev/null |
+    awk '{t = $0; sub(/:.*/, "", t); n = substr($0, length(t) + 2); gsub("\\\\:", ":", n)}
+         t ~ /wireless/ {print n; exit} t ~ /ethernet/ && !w {w = "wired"} END {if (w) print w}' |
+    head -1 | cut -c1-64)
+
+mkdir -p /run/rice
+printf '%s\n' "$net" > /run/rice/net.new && mv -f /run/rice/net.new /run/rice/net

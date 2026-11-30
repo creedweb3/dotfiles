@@ -1,0 +1,13 @@
+# Run by rice-boot-sync.path. boot-theme draws the images as @USER@ (never reading their files as
+# root), checks them, and installs the themes; it skips the install when nothing changed (a login
+# restoring the same wallpaper). The initramfs rebuild for the splash runs at low priority.
+# install.sh fills in @USER@ and installs this to /etc/systemd/system.
+[Unit]
+Description=Redraw the boot screens from the wallpaper (boot-theme)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/boot-theme --sync @USER@
+TimeoutStartSec=20min
+Nice=10
+IOSchedulingClass=idle
