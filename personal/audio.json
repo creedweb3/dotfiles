@@ -1,0 +1,13 @@
+{
+  "hidden": [],
+  "off": [
+    {
+      "card": "alsa_card.pci-0000_0a_00.1",
+      "label": "DELL S2721HGF · HDMI"
+    },
+    {
+      "card": "alsa_card.pci-0000_0c_00.4",
+      "label": "Headphones / speakers · jack"
+    }
+  ]
+}
