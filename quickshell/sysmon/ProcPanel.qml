@@ -155,14 +155,18 @@ Rectangle {
     property real ioWrite: -1
     Process {
         id: info
+        property int pid: 0     // whose output this is: a late answer for an earlier selection is dropped
         function read() {
             if (!running) {
+                pid = panel.sel;
                 command = ["sh", "-c", "tr '\\0' ' ' < /proc/$1/cmdline; echo; grep -E '^(read|write)_bytes' /proc/$1/io 2>/dev/null", "sh", String(panel.sel)];
                 running = true;
             }
         }
         stdout: StdioCollector {
             onStreamFinished: {
+                if (info.pid !== panel.sel)
+                    return;
                 const lines = text.split("\n");
                 panel.cmdline = lines[0].trim();
                 const num = k => { const l = lines.find(x => x.indexOf(k) === 0); return l ? Number(l.split(":")[1]) : -1; };
