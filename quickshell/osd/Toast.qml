@@ -113,7 +113,7 @@ Rectangle {
                 Label {
                     id: head
                     width: parent.width - 20
-                    text: (root.n.appName || "notification") + " · now"
+                    text: Notifs.appLabel(root.n) + " · now"
                     color: Theme.dim
                     font.pixelSize: Theme.smallSize
                     elide: Text.ElideRight

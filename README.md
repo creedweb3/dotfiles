@@ -229,7 +229,8 @@ dependencies to find there.
 `scripts/rice-snapshot` (or CTRL+SUPER+S) saves this machine's personal state
 into `personal/`: Settings choices, window / power / night light / display /
 shortcut changes, the wallpaper and its preset, which optional apps are
-installed, openTHX EQ profiles and app modes, and this PC's audio rules.
+installed, openTHX EQ profiles and app modes, this PC's audio rules, and the
+sound devices hidden or switched off in Settings > Sound.
 Nothing secret (no tokens, passwords or network names). Run it, commit
 `personal/`, then on the new install:
 
@@ -354,9 +355,13 @@ and default apps.
   `~/.config/rice/defaults.json`). "reset ‹page›" under a page and "reset all"
   in the side menu go back to your defaults; "factory reset" forgets them and
   goes back to the rice's own look.
-- **Noise suppression** (Sound > Input) writes an rnnoise filter to
-  `~/.config/pipewire/pipewire.conf.d/99-rice-rnnoise.conf`, restarts PipeWire
-  and makes "Noise suppressed mic" the input.
+- **Noise suppression** (Sound > Input) runs an rnnoise filter as its own user
+  service (`rice-noise on|off`, `rice-rnnoise.service`) and makes "Noise
+  suppressed mic" the input. PipeWire is never restarted, so Bluetooth
+  headphones keep their music profile.
+- **Hide and off** (Sound > Output and Input): point at a device to hide it from
+  the lists, or to switch a sound card (jack, HDMI, USB) off entirely. Both are
+  undone from the "hidden and off" box; kept in `~/.config/rice/audio.json`.
 
 Two settings need a one-time system change that install.sh does not make:
 
