@@ -91,7 +91,7 @@ restores its EQ profiles and app modes.
 | SUPER+V | clipboard history |
 | SUPER+1..9, 0 / SUPER+ALT+1..9, 0 / SUPER+SHIFT+1..9, 0 | workspaces / move window and follow / move window, stay here |
 | SUPER+M / C | music / chat special workspace |
-| SUPER+SHIFT+B / SUPER+Esc | browser / system monitor (btop) special workspace; started the first time |
+| SUPER+SHIFT+B / SUPER+Esc | browser / system monitor (the rice's sysmon) special workspace; started the first time |
 | SUPER+U | mute the microphone |
 | SUPER+L | lock |
 | SUPER+SHIFT+S | screenshot a region to the clipboard |
@@ -197,21 +197,28 @@ off normally because, while on, any program could replace a running lock.
 Draws the GRUB menu, the Plymouth splash and the disk-password screen from the
 current wallpaper (blurred backdrop, the preset symbol in the accent) and
 installs them. Boot files cannot change live, so run it again after picking a
-new wallpaper. It only sets `GRUB_THEME` and `GRUB_GFXMODE` in
-`/etc/default/grub` (the original is kept as `grub.rice-backup`). For the splash,
-install `plymouth`, add the `plymouth` hook and the `splash` kernel option; the
-command tells you if they are missing.
+new wallpaper. In `/etc/default/grub` it sets `GRUB_THEME`, `GRUB_GFXMODE` and
+the quiet kernel options (`quiet splash loglevel=3 rd.udev.log_level=3
+systemd.show_status=auto vt.global_cursor_default=0`), keeping the original as
+`grub.rice-backup`. It also removes the "Loading Linux" / "Loading initial
+ramdisk" lines from `/etc/grub.d/10_linux` (original kept as
+`10_linux.rice-backup`), so the screen goes straight from the menu to the splash
+with no text in between. A grub upgrade brings those lines back; run boot-theme
+again. For the splash, install `plymouth` and add the `plymouth` hook; the
+command tells you if it is missing.
 
 It also installs the SDDM login screen (`/usr/share/sddm/themes/rice`, selected
-in `/etc/sddm.conf.d/rice.conf`): a manga page (the layout code in quickshell/lock/), with the user,
-the password and sleep / restart / shut down in the time panel. It always starts
-Hyprland. SDDM cannot read your home folder, so boot-theme copies in the panel
-images (your fetched manga frames, else the preset's wallpapers), the colours and
-the Settings > Lock screen choices: run it again after changing any of them.
-SDDM is installed but not enabled; turn it on with `sudo systemctl enable sddm`.
+in `/etc/sddm.conf.d/rice.conf`), laid out as the hyprlock lock screen: the
+blurred wallpaper, symbol, weekday, clock, date and password field in the
+middle, a greeting with the user top left (click to switch user), the machine
+name top right, the session bottom left (Hyprland by default, click to switch)
+and sleep / restart / shut down bottom right. SDDM cannot read your home folder,
+so boot-theme copies in the backdrop, the symbol and the colours: run it again
+after changing the wallpaper. SDDM is installed but not enabled; turn it on with
+`sudo systemctl enable sddm`.
 
 Extras: `tty-clock -c -C 4 -b` for the big clock, `cava` for the visualiser,
-`btop` for the monitor. In Vesktop, enable the "wallust" theme once in
+`btop` for a monitor in a text console or over SSH (themed like the sysmon). In Vesktop, enable the "wallust" theme once in
 Settings > Themes.
 
 ## Layout

@@ -4,14 +4,16 @@
 # hyprland.lua sends windows of class rice-browser / rice-sysmon to special:browser / special:sysmon.
 #   browser  Brave in its own profile (~/.local/share/rice-browser), so it is a separate process
 #            whose window keeps the rice-browser class; the normal browser (SUPER+B) is untouched.
-#   sysmon   btop in kitty
+#   sysmon   the Quickshell system monitor (quickshell/sysmon), a window titled rice-sysmon;
+#            btop stays installed for a text console or SSH
 set -eu
 name=${1:-}
+key=class   # the window property cls matches: class, or title for the sysmon
 case $name in
     browser) cls='^rice-browser$'
              start() { setsid -f brave --class=rice-browser --user-data-dir="$HOME/.local/share/rice-browser" >/dev/null 2>&1; } ;;
-    sysmon)  cls='^rice-sysmon$'
-             start() { setsid -f kitty --class rice-sysmon -e btop >/dev/null 2>&1; } ;;
+    sysmon)  cls='^rice-sysmon$' key=title
+             start() { qs -c rice ipc call sysmon open >/dev/null 2>&1; } ;;
     music)   cls='^(Spotify|spotify|tidal-hifi|TIDAL|rice-music)$'
              # Settings > Default apps > music first (Tidal by default), then whichever is installed
              start() {
@@ -24,11 +26,11 @@ case $name in
     *) echo "usage: rice-special browser|sysmon|music|chat" >&2; exit 2 ;;
 esac
 
-if ! hyprctl clients -j | jq -e --arg c "$cls" 'any(.[]; .class | test($c))' >/dev/null; then
+if ! hyprctl clients -j | jq -e --arg c "$cls" --arg k "$key" 'any(.[]; .[$k] | test($c))' >/dev/null; then
     start
     # wait (up to 20 s) for the window: a cold Brave start on the hard drive takes over 10 s, so the toggle below shows it
     i=0
-    while [ $i -lt 100 ] && ! hyprctl clients -j | jq -e --arg c "$cls" 'any(.[]; .class | test($c))' >/dev/null; do
+    while [ $i -lt 100 ] && ! hyprctl clients -j | jq -e --arg c "$cls" --arg k "$key" 'any(.[]; .[$k] | test($c))' >/dev/null; do
         sleep 0.2
         i=$((i + 1))
     done
