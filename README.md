@@ -78,7 +78,7 @@ rice expects; anything not listed can stay as it is.
 | Applications | audio: **Pipewire**; Bluetooth: any | the rice sets up Bluetooth itself |
 | Network configuration | **Use NetworkManager** | the bar, Settings and login screen use it |
 | Pacman | parallel downloads: 5 or more | faster downloads |
-| Additional packages | `git` | to download the rice |
+| Additional packages | `git`; with an **NVIDIA** card also `nvidia-open-dkms nvidia-utils linux-headers` | `git` downloads the rice; the `-dkms` driver builds for any kernel and needs the headers. AMD and Intel need nothing extra |
 | Timezone | yours | |
 | Automatic time sync (NTP) | on (default) | |
 
@@ -104,7 +104,7 @@ later) and transparent compression.
 <details>
 <summary>NVIDIA graphics card</summary>
 
-Add `nvidia-open-dkms nvidia-utils linux-headers` to **Additional packages** (the `-dkms` driver builds for any kernel and needs the headers). Hyprland on NVIDIA
+The driver packages are in the **Additional packages** row above. Hyprland on NVIDIA
 may need a few more settings; see the
 [Hyprland NVIDIA page](https://wiki.hyprland.org/Nvidia/). AMD and Intel need
 nothing extra.
