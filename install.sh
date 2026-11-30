@@ -338,10 +338,15 @@ EOT
     # boot-theme runs as root (sudo boot-theme), so it lives where sudo finds it; it loads palette-pick beside it.
     sudo install -Dm755 -t /usr/local/bin scripts/boot-theme scripts/palette-pick
     sudo install -Dm644 -t /usr/local/share/rice/sddm sddm/Main.qml sddm/metadata.desktop sddm/theme.conf
+    # left behind by earlier versions (the manga login screen), on a machine updated from one
+    rm -f "$HOME/.local/bin/manga-frames"
+    sudo rm -rf /usr/local/share/rice/presets
+    sudo rm -f /usr/local/share/rice/sddm/{Manga.js,InkPanel.qml,ink.frag}
     # the login screen's network name: NetworkManager runs this as root and it writes /run/rice/net
     # (dispatcher scripts must be root-owned and not writable by others, or NetworkManager skips them)
     sudo install -Dm755 -o root -g root networkmanager/90-rice-greeter /etc/NetworkManager/dispatcher.d/90-rice-greeter
-    # the boot screens follow the wallpaper: a root path unit reruns boot-theme after each change
+    # the boot screens follow the wallpaper: a root path unit reruns boot-theme after each change,
+    # starting with the first theme step below writing ~/.cache/wall/current
     for u in rice-boot-sync.path rice-boot-sync.service; do
         sed -e "s|@HOME@|$HOME|g" -e "s|@USER@|$(id -un)|g" "systemd/$u" | sudo install -Dm644 /dev/stdin "/etc/systemd/system/$u"
     done
@@ -456,8 +461,9 @@ finish() {
         "  3. SUPER+/   see every shortcut" \
         "" \
         "Optional" \
-        "  · sudo boot-theme              GRUB, Plymouth, login screen now (wallpaper changes redraw them)" \
-        "  · sudo systemctl enable sddm   use the themed login screen")
+        "  · sudo systemctl enable sddm   use the themed login screen" \
+        "" \
+        "GRUB, the splash and the login screen follow the wallpaper by themselves.")
     echo
     if [ "$fancy" = 1 ]; then gum style --margin "0 2" "$next"; else echo "$next" | sed 's/^/  /'; fi
     echo
