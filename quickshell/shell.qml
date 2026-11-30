@@ -6,6 +6,7 @@ import "bar"
 import "panel"
 import "osd"
 import "overlays"
+import "sysmon"
 
 // The rice's desktop shell (Quickshell). Installed to ~/.config/quickshell/rice and
 // started by Hyprland with `qs -c rice`.
@@ -15,8 +16,7 @@ import "overlays"
 //   osd/       volume / mic / brightness pill, notification toasts
 //              (the notification daemon is common/Notifs.qml)  ipc: notifs toggleDnd|clear
 //   overlays/  cheatsheet, settings, wallpaper picker, launcher, polkit prompt
-//   lock/      not loaded: Manga.js, InkPanel.qml and ink.frag, used by the login screen (sddm/,
-//              scripts/boot-theme). The lock screen is hyprlock (hypr/hyprlock.conf, scripts/rice-lock).
+//   sysmon/    the system monitor window on SUPER+Esc (special:sysmon)  ipc: sysmon open|close
 //   common/    theme (palette.json), system state, icons
 ShellRoot {
     Variants {
@@ -53,4 +53,5 @@ ShellRoot {
     WallPicker {}
     Launcher {}
     PolkitPopup {}
+    Sysmon {}
 }
