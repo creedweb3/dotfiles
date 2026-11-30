@@ -325,7 +325,6 @@ EOT
     done < <(grep -E '^[a-z_]+ = ' btop/rice.conf)
     install -Dm755 scripts/wall "$HOME/.local/bin/wall"
     install -Dm755 scripts/cursor-theme "$HOME/.local/bin/cursor-theme"
-    install -Dm755 scripts/manga-frames "$HOME/.local/bin/manga-frames"
     install -Dm755 scripts/rice-lock "$HOME/.local/bin/rice-lock"
     install -Dm755 scripts/rice-special "$HOME/.local/bin/rice-special"
     install -Dm755 scripts/rice-shell "$HOME/.local/bin/rice-shell"
@@ -336,8 +335,6 @@ EOT
     install -Dm755 scripts/rice-prewarm "$HOME/.local/bin/rice-prewarm"
     # linked, not copied: it finds the repo (and personal/) through the link
     ln -sfn "$here/scripts/rice-snapshot" "$HOME/.local/bin/rice-snapshot"
-    # manga-frames (images for the login screen) reads the preset list from here when run from ~/.local/bin.
-    sudo install -d /usr/local/share/rice && sudo cp -r presets /usr/local/share/rice/
     # boot-theme runs as root (sudo boot-theme), so it lives where sudo finds it; it loads palette-pick beside it.
     sudo install -Dm755 -t /usr/local/bin scripts/boot-theme scripts/palette-pick
     sudo install -Dm644 -t /usr/local/share/rice/sddm sddm/Main.qml sddm/metadata.desktop sddm/theme.conf
