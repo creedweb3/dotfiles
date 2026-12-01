@@ -1,10 +1,11 @@
 import QtQuick
-import QtQuick.Effects
 import "../common"
 
 // Pixel build: what this holds is revealed through a grid of squares that grow in one after
 // another, spreading diagonally down and out from `originX` (the bar box that opened it).
 // The mask runs only while it plays; once built the content is drawn normally, so text stays sharp.
+// The squares are drawn by a shader (shaders/pixelmask.frag), not one item each, so they can be tiny:
+// 4 screen pixels, on the pixel grid.
 // Call play() when the panel opens and unplay() when it closes: the squares shrink away from the
 // far edges back toward the box. `busy` is true while either runs (keep the window shown till then).
 Item {
@@ -12,7 +13,7 @@ Item {
 
     default property alias content: holder.data
     property real originX: width / 2   // where the build starts, along the top edge
-    property real tile: 22
+    property real tile: 4 / Theme.uiScale   // one square: 4 screen pixels
     property int duration: 600
     property real progress: 1          // 0 nothing, 1 fully built
     // the bar: start this frame with a fast-start curve, so it answers the mouse at once
@@ -28,7 +29,9 @@ Item {
     readonly property int rows: Math.max(1, Math.ceil(height / tile))
     readonly property real originCol: Math.max(0, Math.min(cols - 1, Math.floor(originX / tile)))
     readonly property real span: Math.max(originCol, cols - 1 - originCol) + rows - 1   // the furthest square's step
-    readonly property real soft: 4     // how many steps each square takes to grow in
+    // how many steps each square takes to grow in: about 50 units of growing squares at the front,
+    // whatever the square size
+    readonly property real soft: Math.max(4, 50 / tile)
 
     readonly property bool busy: build.running || unbuild.running || pending
 
@@ -102,43 +105,17 @@ Item {
         visible: false
         textureSize: Qt.size(Math.ceil(width * Theme.uiScale), Math.ceil(height * Theme.uiScale))
     }
-    MultiEffect {
+    // the content through the square mask, while building or un-building
+    ShaderEffect {
         anchors.fill: holder
-        source: snap
         visible: root.progress < 1
-        maskEnabled: true
-        maskSource: mask
-        maskThresholdMin: 0.5
-        maskSpreadAtMin: 0.0
-    }
-
-    Item {
-        id: mask
-        width: root.width
-        height: root.height
-        visible: false
-        // the square mask stays rendered and ready (it never changes while the panel is open), so
-        // closing starts on the very next frame instead of first rebuilding it
-        layer.enabled: true
-
-        Repeater {
-            // always made, so none are still being created when the build starts
-            model: root.cols * root.rows
-
-            Rectangle {
-                required property int index
-                readonly property int c: index % root.cols
-                readonly property int r: Math.floor(index / root.cols)
-                readonly property real step: Math.abs(c - root.originCol) + r
-                // 0 -> 1 as the build front passes this square
-                readonly property real t: Math.max(0, Math.min(1, (root.progress * (root.span + root.soft) - step) / root.soft))
-                x: c * root.tile + (root.tile - width) / 2
-                y: r * root.tile + (root.tile - height) / 2
-                width: root.tile * (0.35 + 0.67 * t)
-                height: width
-                color: "black"
-                opacity: t > 0.02 ? 1 : 0
-            }
-        }
+        property variant source: snap
+        property size area: Qt.size(width, height)
+        property real tile: root.tile
+        property real progress: root.progress
+        property real originCol: root.originCol
+        property real span: root.span
+        property real soft: root.soft
+        fragmentShader: Qt.resolvedUrl("shaders/pixelmask.frag.qsb")
     }
 }
