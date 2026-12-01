@@ -346,6 +346,14 @@ EOT
     install -Dm755 scripts/rice-lockinfo "$HOME/.local/bin/rice-lockinfo"
     install -Dm755 scripts/rice-prewarm "$HOME/.local/bin/rice-prewarm"
     install -Dm755 scripts/rice-noise "$HOME/.local/bin/rice-noise"
+    # put them on bash's PATH (Arch's default ~/.bashrc leaves ~/.local/bin out), once, above
+    # ~/.bashrc's interactive-only part so scripts find them too
+    if [ -f "$HOME/.bashrc" ] && ! grep -q "rice's commands" "$HOME/.bashrc"; then
+        { echo "# the rice's commands (wall, rice-shell, rice-gapcheck, ...): dotfiles/install.sh puts them here"
+          echo 'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac'
+          echo
+          cat "$HOME/.bashrc"; } > "$HOME/.bashrc.rice" && mv "$HOME/.bashrc.rice" "$HOME/.bashrc"
+    fi
     # noise suppression used to be a filter in pipewire.conf.d that restarted PipeWire on every toggle;
     # one left on by an earlier version moves to rice-noise's user service (removed from the running
     # PipeWire, no restart)
