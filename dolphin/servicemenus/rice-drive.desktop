@@ -1,16 +1,11 @@
 [Desktop Entry]
 Type=Service
-MimeType=inode/directory;
-Actions=manageDrive;formatDrive;
+MimeType=all/all;
+Actions=manageDrive;
 X-KDE-Submenu=Drive
 Icon=drive-harddisk
 
 [Desktop Action manageDrive]
-Name=Manage this drive (Disks)
-Icon=drive-harddisk
-Exec=rice-drive manage %f
-
-[Desktop Action formatDrive]
-Name=Format this drive…
-Icon=edit-clear-all
-Exec=rice-drive format %f
+Name=Manage or format this drive (Partition Manager)
+Icon=partitionmanager
+Exec=rice-drive %f
