@@ -70,6 +70,9 @@ hl.on("hyprland.start", function()
     -- The system is on a hard drive: read Brave, Tidal, Spotify, Vesktop and Claude into RAM once,
     -- at idle disk priority, so even their first launch is fast (scripts/rice-prewarm).
     hl.exec_cmd("sleep 20 && " .. home .. "/.local/bin/rice-prewarm")
+    -- Music, the special browser and chat start hidden on their special workspaces, one after another,
+    -- so SUPER+M / SUPER+SHIFT+B / SUPER+C show a window that is already loaded (scripts/rice-special).
+    hl.exec_cmd("sleep 10 && " .. home .. "/.local/bin/rice-special --preload music browser chat")
     -- Night light (Settings > Display > Night light) if it was left on.
     hl.exec_cmd('f="$HOME/.config/hypr/rice-night.conf"; grep -q "^# rice: enabled=1" "$f" 2>/dev/null && hyprsunset -c "$f"')
     -- No polkit-gnome: Quickshell (overlays/PolkitPopup.qml) is the polkit agent.
@@ -189,6 +192,10 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.5, bezier = 
 -- browser and sysmon are rice-started windows (scripts/rice-special) with their own class, so the
 -- normal browser (SUPER+B) and terminals stay on the workspaces. The sysmon is a Quickshell window,
 -- matched by its title (rice-sysmon) below; the class here still catches a `kitty --class rice-sysmon`.
+-- Not "silent": a window of these apps shows its special workspace when it opens. With silent, an app
+-- opened from the launcher, the tray or a link (and Discord's update splash, then its main window)
+-- opened out of sight and looked like it never started. The login preload (rice-special --preload)
+-- keeps its windows hidden with an exec rule instead.
 local special = {
     music = "^(Spotify|spotify|tidal-hifi|TIDAL|rice-music)$",   -- rice-music: ncmpcpp for mpd
     chat = "^(vesktop|discord|org\\.telegram\\.desktop|telegram-desktop)$",
@@ -199,14 +206,14 @@ for name, class in pairs(special) do
     hl.window_rule({
         name = "special-" .. name,
         match = { class = class },
-        workspace = "special:" .. name .. " silent",
+        workspace = "special:" .. name,
         opacity = "0.96 0.96",
     })
 end
 hl.window_rule({
     name = "special-sysmon-qs",
     match = { title = "^(rice-sysmon)$" },
-    workspace = "special:sysmon silent",
+    workspace = "special:sysmon",
     opacity = "0.96 0.96",
 })
 -- Apps (kitty among them) ask to open maximized, which on a busy workspace looked like a new terminal
