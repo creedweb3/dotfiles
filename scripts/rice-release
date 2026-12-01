@@ -68,7 +68,7 @@ case "$want" in
     "")
         if grep -qE '^[a-z]+(\([^)]*\))?!:' <<< "$subjects" || grep -q '^BREAKING CHANGE:' <<< "$bodies"; then want=major
         elif grep -qE '^feat(\([^)]*\))?:' <<< "$subjects"; then want=minor
-        else want=patch; fi ;;
+        else want="patch"; fi ;;
 esac
 case "$want" in
     major) next="$((M + 1)).0.0" ;;
