@@ -23,6 +23,28 @@ esac
 mkdir -p "$(dirname "$state")"
 realpath "$img" > "$state"
 
+# A wallpaper from a preset brings its preset's symbol (bar, lock screen, login, boot), as picking
+# the preset in the quick panel's Theme tab does; an image of your own keeps the current symbol.
+# The preset's own file counts, and so does its copy in ~/Pictures/wallpapers (one flat folder):
+# when two presets have a file of that name, the current preset wins. ~/.config/wallust links to
+# the repo's wallust/, so presets/ sits beside it (this script runs as a copy in ~/.local/bin).
+link="$HOME/.config/wallust/templates/symbol.svg"
+preset_of() {  # preset_of <image path>: the preset it ships in, or nothing
+    local d=$1 f=$2 p cur
+    case "$f" in "$d/presets/"*/wallpapers/*) p=${f#"$d/presets/"}; echo "${p%%/*}"; return ;; esac
+    cur=$(basename "$(dirname "$(readlink "$link")")")
+    [ -n "$cur" ] && [ -f "$d/presets/$cur/wallpapers/${f##*/}" ] && { echo "$cur"; return; }
+    for p in "$d"/presets/*/wallpapers/"${f##*/}"; do
+        [ -f "$p" ] && { p=${p#"$d/presets/"}; echo "${p%%/*}"; return; }
+    done
+}
+repo=$(readlink -f "$HOME/.config/wallust/..")
+preset=$(preset_of "$repo" "$(realpath "$img")")
+if [ -n "$preset" ] && [ -f "$repo/presets/$preset/symbol.svg" ] &&
+    [ "$(readlink "$link")" != "../../presets/$preset/symbol.svg" ]; then
+    ln -sfn "../../presets/$preset/symbol.svg" "$link"
+fi
+
 # palette-pick lives in /usr/local/bin (install.sh), or beside this script in the repo.
 pick=$(command -v palette-pick || echo "$(dirname "$(realpath "$0")")/palette-pick")
 colours() {
