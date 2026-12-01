@@ -58,6 +58,19 @@ colours() {
     # hyprlock reads neither SVG nor a path from a file: give it a fixed link and a PNG symbol.
     ln -sfn "$(realpath "$img")" "$cache/wallpaper"
     rsvg-convert -h 512 "$cache/symbol.svg" -o "$cache/symbol.png" 2>/dev/null || true
+    # How far the symbol's artwork reaches from its centre, as a share of half the square it is drawn
+    # in (1: the middle of each edge, 1.41: the corners). The bar's disc (bar/StatsHub.qml) sizes the
+    # symbol by it, so a symbol drawn out to the corners still fits inside the round ring.
+    python3 -I - "$cache/symbol.png" > "$cache/.symbol-reach" 2>/dev/null <<'PY' &&
+import math, sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGBA")
+w, h = im.size; s = max(w, h); a = im.getchannel("A").load()
+cx, cy = w / 2, h / 2
+r = max((math.hypot(x + .5 - cx, y + .5 - cy) for y in range(0, h, 2) for x in range(0, w, 2) if a[x, y] > 64), default=s / 2)
+print(f"{r / (s / 2):.3f}")
+PY
+        mv -f "$cache/.symbol-reach" "$cache/symbol-reach" || rm -f "$cache/.symbol-reach"
 }
 if [ -n "${only_colours:-}" ]; then colours; exit; fi
 

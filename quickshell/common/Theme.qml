@@ -201,6 +201,21 @@ Singleton {
         onLoaded: root.wallpaperPath = text().trim()
     }
 
+    // how far the symbol's artwork reaches from its centre, as a share of half its size (1: the
+    // middle of each edge, 1.41: the corners), measured by `wall`: the bar's disc fits it inside the ring
+    property real symbolReach: 1
+    FileView {
+        id: reachFile
+        path: root.cacheDir + "/symbol-reach"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            const v = parseFloat(text());
+            root.symbolReach = v >= 0.3 && v <= 1.5 ? v : 1;
+        }
+    }
+
     FileView {
         id: symbolFile
         path: root.cacheDir + "/symbol.svg"
@@ -219,6 +234,7 @@ Singleton {
         function reload(): void {
             paletteFile.reload();
             wallFile.reload();
+            reachFile.reload();
             root.rev++;
         }
         // match Hyprland's live border_size (rice-gapcheck --watch calls this when the bar's outlines

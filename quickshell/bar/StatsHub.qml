@@ -61,8 +61,12 @@ Item {
 
         Image {
             id: symbol
-            anchors.fill: parent
-            anchors.margins: 3
+            // inside the ring with a little room: the artwork's farthest point (Theme.symbolReach,
+            // measured by `wall`) stays clear of the ring, so a symbol drawn out to its corners
+            // isn't cut by it, even spinning. Round symbols keep the full size.
+            width: Math.min(parent.width - 6, 2 * (parent.width / 2 - Theme.border - 1.5) / Theme.symbolReach)
+            height: width
+            anchors.centerIn: parent
             source: Theme.symbolPath
             sourceSize: Qt.size(64, 64)
             fillMode: Image.PreserveAspectFit
