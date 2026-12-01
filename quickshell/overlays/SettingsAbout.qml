@@ -22,7 +22,8 @@ Column {
             "echo \"user=$USER\"; " +
             "echo \"preset=$(basename \"$(dirname \"$(readlink \"$HOME/.config/wallust/templates/symbol.svg\")\")\")\"; " +
             "s=$(cut -d. -f1 /proc/uptime); echo \"up=$((s / 3600)) h $((s % 3600 / 60)) min\"; " +
-            "echo \"dotfiles=$(readlink -f \"$HOME/.config/wallust/..\" | sed \"s|^$HOME|~|\")\""]
+            "r=$(readlink -f \"$HOME/.config/wallust/..\"); echo \"rice=v$(cat \"$r/VERSION\" 2>/dev/null || echo ?)\"; " +
+            "echo \"dotfiles=$(echo \"$r\" | sed \"s|^$HOME|~|\")\""]
         stdout: StdioCollector {
             onStreamFinished: page.info = this.text.split("\n").filter(x => x.indexOf("=") > 0)
                 .map(x => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)])

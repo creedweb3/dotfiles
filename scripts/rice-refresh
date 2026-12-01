@@ -30,6 +30,13 @@ has() { [ "$changed" = all ] || grep -qE "$1" <<< "$changed"; }
 bin="$HOME/.local/bin"
 say() { echo "rice-refresh: $*"; }
 
+# ---- a new version: say which, and where to read what changed
+if [ -n "$old" ] && has '^VERSION$'; then
+    was=$(git -C "$repo" show "$old:VERSION" 2>/dev/null || echo "?"); now=$(cat "$repo/VERSION")
+    say "rice v$was -> v$now; what changed: $repo/CHANGELOG.md"
+    notify-send -a rice "Rice updated to v$now" "From v$was. What changed: CHANGELOG.md in your dotfiles, or the release page on GitHub." 2>/dev/null || true
+fi
+
 # ---- the running desktop (only inside a Hyprland session: not over SSH or on a console)
 if hyprctl version >/dev/null 2>&1; then
     if has '^(wallust/|presets/|scripts/(wall|palette-pick)$)'; then
