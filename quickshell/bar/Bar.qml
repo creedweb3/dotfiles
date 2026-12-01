@@ -169,9 +169,11 @@ PanelWindow {
 
     Component.onCompleted: Hyprland.refreshMonitors()
 
-    // A small pop-up for a bar box: centred under it, on this screen.
+    // A small pop-up for a bar box, on this screen: as wide as the right group of boxes and in line
+    // with it, so pop-ups keep the bar's balanced edges; it builds out from the box clicked.
     function sideFor(kind, box) {
-        Popup.toggleSide(kind, box.mapToItem(null, box.width / 2, 0).x + Theme.barSide, bar.screen.name);
+        Popup.toggleSide(kind, box.mapToItem(null, box.width / 2, 0).x + Theme.barSide, bar.screen.name,
+                         sysRow.mapToItem(null, 0, 0).x + Theme.barSide, sysRow.width);
     }
 
     // everything the bar shows; slides up out of view when auto-hidden
@@ -246,6 +248,8 @@ PanelWindow {
     Clock {
         id: clock
         screenName: bar.screen.name
+        // its notification centre spans the left group (clock + music), as the right pop-ups do the right
+        spanWidth: music.x + music.width - clock.x
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
     }
@@ -304,6 +308,7 @@ PanelWindow {
     // Now playing sits right of the clock and takes only the room left before the workspaces,
     // so a long title never slides under them.
     Music {
+        id: music
         anchors.left: clock.right
         anchors.leftMargin: Theme.gap
         anchors.verticalCenter: parent.verticalCenter

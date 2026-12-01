@@ -13,8 +13,8 @@ Rectangle {
     readonly property real length: player && player.lengthSupported ? player.length : 0
     readonly property bool poster: Prefs.mstyle === "poster"
 
-    width: 248
-    height: poster ? 248 : 254 + info.implicitHeight
+    width: Popup.playerWidth   // as wide as the bar's music box it opens under
+    height: poster ? width : width + 6 + info.implicitHeight
     color: Theme.glass
     border.width: Theme.border
     border.color: Theme.line

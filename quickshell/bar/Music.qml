@@ -176,8 +176,9 @@ Box {
                 player.togglePlaying();
             return;
         }
-        // the mini player (248 wide) opens under this box, its left edge in line with the box's
-        Popup.playerRight = root.mapToItem(null, 0, 0).x + Theme.barSide + 248;
+        // the mini player opens under this box, exactly as wide and in line with it
+        Popup.playerX = root.mapToItem(null, 0, 0).x + Theme.barSide;
+        Popup.playerWidth = root.width;
         Popup.toggle("player");
     }
 }
