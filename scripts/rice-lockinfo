@@ -7,8 +7,11 @@
 #   stats    cpu, memory, temperature, uptime on one line
 #   sys      the system card: uptime in its title, then cpu, memory, temperature and disk as bars
 #   prev / ctl / next   the music buttons' glyphs (empty when nothing plays; hyprlock's onclick runs playerctl)
-#   music    now playing: title, artist and a progress bar (empty when nothing plays)
-#   cover    path of the playing track's cover (downloaded once into the cache), for the image widget
+#   music    now playing: title, artist and a progress bar; when nothing plays or is paused, the
+#            last-played track instead (empty if there is none yet)
+#   cover    path of the playing (or last-played) track's cover, for the image widget
+#   remember TITLE ARTIST ART_URL PLAYER: save the last-played track (the shell, common/Sys.qml,
+#            calls this once a track has played a few seconds)
 #   cal      this month, today highlighted
 #   hint     the line under the password field: a caps lock warning when caps lock is on
 #   playing  exit 0 when something plays (hyprlock shows the controls only then)
@@ -100,8 +103,35 @@ prev|next)
     st=$(playerctl status 2>/dev/null); [ "$st" = Playing ] || [ "$st" = Paused ] || { echo; exit 0; }
     [ "$1" = prev ] && echo "󰒮" || echo "󰒭"
     ;;
+remember)
+    # the title, artist, player and when, one per line, and the cover as last-art: copied now,
+    # since a browser's file:// art is gone once it closes
+    [ -n "${2:-}" ] || exit 0
+    tmp=$(mktemp "$cache/.last.XXXXXX") || exit 1
+    case ${4:-} in
+        file://*) p=${4#file://}; cp -f "$(printf '%b' "${p//%/\\x}")" "$tmp.art" 2>/dev/null ;;
+        http*)    curl -fsSL --max-time 8 "$4" -o "$tmp.art" 2>/dev/null ;;
+    esac
+    if [ -s "$tmp.art" ]; then mv -f "$tmp.art" "$cache/last-art"; else rm -f "$tmp.art" "$cache/last-art"; fi
+    one() { printf '%s' "$1" | tr '\n' ' '; }
+    printf '%s\n%s\n%s\n%s\n' "$(one "$2")" "$(one "${3:-}")" "$(one "${5:-}")" "$(date +%s)" > "$tmp" &&
+        mv -f "$tmp" "$cache/last.txt"
+    ;;
 music)
-    st=$(playerctl status 2>/dev/null); [ "$st" = Playing ] || [ "$st" = Paused ] || { echo; exit 0; }
+    st=$(playerctl status 2>/dev/null)
+    if [ "$st" != Playing ] && [ "$st" != Paused ]; then
+        # nothing live: the last-played track, with the player and how long ago where the bar goes
+        [ -s "$cache/last.txt" ] || { echo; exit 0; }
+        { read -r title; read -r artist; read -r player; read -r when; } < "$cache/last.txt"
+        s=$(( $(date +%s) - ${when:-0} ))
+        if [ $s -lt 60 ]; then ago="just now"; elif [ $s -lt 3600 ]; then ago="$((s / 60))m ago"
+        elif [ $s -lt 86400 ]; then ago="$((s / 3600))h ago"; else ago="$((s / 86400))d ago"; fi
+        player=$(printf '%s' "$player" | tr '[:upper:]' '[:lower:]')
+        printf "<span weight='bold' foreground='#ececec'>LAST PLAYED</span>\n%s\n%s\n%s\n" \
+            "$(b "$(printf '%s' "${title:0:34}" | esc)")" "$(printf '%s' "${artist:0:34}" | esc)" \
+            "$(printf '%s' "${player:+$player  ·  }$ago" | esc)"
+        exit 0
+    fi
     title=$(playerctl metadata title 2>/dev/null | esc); artist=$(playerctl metadata artist 2>/dev/null | esc)
     pos=$(playerctl position 2>/dev/null | cut -d. -f1); len=$(( $(playerctl metadata mpris:length 2>/dev/null || echo 0) / 1000000 ))
     bar=""
@@ -117,14 +147,20 @@ cover)
     # square. Always centre-cropped to a square first, so art of any shape is never stretched.
     out="$cache/cover.png"
     st=$(playerctl status 2>/dev/null)
-    if [ "$st" != Playing ] && [ "$st" != Paused ]; then rm -f "$out"; echo "$out"; exit 0; fi
-    url=$(playerctl metadata mpris:artUrl 2>/dev/null)
     raw=""
-    case $url in
-        file://*) raw=${url#file://} ;;
-        http*)    raw="$cache/$(printf '%s' "$url" | md5sum | cut -c1-12)"
-                  [ -s "$raw" ] || curl -fsSL --max-time 4 "$url" -o "$raw" 2>/dev/null ;;
-    esac
+    if [ "$st" = Playing ] || [ "$st" = Paused ]; then
+        url=$(playerctl metadata mpris:artUrl 2>/dev/null)
+        case $url in
+            file://*) raw=${url#file://} ;;
+            http*)    raw="$cache/$(printf '%s' "$url" | md5sum | cut -c1-12)"
+                      [ -s "$raw" ] || curl -fsSL --max-time 4 "$url" -o "$raw" 2>/dev/null ;;
+        esac
+    elif [ -s "$cache/last.txt" ] && [ -s "$cache/last-art" ]; then
+        # nothing live: the last-played track's cover (vinyl: the tonearm at rest)
+        st=Stopped; raw="$cache/last-art"; url="last:$(stat -c %Y "$raw")"
+    else
+        rm -f "$out"; echo "$out"; exit 0
+    fi
     style=$(jq -r '.mstyle // "vinyl"' "$HOME/.config/rice/prefs.json" 2>/dev/null)
     key="$style:$st:$url"
     if [ -s "${raw:-/nonexistent}" ]; then
@@ -219,5 +255,5 @@ hint)
     else echo "type your password · enter unlocks"; fi
     ;;
 *)
-    echo "usage: rice-lockinfo greet|status|stats|music|cover|cal|hint" >&2; exit 2 ;;
+    echo "usage: rice-lockinfo greet|status|stats|sys|music|cover|remember|cal|hint" >&2; exit 2 ;;
 esac

@@ -314,6 +314,20 @@ Singleton {
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     }
 
+    // ---- last played: the lock screen shows it when nothing plays (scripts/rice-lockinfo remember).
+    // Saved once a track has played 3 s, so skipping through tracks doesn't save each one.
+    readonly property var playingTrack: player && player.isPlaying && player.trackTitle
+        ? [player.trackTitle, player.trackArtist || "", player.trackArtUrl || "", player.identity || ""] : null
+    readonly property string playingKey: playingTrack ? playingTrack.join("\n") : ""
+    onPlayingKeyChanged: if (playingKey) rememberTimer.restart()
+    Timer {
+        id: rememberTimer
+        interval: 3000
+        onTriggered: if (root.playingTrack)
+            Quickshell.execDetached([root.home + "/.local/bin/rice-lockinfo", "remember"].concat(root.playingTrack))
+    }
+    readonly property string home: Quickshell.env("HOME")
+
     // ---- Hyprland 0.55+ (Lua config): dispatch takes an hl.dsp expression
     function goWorkspace(id) {
         Hyprland.dispatch(`hl.dsp.focus({ workspace = ${id} })`);
