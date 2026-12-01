@@ -16,6 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 here=$(pwd)
+version=$(cat VERSION 2>/dev/null || echo "?")   # the rice's version (CHANGELOG.md)
 
 # ---------------------------------------------------------------- package lists (packages/)
 list() { sed 's/#.*//; s/[[:space:]]*$//' "$1" | grep -v '^$'; }   # names in a list file, no comments
@@ -105,10 +106,10 @@ mmss() { printf '%d:%02d' $(($1 / 60)) $(($1 % 60)); }
 banner() {
     if [ "$fancy" = 1 ]; then
         gum style --border rounded --border-foreground "$accent" --padding "0 3" --margin "1 2" \
-            "$(gum style --foreground "$accent" --bold '▲  rice installer')" \
+            "$(gum style --foreground "$accent" --bold "▲  rice installer  v$version")" \
             "$(gum style --faint 'Hyprland · Quickshell · wallust')"
     else
-        echo; echo "  rice installer: Hyprland, Quickshell, wallust"; echo
+        echo; echo "  rice installer v$version: Hyprland, Quickshell, wallust"; echo
     fi
 }
 

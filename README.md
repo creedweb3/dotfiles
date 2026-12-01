@@ -20,7 +20,7 @@ JetBrains Mono is the font everywhere.
 [Notifications and bar pop-ups](#notifications-and-bar-pop-ups) ·
 [Settings](#settings) · [Lock screen](#lock-screen) ·
 [Boot and login screens](#boot-and-login-screens) · [Extras](#extras) ·
-[Layout](#layout) · [License](#license)
+[Layout](#layout) · [Releasing](#releasing) · [License](#license)
 
 ## From a blank PC
 
@@ -272,6 +272,13 @@ change it prints what to run instead (`./install.sh --yes`, or the `pacman` /
 pull arrives: new commands, Dolphin's Drive menu, pendrive automount (once
 udiskie is installed), and default apps where you have not chosen one; links
 to files that left the rice (yazi's) are removed.
+
+Each release has a version (Settings > About shows yours) and notes in
+[CHANGELOG.md](CHANGELOG.md), also on the
+[releases page](https://github.com/creedweb3/dotfiles/releases). When a pull
+moves you to a new version, a notification says which. `main` is the latest
+code; to stay on releases only, check out a version tag (`git checkout v1.0.0`)
+and move to the next with `git fetch --tags && git checkout v1.1.0`.
 
 Quickshell has to be built for the exact Qt that is installed, and Arch
 sometimes ships a Qt update before its rebuilt Quickshell (the bar then warns it
@@ -572,6 +579,31 @@ switch.
 - `rice/deck.conf`: default commands for the quick panel's deck buttons
 - `packages/`: what install.sh installs, core packages and the optional apps
 - `.github/workflows/lint.yml`: shellcheck, ruff and qmllint on every push
+- `VERSION`, `CHANGELOG.md`: the release and its notes; `scripts/rice-release`
+  cuts one and `.github/workflows/release.yml` publishes it (see Releasing)
+
+## Releasing
+
+For the maintainer. Versions are [Semantic Versioning](https://semver.org):
+MAJOR when updating needs users to do something by hand, MINOR for new
+features, PATCH for fixes. `VERSION` holds the current one.
+
+Write commits as `feat: ...`, `fix: ...`, `perf: ...` (a `!` after the type,
+`feat!: ...`, marks one that needs action on updating). Notes worth more than a
+commit subject can go under `## [Unreleased]` in `CHANGELOG.md` as you go.
+Then, on a clean `main`:
+
+```sh
+scripts/rice-release --dry-run   # the next version and its notes
+scripts/rice-release             # or: patch | minor | major | X.Y.Z
+```
+
+It picks the version from the commits (breaking: major, a feat: minor, else
+patch), takes the Unreleased notes or drafts them from the commits, opens them
+in `$EDITOR`, then sets `VERSION`, commits `release: vX.Y.Z`, tags it and,
+after you confirm, pushes both. The tag makes the GitHub Release page with the
+same notes (`.github/workflows/release.yml`, which refuses a tag that `VERSION`
+or `CHANGELOG.md` don't match).
 
 ## License
 
