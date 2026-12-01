@@ -1,0 +1,10 @@
+# Copied to ~/.config/systemd/user/ by install.sh (and kept up to date by rice-refresh).
+[Unit]
+Description=udiskie: mount removable drives as they are plugged in
+
+[Service]
+ExecStart=/usr/bin/udiskie
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

@@ -21,12 +21,39 @@ rofi
 fastfetch
 btop
 cava
+ffmpegthumbnailer
+
+# files and drives: Dolphin (SUPER+E), its thumbnails and "Open with", Partition Manager for
+# formatting, and pendrives mounted the moment they are plugged in (udiskie)
 dolphin
 kio-extras
 ffmpegthumbs
+kdegraphics-thumbnailers
 archlinux-xdg-menu
 partitionmanager
-ffmpegthumbnailer
+udisks2
+udiskie
+
+# videos: VLC with every plugin, the GStreamer codecs as its fallback, DVDs and Blu-ray, and
+# hardware decoding (VDPAU; install.sh adds the VA-API driver for an NVIDIA or Intel GPU)
+vlc
+vlc-plugins-all
+pipewire-jack    # vlc-plugins-all needs a JACK; this one is PipeWire's (else pacman picks jack2)
+gst-plugins-base
+gst-plugins-good
+gst-plugins-bad
+gst-plugins-ugly
+gst-libav
+libdvdcss
+libaacs
+libvdpau
+
+# photos: Gwenview, with HEIC/AVIF/JPEG XL, camera RAW, PSD, EXR and more
+gwenview
+qt6-imageformats
+kimageformats
+libheif
+libraw
 
 # wallpaper, colours and screenshots
 awww
