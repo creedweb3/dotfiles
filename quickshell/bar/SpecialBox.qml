@@ -33,9 +33,10 @@ Box {
         color: root.current ? Theme.bg : root.bright ? Theme.fg : Theme.alpha(Theme.fg, 0.45)
     }
 
-    // Hyprland's Lua dispatch; names are checked first since they go into Lua source
+    // rice-special starts (or, for a preloaded Vesktop, un-hides) the app when it has no window, so the
+    // workspace never opens empty. Hyprland's Lua dispatch for any other; names checked as they go into Lua.
     onClicked: {
-        if (name === "browser" || name === "sysmon")
+        if (name === "browser" || name === "sysmon" || name === "music" || name === "chat")
             Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-special", name]);
         else if (/^[A-Za-z0-9_-]+$/.test(name))
             Hyprland.dispatch(`hl.dsp.workspace.toggle_special("${name}")`);
