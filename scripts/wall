@@ -96,6 +96,16 @@ qtdir="$HOME/.config/qt6ct"
 # (~/.local/share/color-schemes/Wallust.colors); it recolours on its next start.
 command -v kwriteconfig6 >/dev/null &&
     kwriteconfig6 --file dolphinrc --group UiSettings --key ColorScheme Wallust
+# KDE Partition Manager keeps its bar colours in its own config, beside window state, so wallust
+# writes them to a side file and they are copied in key by key; it recolours on its next start.
+pmcolors="$HOME/.cache/rice/partitionmanager-colors"
+if [ -f "$pmcolors" ] && command -v kwriteconfig6 >/dev/null; then
+    while IFS='=' read -r key value; do
+        case $key in fileSystemColorCode*)
+            kwriteconfig6 --file partitionmanagerrc --group "KDE Partition Manager" --key "$key" "$value" ;;
+        esac
+    done < "$pmcolors"
+fi
 # Discord (Vesktop) watches its themes folder itself; openTHX watches colors.json.
 # GTK apps never reread gtk.css while running, but GTK 3 apps reload their theme when its name
 # changes: GTK 3 colours are in the "rice" theme (wallust/templates/gtk3-theme.css), so switching

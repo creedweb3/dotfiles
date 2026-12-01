@@ -27,6 +27,8 @@ qt6ct     = { template = "qt6ct.conf",     target = "~/.config/qt6ct/colors/wall
 kdeglobals = { template = "kdeglobals",    target = "~/.config/kdeglobals" }
 # ...and they look up the scheme kdeglobals names ("Wallust") as a .colors file.
 kdecolors = { template = "kdeglobals",     target = "~/.local/share/color-schemes/Wallust.colors" }
+# KDE Partition Manager's bar colours; scripts/wall copies them into partitionmanagerrc.
+partitionmanager = { template = "partitionmanager", target = "~/.cache/rice/partitionmanager-colors" }
 # openTHX app: reads this file and recolours itself live (app/lib/rice.dart).
 openthx   = { template = "openthx.json",   target = "~/.config/openthx/colors.json" }
 # The active preset: templates/symbol.svg links to presets/<name>/symbol.svg (not in git).
