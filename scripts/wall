@@ -91,6 +91,11 @@ pkill -USR1 -x cava    # cava reloads its config (colours included)
 # Running Qt apps: qt6ct rereads its settings and colour scheme when its folder changes.
 qtdir="$HOME/.config/qt6ct"
 [ -d "$qtdir" ] && { f=$(mktemp "$qtdir/.reload.XXXXXX") && rm -f "$f"; }
+# KDE apps (Dolphin) ignore qt6ct and kdeglobals outside Plasma: they pick Breeze light or dark
+# themselves unless told a scheme. Point Dolphin at the "Wallust" scheme wallust writes
+# (~/.local/share/color-schemes/Wallust.colors); it recolours on its next start.
+command -v kwriteconfig6 >/dev/null &&
+    kwriteconfig6 --file dolphinrc --group UiSettings --key ColorScheme Wallust
 # Discord (Vesktop) watches its themes folder itself; openTHX watches colors.json.
 # GTK apps never reread gtk.css while running, but GTK 3 apps reload their theme when its name
 # changes: GTK 3 colours are in the "rice" theme (wallust/templates/gtk3-theme.css), so switching
