@@ -1,0 +1,25 @@
+#!/bin/sh
+# rice-drive manage|format <path>: open GNOME Disks on the drive that holds <path>.
+# Dolphin's right-click "Drive" menu runs it (dolphin/servicemenus/rice-drive.desktop). Dolphin
+# has no format option of its own; Disks formats, partitions, checks and renames drives.
+# The system drive (/ and /boot) can be managed but never formatted from here.
+mode=$1 path=$2
+[ -n "$path" ] || { echo "usage: rice-drive manage|format <path>" >&2; exit 2; }
+
+dev=$(findmnt -no SOURCE -T "$path" | head -n1)
+dev=${dev%%\[*}  # btrfs subvolumes show as /dev/x[/subvol]
+case $dev in
+    /dev/*) ;;
+    *) notify-send -i drive-harddisk "Drive" "$path is not on a local drive"; exit 1 ;;
+esac
+
+if [ "$mode" = format ]; then
+    for sys in / /boot; do
+        if [ "$dev" = "$(findmnt -no SOURCE "$sys" 2>/dev/null)" ]; then
+            notify-send -i dialog-warning "Drive" "$dev holds the system ($sys): it can't be formatted"
+            exit 1
+        fi
+    done
+    exec gnome-disks --block-device "$dev" --format-device
+fi
+exec gnome-disks --block-device "$dev"
