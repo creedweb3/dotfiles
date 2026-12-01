@@ -1,0 +1,12 @@
+# udiskie: pendrives, SD cards and external drives mount the moment they are plugged in (under
+# /run/media/$USER, shown in Dolphin's sidebar) and disappear when unplugged, with a notification.
+# Internal disks are left alone: the system drive, a Windows install, and drives you mount in
+# /etc/fstab. Started by udiskie.service (a user service install.sh enables).
+program_options:
+  automount: true
+  notify: true
+  tray: false
+
+device_config:
+  - is_external: false
+    ignore: true
