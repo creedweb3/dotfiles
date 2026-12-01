@@ -92,10 +92,13 @@ pkill -USR1 -x cava    # cava reloads its config (colours included)
 qtdir="$HOME/.config/qt6ct"
 [ -d "$qtdir" ] && { f=$(mktemp "$qtdir/.reload.XXXXXX") && rm -f "$f"; }
 # KDE apps (Dolphin) ignore qt6ct and kdeglobals outside Plasma: they pick Breeze light or dark
-# themselves unless told a scheme. Point Dolphin at the "Wallust" scheme wallust writes
-# (~/.local/share/color-schemes/Wallust.colors); it recolours on its next start.
-command -v kwriteconfig6 >/dev/null &&
-    kwriteconfig6 --file dolphinrc --group UiSettings --key ColorScheme Wallust
+# themselves unless told a scheme. Point Dolphin and Gwenview at the "Wallust" scheme wallust
+# writes (~/.local/share/color-schemes/Wallust.colors); they recolour on their next start.
+if command -v kwriteconfig6 >/dev/null; then
+    for rc in dolphinrc gwenviewrc; do
+        kwriteconfig6 --file "$rc" --group UiSettings --key ColorScheme Wallust
+    done
+fi
 # KDE Partition Manager keeps its bar colours in its own config, beside window state, so wallust
 # writes them to a side file and they are copied in key by key; it recolours on its next start.
 pmcolors="$HOME/.cache/rice/partitionmanager-colors"
