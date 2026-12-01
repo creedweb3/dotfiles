@@ -25,6 +25,14 @@ Item {
         preferredRendererType: Shape.GeometryRenderer
         layer.enabled: true
         layer.samples: 8
+        // The layer doesn't always redraw when only the colours change: the cpu / mem boxes kept the
+        // old palette after a wallpaper change (or the neutral startup one) until a number changed
+        // their width. Re-make the layer when the colours change.
+        readonly property string colours: `${Theme.boxFill} ${root.edge}`
+        onColoursChanged: {
+            layer.enabled = false;
+            Qt.callLater(() => layer.enabled = true);
+        }
 
         ShapePath {
             fillColor: Theme.boxFill
