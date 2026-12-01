@@ -244,6 +244,28 @@ puts the settings back. openTHX is installed separately (its own repo): after
 installing and opening it once, the install summary gives the one line that
 restores its EQ profiles and app modes.
 
+### Updating
+
+Pull, and the running desktop follows by itself:
+
+```sh
+cd ~/dotfiles && git pull
+```
+
+The configs and the rice's commands (`wall`, `rice-shell`, ...) are links into
+the repo, so a pull changes them at once. git then runs `scripts/rice-refresh`
+(the hooks in `.githooks/`, which install.sh turns on): Hyprland reloads, the
+bar restarts and the colours are made again from the current wallpaper, each
+only when its files changed. A branch switch does the same. Parts owned by root
+(boot screens, login screen, PAM) need sudo, so when those or the package lists
+change it prints what to run instead (`./install.sh --yes`).
+
+Quickshell has to be built for the exact Qt that is installed, and Arch
+sometimes ships a Qt update before its rebuilt Quickshell (the bar then warns it
+may crash). install.sh rebuilds it when they differ, and a pacman hook checks
+again after every Qt or Quickshell update and says to run `rice-qs-rebuild`
+when they differ.
+
 ## Keys
 
 | Keys | Action |
@@ -508,6 +530,10 @@ switch.
 - `scripts/cursor-theme`: the "dart" cursor (XCursor and hyprcursor), links in
   the accent
 - `scripts/boot-theme`: GRUB, Plymouth and SDDM themes from the wallpaper
+- `scripts/rice-refresh`: brings the running desktop up to date after a pull or
+  branch switch (run by `.githooks/`)
+- `scripts/rice-qs-rebuild`: rebuilds Quickshell for the installed Qt;
+  `pacman/rice-quickshell.hook` checks it after Qt updates
 - `sddm/`: the login screen theme
 - `systemd/`: the unit that keeps the boot screens in sync
 - `networkmanager/`: the login screen's network name
