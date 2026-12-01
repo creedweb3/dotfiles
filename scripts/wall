@@ -71,8 +71,17 @@ colours
 # Reload everything that reads the generated colours.
 hyprctl reload >/dev/null 2>&1
 qs -c rice ipc call theme reload >/dev/null 2>&1
+# kitty rereads colors.conf; yazi's theme uses kitty's colour slots, so it follows along.
 pkill -SIGUSR1 kitty
-# GTK 3 apps reread gtk.css when the theme name changes; GTK 4 and Qt apps pick it up in new windows.
+pkill -USR2 -x btop    # btop reloads its config and theme
+pkill -USR1 -x cava    # cava reloads its config (colours included)
+# Running Qt apps: qt6ct rereads its settings and colour scheme when its folder changes.
+qtdir="$HOME/.config/qt6ct"
+[ -d "$qtdir" ] && { f=$(mktemp "$qtdir/.reload.XXXXXX") && rm -f "$f"; }
+# Discord (Vesktop) watches its themes folder itself; openTHX watches colors.json.
+# GTK apps never reread gtk.css while running, but GTK 3 apps reload their theme when its name
+# changes: GTK 3 colours are in the "rice" theme (wallust/templates/gtk3-theme.css), so switching
+# away and back recolours them live. GTK 4 / libadwaita apps get the colours in new windows.
 theme=$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null)
 if [ -n "$theme" ]; then
     gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita'
