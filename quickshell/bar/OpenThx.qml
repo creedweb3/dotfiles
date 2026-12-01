@@ -25,8 +25,14 @@ Box {
         command: [root.ctl, "bar"]
         stdout: StdioCollector {
             onStreamFinished: {
+                // Only on / off: openthx-ctl's own text names the playing app and its mode
+                // ("tidal-hifi stereo"), which resized the box with every song and pushed the
+                // music box around. The app and mode are in the pop-up. "off": spatial bypassed or
+                // the engine not running; "busy" (engine slow to answer) keeps the last state.
                 try {
-                    root.text = JSON.parse(text).text || "";
+                    const cls = JSON.parse(text).class || "";
+                    if (cls !== "busy" || root.text === "")
+                        root.text = cls === "bypass" || cls === "off" ? "󰋋 thx off" : "󰋋 thx on";
                 } catch (e) {
                     root.text = "";
                 }
