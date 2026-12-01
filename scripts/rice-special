@@ -1,38 +1,98 @@
 #!/bin/sh
 # rice-special browser|sysmon|music|chat: show or hide a special workspace, starting its app the first time.
+# rice-special --preload chat music browser: start those apps at login, hidden, so the first SUPER+C /
+#   SUPER+M / SUPER+SHIFT+B shows a window that is already loaded (no cold start on the hard drive).
 #   music    Settings > Default apps > music (Tidal by default), else whichever is installed; chat  Vesktop, else Discord / Telegram
-# hyprland.lua sends windows of class rice-browser / rice-sysmon to special:browser / special:sysmon.
+# hyprland.lua sends windows of these apps to their special workspace and shows it, so a window that
+# opens later (a launch from the launcher, the tray, a splash screen then the main window) is in view.
 #   browser  Brave in its own profile (~/.local/share/rice-browser), so it is a separate process
 #            whose window keeps the rice-browser class; the normal browser (SUPER+B) is untouched.
 #   sysmon   the Quickshell system monitor (quickshell/sysmon), a window titled rice-sysmon;
 #            btop stays installed for a text console or SSH
 set -eu
-name=${1:-}
-key=class   # the window property cls matches: class, or title for the sysmon
-case $name in
-    browser) cls='^rice-browser$'
-             start() { setsid -f brave --class=rice-browser --user-data-dir="$HOME/.local/share/rice-browser" >/dev/null 2>&1; } ;;
-    sysmon)  cls='^rice-sysmon$' key=title
-             start() { qs -c rice ipc call sysmon open >/dev/null 2>&1; } ;;
-    music)   cls='^(Spotify|spotify|tidal-hifi|TIDAL|rice-music)$'
-             # Settings > Default apps > music first (Tidal by default), then whichever is installed
-             start() {
-                 pick=$(jq -r '.dmusic // "tidal-hifi"' "$HOME/.config/rice/prefs.json" 2>/dev/null)
-                 [ "$pick" = spotify ] && pick=spotify-launcher
-                 for a in "$pick" tidal-hifi spotify-launcher spotify; do command -v "$a" >/dev/null && { setsid -f "$a" >/dev/null 2>&1; return; }; done
-             } ;;
-    chat)    cls='^(vesktop|discord|org\.telegram\.desktop|telegram-desktop)$'
-             start() { for a in vesktop discord telegram-desktop; do command -v $a >/dev/null && { setsid -f $a >/dev/null 2>&1; return; }; done; } ;;
-    *) echo "usage: rice-special browser|sysmon|music|chat" >&2; exit 2 ;;
-esac
 
-if ! hyprctl clients -j | jq -e --arg c "$cls" --arg k "$key" 'any(.[]; .[$k] | test($c))' >/dev/null; then
-    start
-    # wait (up to 20 s) for the window: a cold Brave start on the hard drive takes over 10 s, so the toggle below shows it
-    i=0
-    while [ $i -lt 100 ] && ! hyprctl clients -j | jq -e --arg c "$cls" --arg k "$key" 'any(.[]; .[$k] | test($c))' >/dev/null; do
-        sleep 0.2
-        i=$((i + 1))
+# app command for a special workspace (empty: nothing installed). Plain words, no quotes: it goes into
+# a Lua string for the preload below.
+app() {
+    case $1 in
+        browser) echo "brave --class=rice-browser --user-data-dir=$HOME/.local/share/rice-browser" ;;
+        music)   # Settings > Default apps > music first (Tidal by default), then whichever is installed
+                 pick=$(jq -r '.dmusic // "tidal-hifi"' "$HOME/.config/rice/prefs.json" 2>/dev/null || echo tidal-hifi)
+                 [ "$pick" = spotify ] && pick=spotify-launcher
+                 for a in "$pick" tidal-hifi spotify-launcher spotify; do
+                     # mpd is a daemon (its window is rice-music, started from the launcher): skip it here
+                     [ "$a" = mpd ] && continue
+                     command -v "$a" >/dev/null && { echo "$a"; return; }
+                 done ;;
+        chat)    for a in vesktop discord telegram-desktop; do command -v $a >/dev/null && { echo $a; return; }; done ;;
+    esac
+}
+pattern() {
+    case $1 in
+        browser) echo '^rice-browser$' ;;
+        sysmon)  echo '^rice-sysmon$' ;;
+        music)   echo '^(Spotify|spotify|tidal-hifi|TIDAL|rice-music)$' ;;
+        chat)    echo '^(vesktop|discord|org\.telegram\.desktop|telegram-desktop)$' ;;
+    esac
+}
+key() { [ "$1" = sysmon ] && echo title || echo class; }
+has_window() {
+    hyprctl clients -j | jq -e --arg c "$(pattern "$1")" --arg k "$(key "$1")" 'any(.[]; .[$k] | test($c))' >/dev/null
+}
+running() { pgrep -u "$(id -u)" -f "^(/usr/bin/|/opt/[^ ]*/)?$1( |$)" >/dev/null; }
+
+if [ "${1:-}" = --preload ]; then
+    shift
+    # One app at a time: on the hard drive, three Electron/Chromium apps reading at once all start slower.
+    for name in "$@"; do
+        cmd=$(app "$name")
+        [ -n "$cmd" ] || continue
+        has_window "$name" && continue
+        case $cmd in
+            # Vesktop loads Discord fully but maps no window (no splash either); a later `vesktop` shows it.
+            vesktop)  running vesktop || setsid -f vesktop --start-minimized >/dev/null 2>&1 ;;
+            # The rest open a window: the exec rule keeps that one window hidden on its special
+            # workspace (hyprland.lua shows the special workspace for every other window of the app).
+            *)        hyprctl dispatch "hl.dsp.exec_cmd([[$cmd]], { workspace = [[special:$name silent]] })" >/dev/null ;;
+        esac
+        # wait (up to 30 s) for the window, or for Vesktop's main window to be loaded, before the next app
+        i=0
+        while [ $i -lt 150 ] && ! has_window "$name"; do
+            [ "$cmd" = vesktop ] && [ $i -ge 40 ] && break
+            sleep 0.2
+            i=$((i + 1))
+        done
     done
+    exit 0
 fi
-hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$name\")" >/dev/null
+
+name=${1:-}
+case $name in
+    browser|sysmon|music|chat) ;;
+    *) echo "usage: rice-special browser|sysmon|music|chat  |  rice-special --preload NAME..." >&2; exit 2 ;;
+esac
+toggle() { hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$name\")" >/dev/null; }
+
+if has_window "$name"; then
+    toggle
+    exit 0
+fi
+
+# No window: start the app (or show a preloaded Vesktop from the tray: a second `vesktop` does that).
+if [ "$name" = sysmon ]; then
+    qs -c rice ipc call sysmon open >/dev/null 2>&1
+else
+    cmd=$(app "$name")
+    [ -n "$cmd" ] || { notify-send "rice" "no $name app installed" 2>/dev/null; exit 1; }
+    setsid -f $cmd >/dev/null 2>&1
+fi
+# wait (up to 20 s) for the window: a cold Brave start on the hard drive takes over 10 s
+i=0
+while [ $i -lt 100 ] && ! has_window "$name"; do
+    sleep 0.2
+    i=$((i + 1))
+done
+# hyprland.lua already showed the workspace when the window opened; show it only if it is not up
+sleep 0.05
+shown=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .specialWorkspace.name')
+[ "$shown" = "special:$name" ] || toggle
