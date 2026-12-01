@@ -6,8 +6,10 @@ re-themes to match:
 
 - **Desktop:** Hyprland, the Quickshell bar, quick panel, pop-ups, notifications,
   launcher, settings and system monitor
-- **Apps:** kitty, rofi, btop, cava, fastfetch, Dolphin, Spotify (Spicetify), Discord
-  (Vesktop), GTK and Qt apps, and the cursor
+- **Apps:** kitty, rofi, btop, cava, fastfetch, Dolphin, Gwenview, Partition Manager,
+  Spotify (Spicetify), Discord (Vesktop), GTK and Qt apps, and the cursor
+- **Ready to use:** Brave, VLC with every codec, Gwenview for photos (HEIC, AVIF,
+  JPEG XL, camera RAW…), and pendrives that mount the moment they are plugged in
 - **Boot to desktop:** the GRUB menu, the Plymouth splash, the login screen (SDDM)
   and the lock screen (hyprlock)
 
@@ -178,14 +180,18 @@ finished steps stay as a ✓ with their time. The menus use
 What it sets up:
 
 - **Packages:** everything in `packages/` (pacman, then the AUR through yay,
-  which it installs if missing), and the optional apps you picked.
+  which it installs if missing), the video decoding driver for your GPU (NVIDIA
+  or Intel; AMD's comes with mesa), and the optional apps you picked.
 - **Configs:** linked from this repo into `~/.config`. Existing ones are moved
   to `~/.config/rice-backup-<date>` first.
 - **Boot and login screens:** Plymouth with its mkinitcpio hook, the SDDM login
   screen (enabled from the next boot), and the unit that keeps them matched to
   the wallpaper. See [Boot and login screens](#boot-and-login-screens).
-- **Services:** Bluetooth, power profiles, and NetworkManager's dispatcher
-  (for the login screen's network name).
+- **Services:** Bluetooth, power profiles, NetworkManager's dispatcher (for the
+  login screen's network name), and pendrive automount (udiskie).
+- **Default apps:** folders open in Dolphin, photos in Gwenview, videos in VLC
+  and links in Brave, each for every format it reads (Settings > Default apps
+  changes them).
 - **First theme:** the starting wallpaper and its colours.
 
 Each run keeps its full output in `~/.cache/rice-install/<date>.log`
@@ -193,7 +199,7 @@ Each run keeps its full output in `~/.cache/rice-install/<date>.log`
 
 | Option | Does |
 |---|---|
-| `--apps=id,id` | pick optional apps by id, e.g. `--apps=brave,steam,vlc` |
+| `--apps=id,id` | pick optional apps by id, e.g. `--apps=steam,qbittorrent` |
 | `--all-apps` | pick every optional app |
 | `--personal` | restore your own setup saved in `personal/` (see below) |
 | `--yes` | no menus or questions (for scripts and reinstalls) |
@@ -210,16 +216,19 @@ Package lists live in `packages/`:
   category, name). All of them install with yay; the source is a label. Add a
   line to offer another app.
 
-Optional apps: Brave, Vesktop (Discord), Spotify, Spicetify, Tidal, VS Code,
-Claude, Claude Code, Steam (needs the multilib repo), qBittorrent, VLC, 7-Zip and
-Proton Authenticator.
+Installed for everyone: Brave (the browser), VLC with all its plugins, the
+GStreamer codecs, DVD and Blu-ray libraries and hardware decoding, and Gwenview
+with every image format (HEIC, AVIF, JPEG XL, camera RAW, PSD, EXR…).
+
+Optional apps: Vesktop (Discord), Spotify, Spicetify, Tidal, VS Code, Claude,
+Claude Code, Steam (needs the multilib repo), qBittorrent, 7-Zip and Proton
+Authenticator.
 None are installed unless picked. They install one at a time: if one fails
 (an AUR build, a signing key, a download), the others still install and the
 summary at the end says which to retry and how.
 
-SUPER+B and the browser special workspace start Brave. Without it, change
-`browser` in `hypr/hyprland.lua` (and `web:` in `~/.config/rice/deck.conf`)
-to the browser you use.
+SUPER+B and the browser special workspace start Brave. To use another browser,
+change `browser` in `hypr/hyprland.lua` (and `web:` in `~/.config/rice/deck.conf`).
 
 Other distros are not supported by the script; `packages/` lists the
 dependencies to find there.
@@ -258,7 +267,11 @@ the repo, so a pull changes them at once. git then runs `scripts/rice-refresh`
 bar restarts and the colours are made again from the current wallpaper, each
 only when its files changed. A branch switch does the same. Parts owned by root
 (boot screens, login screen, PAM) need sudo, so when those or the package lists
-change it prints what to run instead (`./install.sh --yes`).
+change it prints what to run instead (`./install.sh --yes`, or the `pacman` /
+`yay` line for new packages). Parts added since your install are set up as the
+pull arrives: new commands, Dolphin's Drive menu, pendrive automount (once
+udiskie is installed), and default apps where you have not chosen one; links
+to files that left the rice (yazi's) are removed.
 
 Quickshell has to be built for the exact Qt that is installed, and Arch
 sometimes ships a Qt update before its rebuilt Quickshell (the bar then warns it
@@ -501,6 +514,24 @@ install.sh enables SDDM, so it is the login screen from the next boot. If
 another login manager is already enabled, it leaves it and tells you how to
 switch.
 
+## Files, drives and media
+
+- **Dolphin** (SUPER+E) shows every drive in its sidebar. Pendrives, SD cards
+  and external disks mount the moment they are plugged in (udiskie, with a
+  notification) and leave when unplugged; internal disks are never touched.
+- **Formatting and partitions:** right-click a drive in Dolphin's sidebar →
+  *Reformat or Edit with Partition Manager*, or any file or folder → *Drive* →
+  *Manage or format this drive*. Partition Manager only changes a disk when you
+  press Apply, and asks for your password first.
+- **Videos** open in VLC, with every plugin, the GStreamer codecs, DVD and
+  Blu-ray libraries, and hardware decoding on NVIDIA (NVDEC / VDPAU / VA-API),
+  Intel and AMD. Encrypted Blu-rays also need a key file (`KEYDB.cfg`) of your own.
+- **Photos** open in Gwenview: JPEG, PNG, WebP, GIF, SVG, TIFF, HEIC, AVIF,
+  JPEG XL, camera RAW (Canon, Nikon, Sony, Fuji, DNG, ...), PSD, EXR, Krita and
+  GIMP files. Dolphin shows thumbnails for all of them, and for videos and PDFs.
+- Dolphin, Gwenview and Partition Manager follow the wallpaper's colours like
+  the rest (on their next start).
+
 ## Extras
 
 - `tty-clock -c -C 4 -b` for the big clock, `cava` for the visualiser.
@@ -529,6 +560,10 @@ switch.
 - `scripts/boot-theme`: GRUB, Plymouth and SDDM themes from the wallpaper
 - `scripts/rice-refresh`: brings the running desktop up to date after a pull or
   branch switch (run by `.githooks/`)
+- `scripts/rice-mime`: makes an app the default for every format of a kind
+  (install.sh and Settings > Default apps use it)
+- `scripts/rice-drive`, `dolphin/servicemenus/`: Dolphin's right-click Drive menu
+- `udiskie/`: pendrive automount (config and user service)
 - `scripts/rice-qs-rebuild`: rebuilds Quickshell for the installed Qt;
   `pacman/rice-quickshell.hook` checks it after Qt updates
 - `sddm/`: the login screen theme

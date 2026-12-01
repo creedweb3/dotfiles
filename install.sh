@@ -3,7 +3,8 @@
 # backed up), the `wall` command and a first theme from a wallpaper.
 # Usage: ./install.sh [--apps=id,id,...] [--all-apps] [--personal] [--yes] [--demo] [wallpaper-image]
 #   --apps     optional apps by id (see packages/apps.conf); in a terminal they are also offered in a menu
-#              (--brave, --vesktop and --spicetify still work as short forms)
+#              (--vesktop and --spicetify still work as short forms; --brave is accepted and does
+#              nothing, Brave is installed by default now)
 #   --yes      no menus or questions: install what the flags say
 #   --demo     walk through the installer screens without installing or changing anything
 #   --personal restore the setup saved in personal/ by scripts/rice-snapshot: its apps, wallpaper and
@@ -21,6 +22,11 @@ list() { sed 's/#.*//; s/[[:space:]]*$//' "$1" | grep -v '^$'; }   # names in a 
 trim() { local s=$1; s=${s#"${s%%[![:space:]]*}"}; printf '%s' "${s%"${s##*[![:space:]]}"}"; }
 mapfile -t pkgs < <(list packages/core.pacman)
 mapfile -t aur_core < <(list packages/core.aur)
+# Hardware video decoding (VA-API) for this PC's GPU: the driver depends on who made it. AMD's is
+# part of mesa; VLC also decodes through VDPAU (libvdpau, in core.pacman).
+gpu_vendors=$(for d in /sys/bus/pci/devices/*; do case $(cat "$d/class" 2>/dev/null) in 0x03*) cat "$d/vendor" ;; esac; done)
+grep -q 0x10de <<< "$gpu_vendors" && pkgs+=(libva-nvidia-driver)   # NVIDIA
+grep -q 0x8086 <<< "$gpu_vendors" && pkgs+=(intel-media-driver)    # Intel
 # apps.conf: one app per row as parallel arrays (index = row)
 app_id=() app_src=() app_pkg=() app_cat=() app_name=() app_about=()
 while IFS='|' read -r c1 c2 c3 c4 c5 c6; do
@@ -40,7 +46,8 @@ yes=0
 demo=0
 for arg in "$@"; do
     case "$arg" in
-        --brave|--vesktop|--spicetify) extra+=("${arg#--}") ;;
+        --brave)     ;;   # Brave is a default app now (packages/core.aur)
+        --vesktop|--spicetify) extra+=("${arg#--}") ;;
         --apps=*)
             IFS=, read -ra ids <<< "${arg#--apps=}"
             for id in "${ids[@]}"; do
@@ -275,6 +282,10 @@ step_configs() {
     link fontconfig/fonts.conf  "$HOME/.config/fontconfig/fonts.conf"
     # Dolphin's right-click Drive menu (manage / format in Partition Manager); KIO wants it executable
     link dolphin/servicemenus/rice-drive.desktop "$HOME/.local/share/kio/servicemenus/rice-drive.desktop"
+    # pendrives and external drives mount as they are plugged in (udiskie; enabled in step_services).
+    # The unit is copied, not linked: systemd will not enable a unit that is a link out of its folders.
+    link udiskie/config.yml        "$HOME/.config/udiskie/config.yml"
+    install -Dm644 udiskie/udiskie.service "$HOME/.config/systemd/user/udiskie.service"
     # wallust writes these from the wallpaper; move any hand-made ones out of the way first.
     local f dst
     # cava and fastfetch configs are wallust outputs too; btop.conf is edited below.
@@ -343,7 +354,7 @@ EOT
     mkdir -p "$HOME/.local/bin"
     local c
     for c in wall cursor-theme rice-lock rice-special rice-shell rice-record rice-gapcheck rice-thx \
-             rice-lockinfo rice-prewarm rice-noise rice-snapshot rice-refresh rice-drive; do
+             rice-lockinfo rice-prewarm rice-noise rice-snapshot rice-refresh rice-drive rice-mime; do
         ln -sfn "$here/scripts/$c" "$HOME/.local/bin/$c"
     done
     # put them on bash's PATH (Arch's default ~/.bashrc leaves ~/.local/bin out), once, above
@@ -482,6 +493,18 @@ step_services() {
         "" | sddm.service) sudo systemctl enable sddm.service ;;
         *) note "login screen: ${dm%.service} is your login manager; to use the rice's: sudo systemctl disable $dm && sudo systemctl enable sddm" ;;
     esac
+    # Pendrive automount (a user service: no sudo) and the default apps: folders open in Dolphin,
+    # photos in Gwenview, videos in VLC, links in Brave, each for every format it can open.
+    echo "== automount and default apps"
+    systemctl --user daemon-reload 2>/dev/null
+    systemctl --user enable --now udiskie.service 2>/dev/null || systemctl --user enable udiskie.service ||
+        note "pendrive automount: start it with systemctl --user enable --now udiskie"
+    local kind app
+    for kind in files:org.kde.dolphin.desktop images:org.kde.gwenview.desktop video:vlc.desktop \
+                browser:brave-browser.desktop; do
+        app=${kind#*:}
+        "$HOME/.local/bin/rice-mime" "${kind%%:*}" "$app" || note "default app not set: $app (Settings > Default apps)"
+    done
     # Quickshell is the notification daemon now. An installed mako can still be started by D-Bus
     # before Quickshell is up and then keeps the notification service, so ask for it to go.
     if pacman -Qq mako >/dev/null 2>&1; then

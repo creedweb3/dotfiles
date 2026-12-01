@@ -27,8 +27,9 @@ Column {
         const next = Object.assign({}, current)
         next[kind[0]] = id
         current = next
-        if (kind[0] === "browser") Quickshell.execDetached(["xdg-settings", "set", "default-web-browser", id])
-        else Quickshell.execDetached(["xdg-mime", "default", id].concat(kind[3]))
+        // rice-mime sets every format of the kind the app opens (all its image or video types),
+        // not only the few in `kinds`, so no format stays on the old app.
+        Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-mime", kind[0], id])
     }
 
     Process {  // what opens each kind now: one line per kind, in the order of `kinds` (empty when unset)
