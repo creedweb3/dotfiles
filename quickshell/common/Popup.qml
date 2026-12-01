@@ -11,13 +11,20 @@ Singleton {
 
     property string mode: ""         // "", "panel" (quick panel) or "player" (mini player)
     property string tab: "dash"      // quick panel tab: dash, media, system
-    property real playerRight: 0     // mini player: right edge of the bar's music box, in screen pixels
+    // mini player: lines up with the bar's music box, its left edge and width (from the screen's left)
+    property real playerX: 0
+    property real playerWidth: 248
 
     property string side: ""         // "", "nc", "sound", "bt", "wifi" or "thx"
     // open full-screen overlays that keep the bar above them (OverlayWindow.raiseBar): the bar rises
     // over their dim, as it does for the quick panel
     property int overlays: 0
     property real sideX: 0           // small pop-ups: centre of the bar icon they belong to, in screen pixels
+    // the bar span a small pop-up lines up with, so pop-ups keep the bar's balanced edges: the right
+    // group (sound, Bluetooth, Wi-Fi, thx) or the left one (clock + music: the notification centre).
+    // Width 0: its own width, centred under sideX.
+    property real sideLeft: 0
+    property real sideWidth: 0
     property string sideScreen: ""   // name of the screen whose bar opened it
     // still on screen (open, or playing its closing animation): the bar stays above them till then
     property bool panelShown: false
@@ -45,14 +52,17 @@ Singleton {
         mode = m;
     }
 
-    // A second click on the same bar item closes its pop-up.
-    function toggleSide(s, x, screenName) {
+    // A second click on the same bar item closes its pop-up. `left` / `width`: the bar span to line
+    // up with (see sideLeft).
+    function toggleSide(s, x, screenName, left, width) {
         if (side === s) {
             side = "";
             return;
         }
         sideX = x || 0;
         sideScreen = screenName || "";
+        sideLeft = left || 0;
+        sideWidth = width || 0;
         side = s;
     }
 

@@ -8,6 +8,7 @@ Box {
     id: root
 
     property string screenName: ""    // the bar's screen, where the centre opens
+    property real spanWidth: 0        // the left group's width (Bar.qml): the centre is as wide
 
     SystemClock {
         id: clock
@@ -59,5 +60,5 @@ Box {
     }
 
     active: Popup.side === "nc"
-    onClicked: Popup.toggleSide("nc", 0, screenName)
+    onClicked: Popup.toggleSide("nc", 0, screenName, 0, spanWidth)
 }

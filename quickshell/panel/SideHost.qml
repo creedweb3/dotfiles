@@ -109,7 +109,9 @@ PanelWindow {
             // un-build starts): only let go once it is still false a moment later
             onBusyChanged: if (!busy) Qt.callLater(() => { if (!reveal.busy && !host.open) host.hold = false; })
             y: Theme.popupTop - host.margins.top
+            // in line with the bar span it belongs to (Popup.sideLeft), else centred under its box
             x: host.shownSide === "nc" ? Theme.barSide
+                : Popup.sideWidth > 0 ? Math.round(Math.max(Theme.barSide, Math.min(Popup.sideLeft, host.width - Theme.barSide - width)))
                 : Math.round(Math.max(Theme.barSide, Math.min(Popup.sideX - width / 2, host.width - Theme.barSide - width)))
             width: loader.width
             height: loader.height

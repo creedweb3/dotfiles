@@ -10,7 +10,7 @@ Rectangle {
 
     property int monthOffset: 0      // months away from today; the arrows move it
 
-    width: 380
+    width: Popup.sideWidth > 0 ? Popup.sideWidth : 380   // the bar's left group: clock + music
     color: Theme.glass
     border.width: Theme.border
     border.color: Theme.line
