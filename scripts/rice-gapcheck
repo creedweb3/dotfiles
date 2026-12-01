@@ -361,6 +361,22 @@ def check_bar(B):
         bad += not ok
         desc = "  ".join(f"{k} {notes.get(k) or v}" for k, v in sides.items())
         print(f"    box x {a:>4}-{b:<4}  {desc}   {'ok' if ok else 'OFF'}")
+    # Balance: the bar is three groups (clock + music | workspaces | system boxes), split where the
+    # space between boxes is far wider than the box spacing. The music box is sized so the space
+    # either side of the centre group is equal (Bar.qml); a song or a right-side box changing width
+    # must not leave it uneven. Skipped when the bar isn't three groups (a special workspace's boxes).
+    groups = []
+    for a, b in boxes:
+        if groups and a - groups[-1][1] <= 40:
+            groups[-1][1] = b
+        else:
+            groups.append([a, b])
+    if len(groups) == 3:
+        gl = groups[1][0] - groups[0][1] - 1
+        gr = groups[2][0] - groups[1][1] - 1
+        ok = abs(gl - gr) <= TOL
+        bad += not ok
+        print(f"    balance  left of centre {gl}  right of centre {gr}   {'ok' if ok else 'OFF'}")
     if bad:
         print("    screenshot:", path)
     else:
@@ -470,6 +486,17 @@ def watch(notify=False):
                   "fullscreen", "workspace", "workspacev2", "activespecial", "monitoradded", "monitorremoved")
     pending_win, pending_popups, reported, buf = False, set(), set(), b""
     last_bar = 0.0
+    # The bar also changes without any Hyprland event: a song starting or a player quitting resizes
+    # the music box. playerctl reports those; each one re-checks the bar (borders and balance) once
+    # the box has settled, without the 10s limit window events have.
+    import select
+    try:
+        media = subprocess.Popen(["playerctl", "-a", "--follow", "metadata", "--format",
+                                  "{{playerName}} {{status}} {{title}}"],
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        media = None
+    pending_bar = 0.0   # when a media change asked for a bar check (0: none)
 
     def report(problems, what):
         new = [p for p in problems if (what, p) not in reported]
@@ -485,14 +512,16 @@ def watch(notify=False):
             print(f"[{time.strftime('%H:%M:%S')}] {what}: " + " | ".join(new), flush=True)
 
     def check_once():
-        nonlocal pending_win, last_bar
+        nonlocal pending_win, last_bar, pending_bar
         G, I, B = grid()
         barb = bar_bottom()
-        if pending_win:
-            pending_win = False
-            n, off = quiet(check_windows, G, I, B, barb)
-            report(off, "windows")
-            if time.time() - last_bar > 10:   # the bar redraws often (music, clock): at most every 10s
+        media_due = pending_bar and time.time() - pending_bar > 1.0   # the box's resize is 220ms
+        if pending_win or media_due:
+            if pending_win:
+                n, off = quiet(check_windows, G, I, B, barb)
+                report(off, "windows")
+            if media_due or time.time() - last_bar > 10:   # window events: the bar at most every 10s
+                pending_bar = 0.0
                 last_bar = time.time()
                 n, off = quiet(check_bar, B)
                 if off:
@@ -507,6 +536,7 @@ def watch(notify=False):
                         print(f"[{time.strftime('%H:%M:%S')}] bar: borders resynced to {B}px", flush=True)
                     off = off2
                 report(off, "bar")
+            pending_win = False
         for name in list(pending_popups):
             pending_popups.discard(name)
             time.sleep(1.0)   # let the open animation finish
@@ -520,6 +550,14 @@ def watch(notify=False):
 
     while True:
         try:
+            ready, _, _ = select.select([s] + ([media.stdout] if media else []), [], [], 0.8)
+            if media and media.stdout in ready:
+                if media.stdout.readline():
+                    pending_bar = pending_bar or time.time()
+                else:   # playerctl quit: carry on without it
+                    media = None
+            if s not in ready:
+                raise socket.timeout
             data = s.recv(4096)
             if not data:
                 return
@@ -533,13 +571,13 @@ def watch(notify=False):
                     pending_popups.add(arg[len("rice-"):])
         except socket.timeout:
             pass
-        if not (pending_win or pending_popups):
+        if not (pending_win or pending_popups or pending_bar):
             continue
         try:
             check_once()
         except (SystemExit, Exception) as e:   # e.g. Hyprland busy with a monitor change: try again later
             print(f"[{time.strftime('%H:%M:%S')}] check skipped: {e}", flush=True)
-            pending_win, pending_popups = False, set()
+            pending_win, pending_popups, pending_bar = False, set(), 0.0
 
 
 def main():
