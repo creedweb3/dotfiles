@@ -6,7 +6,7 @@ re-themes to match:
 
 - **Desktop:** Hyprland, the Quickshell bar, quick panel, pop-ups, notifications,
   launcher, settings and system monitor
-- **Apps:** kitty, rofi, btop, cava, fastfetch, yazi, Spotify (Spicetify), Discord
+- **Apps:** kitty, rofi, btop, cava, fastfetch, Dolphin, Spotify (Spicetify), Discord
   (Vesktop), GTK and Qt apps, and the cursor
 - **Boot to desktop:** the GRUB menu, the Plymouth splash, the login screen (SDDM)
   and the lock screen (hyprlock)
@@ -273,7 +273,7 @@ when they differ.
 | SUPER+/ | every shortcut; type to search, enter runs one |
 | tap SUPER | launcher: apps, `>` rice commands, `=` calculator, `:` emoji, `;` clipboard, `@` power |
 | SUPER+T | terminal (kitty; Settings > Default apps) |
-| SUPER+E / B | yazi (files) / browser |
+| SUPER+E / B | Dolphin (files) / browser |
 | SUPER+S | settings |
 | SUPER+X | quick panel |
 | SUPER+W | pick a wallpaper (arrows preview, enter applies) and re-theme |
@@ -520,9 +520,6 @@ switch.
 - `kitty/`, `rofi/`, `fastfetch/`, `btop/`, ...: app configs (colours come
   from wallust)
 - `fontconfig/`: JetBrains Mono as the default sans, serif and monospace font
-- `yazi/`: file manager theme in the terminal's colour slots, so it follows the
-  wallpaper live through kitty; `init.lua` colours icons by file type and keeps
-  names plain
 - `scripts/wall`: the wallpaper + re-theme command
 - `scripts/palette-pick`: the palette from a wallpaper (`wall` and `boot-theme`
   use it). Red, green, yellow and magenta keep their meaning for errors and

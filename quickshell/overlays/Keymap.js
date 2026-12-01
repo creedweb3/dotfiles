@@ -11,7 +11,7 @@ var groups = [
     ["apps", [
         ["app launcher", "SUPER+SUPER_L", {ipc: "launcher"}, "launcher"],
         ["terminal", "SUPER+T", {c: ["kitty"]}, "terminal"],
-        ["files", "SUPER+E", {c: ["kitty", "-e", "yazi"]}, "files"],
+        ["files", "SUPER+E", {c: ["dolphin"]}, "files"],
         ["browser", "SUPER+B", {c: ["brave"]}, "browser"],
         ["settings", "SUPER+S", {ipc: "settings"}, "settings"]]],
     ["windows", [
