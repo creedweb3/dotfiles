@@ -498,6 +498,9 @@ switch.
 - `kitty/`, `rofi/`, `fastfetch/`, `btop/`, ...: app configs (colours come
   from wallust)
 - `fontconfig/`: JetBrains Mono as the default sans, serif and monospace font
+- `yazi/`: file manager theme in the terminal's colour slots, so it follows the
+  wallpaper live through kitty; `init.lua` colours icons by file type and keeps
+  names plain
 - `scripts/wall`: the wallpaper + re-theme command
 - `scripts/palette-pick`: the palette from a wallpaper (`wall` and `boot-theme`
   use it). Red, green, yellow and magenta keep their meaning for errors and
