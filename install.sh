@@ -285,6 +285,9 @@ step_configs() {
         if [ -e "$dst" ] && [ ! -L "$dst" ]; then mkdir -p "$backup/$(dirname "$f")"; mv "$dst" "$backup/$f"; fi
     done
     mkdir -p "$HOME/.config/"{gtk-3.0,gtk-4.0,qt6ct/colors} "$HOME/.local/share/themes/rice/"{gtk-3.0,gtk-4.0}
+    # After a pull, merge or branch switch, git runs scripts/rice-refresh (.githooks/): Hyprland
+    # reloads, the bar restarts and the colours are made again for whatever changed.
+    git -C "$here" config core.hooksPath .githooks 2>/dev/null || true
     fc-cache -f >/dev/null
 }
 
@@ -335,17 +338,14 @@ EOT
         fi
     done < <(grep -E '^[a-z_]+ = ' btop/rice.conf)
     echo "== rice commands"
-    install -Dm755 scripts/wall "$HOME/.local/bin/wall"
-    install -Dm755 scripts/cursor-theme "$HOME/.local/bin/cursor-theme"
-    install -Dm755 scripts/rice-lock "$HOME/.local/bin/rice-lock"
-    install -Dm755 scripts/rice-special "$HOME/.local/bin/rice-special"
-    install -Dm755 scripts/rice-shell "$HOME/.local/bin/rice-shell"
-    install -Dm755 scripts/rice-record "$HOME/.local/bin/rice-record"
-    install -Dm755 scripts/rice-gapcheck "$HOME/.local/bin/rice-gapcheck"
-    install -Dm755 scripts/rice-thx "$HOME/.local/bin/rice-thx"
-    install -Dm755 scripts/rice-lockinfo "$HOME/.local/bin/rice-lockinfo"
-    install -Dm755 scripts/rice-prewarm "$HOME/.local/bin/rice-prewarm"
-    install -Dm755 scripts/rice-noise "$HOME/.local/bin/rice-noise"
+    # linked, not copied: a change in the repo (a pull) applies at once, with nothing to reinstall.
+    # They find the repo through the link. Copies left by earlier versions are replaced.
+    mkdir -p "$HOME/.local/bin"
+    local c
+    for c in wall cursor-theme rice-lock rice-special rice-shell rice-record rice-gapcheck rice-thx \
+             rice-lockinfo rice-prewarm rice-noise rice-snapshot rice-refresh; do
+        ln -sfn "$here/scripts/$c" "$HOME/.local/bin/$c"
+    done
     # put them on bash's PATH (Arch's default ~/.bashrc leaves ~/.local/bin out), once, above
     # ~/.bashrc's interactive-only part so scripts find them too
     if [ -f "$HOME/.bashrc" ] && ! grep -q "rice's commands" "$HOME/.bashrc"; then
@@ -361,11 +361,18 @@ EOT
         "$HOME/.local/bin/rice-noise" on ||
             note "noise suppression: could not move it to the new service; turn it off and on in Settings > Sound > Input"
     fi
-    # linked, not copied: it finds the repo (and personal/) through the link
-    ln -sfn "$here/scripts/rice-snapshot" "$HOME/.local/bin/rice-snapshot"
     echo "== boot and login screens"
     # boot-theme runs as root (sudo boot-theme), so it lives where sudo finds it; it loads palette-pick beside it.
     sudo install -Dm755 -t /usr/local/bin scripts/boot-theme scripts/palette-pick
+    # Quickshell must be built for the Qt that is installed, and Arch sometimes ships a Qt update first
+    # (the bar then warns it may crash): rebuild it now if so, and check again after every Qt or
+    # Quickshell update (pacman hook) so a later update can't leave it behind unnoticed.
+    sudo install -Dm755 -t /usr/local/bin scripts/rice-qs-rebuild
+    sudo install -Dm644 -t /etc/pacman.d/hooks pacman/rice-quickshell.hook
+    if ! /usr/local/bin/rice-qs-rebuild --check >/dev/null; then
+        /usr/local/bin/rice-qs-rebuild ||
+            note "Quickshell is built for an older Qt and could not be rebuilt (see $log): run rice-qs-rebuild"
+    fi
     sudo install -Dm644 -t /usr/local/share/rice/sddm sddm/Main.qml sddm/metadata.desktop sddm/theme.conf
     # left behind by earlier versions (the manga login screen), on a machine updated from one
     rm -f "$HOME/.local/bin/manga-frames"
@@ -429,6 +436,30 @@ EOT
     if command -v spicetify >/dev/null && [ -d "$HOME/.config/spicetify" ]; then
         mkdir -p "$HOME/.config/spicetify/Themes/wallust"
         spicetify config current_theme wallust color_scheme Base >/dev/null || true
+    fi
+
+    # Discord (Vesktop): turn the wallust theme on in Vencord's settings, so Discord follows the
+    # wallpaper from the start. Vesktop rewrites that file while it runs, so only while it is closed.
+    if command -v vesktop >/dev/null; then
+        if pgrep -x vesktop >/dev/null; then
+            note "Discord theme: turn on wallust.theme.css in Vencord Settings > Themes (Vesktop was open)"
+        else
+            python3 -I - "$HOME/.config/vesktop/settings/settings.json" <<'PY' ||
+import json, os, sys
+p = sys.argv[1]
+try:
+    s = json.load(open(p))
+except FileNotFoundError:
+    s = {}   # never opened yet: Vencord fills in its defaults around this
+themes = s.setdefault("enabledThemes", [])
+if "wallust.theme.css" not in themes:
+    themes.append("wallust.theme.css")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    json.dump(s, open(p + ".rice", "w"), indent=4)
+    os.replace(p + ".rice", p)
+PY
+                note "Discord theme: turn on wallust.theme.css in Vencord Settings > Themes"
+        fi
     fi
 
     # Quick panel > Deck commands: a starting copy, never overwritten (it is yours to edit).

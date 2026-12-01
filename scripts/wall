@@ -27,7 +27,7 @@ realpath "$img" > "$state"
 # the preset in the quick panel's Theme tab does; an image of your own keeps the current symbol.
 # The preset's own file counts, and so does its copy in ~/Pictures/wallpapers (one flat folder):
 # when two presets have a file of that name, the current preset wins. ~/.config/wallust links to
-# the repo's wallust/, so presets/ sits beside it (this script runs as a copy in ~/.local/bin).
+# the repo's wallust/, so presets/ sits beside it (this script runs from a link in ~/.local/bin).
 link="$HOME/.config/wallust/templates/symbol.svg"
 preset_of() {  # preset_of <image path>: the preset it ships in, or nothing
     local d=$1 f=$2 p cur

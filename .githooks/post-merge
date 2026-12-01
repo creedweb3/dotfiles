@@ -1,0 +1,4 @@
+#!/bin/sh
+# After a pull or merge: refresh the running desktop for what changed (scripts/rice-refresh).
+# install.sh turns these hooks on (git config core.hooksPath .githooks).
+exec "$(git rev-parse --show-toplevel)/scripts/rice-refresh" ORIG_HEAD HEAD

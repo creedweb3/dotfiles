@@ -1,0 +1,63 @@
+#!/bin/bash
+# rice-refresh [<old commit> <new commit>]: bring the running desktop up to date after the repo changed.
+# git runs it after a pull, merge or branch switch (.githooks/, which install.sh turns on), with the
+# commits before and after; without them it refreshes everything.
+#
+#   hypr/ changed                      Hyprland reloads its config
+#   quickshell/ changed                the bar restarts (a switch can leave it showing a load error
+#                                      from the moment a file was being rewritten)
+#   wallust/, presets/, wall,          the colours are made again from the current wallpaper and
+#   palette-pick changed               the apps that read them reload
+#   root-owned parts or package lists  what to run is printed (they need sudo, so nothing is done
+#   changed                            behind your back)
+#
+# The rice's commands in ~/.local/bin are links to scripts/, so they need nothing.
+set -u
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+old=${1:-}; new=${2:-HEAD}
+changed=all
+if [ -n "$old" ]; then
+    changed=$(git -C "$repo" diff --name-only "$old" "$new" 2>/dev/null) || changed=all
+    [ -z "$changed" ] && exit 0
+fi
+has() { [ "$changed" = all ] || grep -qE "$1" <<< "$changed"; }
+bin="$HOME/.local/bin"
+say() { echo "rice-refresh: $*"; }
+
+# ---- the running desktop (only inside a Hyprland session: not over SSH or on a console)
+if hyprctl version >/dev/null 2>&1; then
+    if has '^(wallust/|presets/|scripts/(wall|palette-pick)$)'; then
+        img=$(cat "$HOME/.cache/wall/current" 2>/dev/null)
+        if [ -n "$img" ] && [ -f "$img" ] && "$bin/wall" --colours "$img" >/dev/null 2>&1; then
+            say "colours made again from $(basename "$img")"
+            pkill -USR1 kitty; pkill -USR2 -x btop; pkill -USR1 -x cava
+            qtdir="$HOME/.config/qt6ct"
+            [ -d "$qtdir" ] && { f=$(mktemp "$qtdir/.reload.XXXXXX") && rm -f "$f"; }
+            qs -c rice ipc call theme reload >/dev/null 2>&1
+        fi
+    fi
+    if has '^hypr/'; then
+        hyprctl reload >/dev/null && say "Hyprland reloaded"
+    fi
+    if has '^quickshell/' && pgrep -x qs >/dev/null; then
+        "$bin/rice-shell" --restart && say "bar restarted"
+    fi
+fi
+
+# ---- parts that need sudo: say what to run
+stale=()
+differs() { ! cmp -s "$repo/$1" "$2"; }   # <repo file> <installed copy>: changed, or new (not there yet)
+for f in boot-theme palette-pick rice-qs-rebuild; do differs "scripts/$f" "/usr/local/bin/$f" && stale+=("$f"); done
+for f in Main.qml metadata.desktop theme.conf; do differs "sddm/$f" "/usr/local/share/rice/sddm/$f" && stale+=("login screen"); done
+for f in hyprlock sddm; do differs "pam/$f" "/etc/pam.d/$f" && stale+=("PAM: $f"); done
+differs networkmanager/90-rice-greeter /etc/NetworkManager/dispatcher.d/90-rice-greeter && stale+=("network name on the login screen")
+differs pacman/rice-quickshell.hook /etc/pacman.d/hooks/rice-quickshell.hook && stale+=("pacman hook")
+if [ ${#stale[@]} -gt 0 ]; then
+    say "system parts changed ($(printf '%s\n' "${stale[@]}" | sort -u | paste -sd, | sed 's/,/, /g')):"
+    say "  update them with: $repo/install.sh --yes"
+fi
+missing=$(sed 's/#.*//' "$repo/packages/core.pacman" | xargs pacman -T 2>/dev/null)
+if [ -n "$missing" ]; then
+    say "new packages to install: sudo pacman -S --needed $(echo "$missing" | paste -sd' ')"
+fi
+exit 0

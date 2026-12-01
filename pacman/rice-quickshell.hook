@@ -1,0 +1,14 @@
+# Installed to /etc/pacman.d/hooks/ by install.sh. After any update that changes Qt or Quickshell,
+# check that Quickshell was built for the installed Qt; when not, it says to run rice-qs-rebuild
+# (Arch sometimes ships a Qt update before its rebuilt Quickshell, and the bar may then crash).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = qt6-base
+Target = quickshell
+
+[Action]
+Description = Checking that Quickshell matches Qt (rice)...
+When = PostTransaction
+Exec = /bin/sh -c '/usr/local/bin/rice-qs-rebuild --check || true'

@@ -1,0 +1,45 @@
+#!/bin/bash
+# rice-qs-rebuild: keep Quickshell built against the Qt that is installed.
+#
+# Quickshell uses Qt's private API, so it has to be built against the exact Qt version it runs on.
+# When Arch updates Qt before it has rebuilt Quickshell, the bar logs "Quickshell was built against
+# Qt X but the system has updated to Qt Y ... likely to cause crashes". This rebuilds Arch's own
+# package (its official PKGBUILD) against the installed Qt; Arch's rebuild replaces it later through
+# a normal update.
+#
+#   rice-qs-rebuild           rebuild if Quickshell and Qt differ (asks for sudo), else say they match
+#   rice-qs-rebuild --check   only check: exit 1 and say how to fix it when they differ
+#                             (the pacman hook runs this after every Qt or Quickshell update)
+set -u
+
+qs_bin=${RICE_QS_BIN:-/usr/bin/quickshell}   # overridable for testing
+[ -x "$qs_bin" ] || { echo "rice-qs-rebuild: Quickshell is not installed" >&2; exit 0; }
+
+# The Qt version Quickshell was compiled against is stored in the binary as a plain "6.x.y" string.
+built=$(strings "$qs_bin" | grep -m1 -xE '6\.[0-9]+\.[0-9]+')
+have=$(pacman -Q qt6-base 2>/dev/null | awk '{print $2}'); have=${have#*:}; have=${have%-*}
+
+if [ -z "$built" ] || [ -z "$have" ] || [ "$built" = "$have" ]; then
+    [ "${1:-}" = --check ] || echo "Quickshell matches Qt ${have:-?}: nothing to do"
+    exit 0
+fi
+
+if [ "${1:-}" = --check ]; then
+    echo "Quickshell was built for Qt $built but Qt $have is installed: the bar may crash."
+    echo "Fix it with: rice-qs-rebuild   (rebuilds Arch's quickshell package, a few minutes)"
+    exit 1
+fi
+
+[ "$(id -u)" = 0 ] && { echo "rice-qs-rebuild: run it as your user (sudo is asked for when needed)" >&2; exit 1; }
+echo "Quickshell was built for Qt $built, Qt $have is installed: rebuilding it"
+dir=${XDG_CACHE_HOME:-$HOME/.cache}/rice-build/quickshell
+rm -rf "$dir" && mkdir -p "${dir%/*}" || exit 1
+git clone -q --depth 1 https://gitlab.archlinux.org/archlinux/packaging/packages/quickshell.git "$dir" || exit 1
+cd "$dir" || exit 1
+# -s installs the build tools, -r removes them again, -c cleans up; the package is installed below
+# without the -debug one Arch's build also makes (210 MiB of symbols nobody here needs)
+makepkg -src --noconfirm || exit 1
+pkg=$(makepkg --packagelist | grep -v -- '-debug-' | head -1)
+sudo pacman -U --noconfirm "$pkg" || exit 1
+rm -rf "$dir"
+echo "Quickshell rebuilt for Qt $have; restart the bar to use it: rice-shell --restart"

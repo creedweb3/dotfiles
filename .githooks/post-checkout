@@ -1,0 +1,6 @@
+#!/bin/sh
+# After switching branch or commit: refresh the running desktop for what changed
+# (scripts/rice-refresh). $1 / $2 are the commits before and after, $3 is 1 for a branch switch
+# (0 for checking out single files, which is left alone).
+[ "$3" = 1 ] && [ "$1" != "$2" ] || exit 0
+exec "$(git rev-parse --show-toplevel)/scripts/rice-refresh" "$1" "$2"
