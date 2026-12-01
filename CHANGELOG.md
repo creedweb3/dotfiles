@@ -1,0 +1,81 @@
+# Changelog
+
+Every release of the rice, newest first. Each one is also a
+[GitHub Release](https://github.com/creedweb3/dotfiles/releases) with the same notes.
+
+Versions follow [Semantic Versioning](https://semver.org): **MAJOR** when updating needs you to
+do something by hand, **MINOR** for new features, **PATCH** for fixes. The installed version is
+in Settings > About. To update, `git pull` in your clone (see [Updating](README.md#updating)).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-01
+
+The first versioned release: everything since the first public release on 17 November, made
+ready to install from a blank PC and to keep up to date with a `git pull`.
+
+### The rice
+
+- Every colour from the wallpaper (SUPER+W or `wall <image>`): Hyprland, the Quickshell bar,
+  quick panel, pop-ups, notifications, launcher, settings and system monitor; kitty, rofi,
+  btop, cava, fastfetch, Dolphin, Gwenview, Partition Manager, Spotify (Spicetify), Discord
+  (Vesktop), GTK and Qt apps, the cursor; the GRUB menu, Plymouth splash, login screen (SDDM)
+  and lock screen (hyprlock).
+- Ready to use from the first boot: Dolphin for files (SUPER+E), Brave (SUPER+B), VLC with
+  every codec, Gwenview for photos, and pendrives that mount as they are plugged in.
+- Presets (Naruto, Bleach, One Piece): wallpapers with a matching symbol on the bar, lock,
+  login and boot screens. A preset's wallpaper brings its symbol.
+- A guided installer (`install.sh`): optional apps, a starting preset, live progress, old
+  configs backed up. `--personal` reinstalls your own machine from a snapshot
+  (`rice-snapshot`, CTRL+SUPER+S).
+
+### Added since the first public release
+
+- Boot screens and the login screen follow the wallpaper; the login screen matches the lock
+  screen. Plymouth splash, SDDM set up by the installer.
+- hyprlock lock screen: clock, system card, network and sound, now playing, and the
+  last-played track when nothing plays.
+- Quickshell system monitor on SUPER+Esc (btop themed as a fallback).
+- Settings: sound devices can be hidden or switched off, noise suppression without restarts,
+  bar auto-hide, panel open motion, hover animations.
+- openTHX integration: its own bar box and pop-up, output picker.
+- Live theming: btop, cava, running Qt apps and GTK 3 apps re-colour the moment the
+  wallpaper changes, with no restart; Dolphin, Gwenview and Partition Manager on their next
+  start (a "Wallust" KDE colour scheme, and Partition Manager's bar in palette colours).
+- Dolphin is the file manager (SUPER+E, the launcher's folder actions, the quick panel), in
+  place of yazi: every drive in its sidebar, thumbnails for videos, photos, RAW and PDFs, and
+  a full "Open with" list outside Plasma.
+- Drives: pendrives, SD cards and external disks mount the moment they are plugged in and
+  leave when unplugged, with a notification; internal disks are never touched (udiskie).
+  Formatting and partitions in KDE Partition Manager, from Dolphin's sidebar or its
+  right-click Drive menu; nothing changes until Apply.
+- Media for everyone: VLC with all its plugins, the GStreamer codecs, DVD and Blu-ray
+  libraries and hardware decoding (the VA-API driver for an NVIDIA or Intel GPU is picked
+  for the PC); Gwenview with HEIC, AVIF, JPEG XL, camera RAW, PSD, EXR and more.
+- Brave and VLC are installed by default, no longer optional apps (`--brave` still works
+  and does nothing).
+- Default apps: folders open in Dolphin, photos in Gwenview, videos in VLC and links in
+  Brave, each for every format it reads (`rice-mime`); Settings > Default apps now changes
+  all of a kind's formats at once.
+- The bar keeps itself balanced: the music box mirrors the right side, shows the last-played
+  track when nothing plays, and pop-ups line up with the bar's groups.
+- Updating: a `git pull` applies itself. Commands are links into the repo, git hooks reload
+  Hyprland, restart the bar and remake the colours for what changed, and anything needing
+  sudo is spelled out (new pacman and AUR packages included). Parts added since an install
+  (new commands, the Drive menu, automount, unset default apps) are set up as the pull
+  arrives, and links to files that left the rice are removed.
+- Quickshell is kept built for the installed Qt: the installer rebuilds it when Arch ships a
+  Qt update first, and a pacman hook checks after every update (`rice-qs-rebuild`).
+- The rice's commands are on bash's PATH.
+
+### Fixed
+
+- Bar: exact gaps and borders under any gap / border setting; the music box's icon no longer
+  vanishes after a player quits; the cpu / mem boxes follow palette changes; the centre
+  symbol fits inside its ring.
+- An idle bar draws nothing (it used to redraw every frame); the pixel build that opens
+  panels is drawn by a shader, with tiny squares.
+- Lock and login: instant failure on a wrong password; the lock appears in one piece.
+- Pop-ups close without flicker; notifications use the card's full width.
+- Installer: visible sudo prompt and an ASCII spinner on the Linux console; packaged PAM
+  files kept before replacing them; leftovers from older installs removed.
