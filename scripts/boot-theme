@@ -168,12 +168,16 @@ def pf2_name(path):
 
 
 def grub_fonts(out_dir, s):
+    """The menu and footer fonts. Sizes are pixels on a 1080p screen, scaled to this one: 16 px is the
+    desktop's own text (13 px at the 125% ui size). GRUB fonts are 1-bit (no smoothing), so every
+    curve is a stair-step; the larger the letters, the more it shows (20 px read as big and
+    pixelated). JetBrains Mono's own hinting is used, not FreeType's autohinter (-a): at these sizes
+    the autohinter drops the dots of i and j and makes stroke widths uneven."""
     fonts = {}
-    for key, bold, px in (("item", False, 16), ("sel", True, 16), ("foot", False, 12)):
+    for key, bold, px in (("item", False, 16), ("sel", True, 16), ("foot", False, 13)):
         out = os.path.join(out_dir, f"{key}.pf2")
-        # GRUB fonts are 1-bit (no smoothing); FreeType's autohinter snaps the strokes to whole pixels,
-        # which keeps the letters much cleaner than the font's own hinting
-        r = subprocess.run(["grub-mkfont", "-a", "-s", str(round(px * s)), "-r", GLYPHS, "-o", out, find_font(bold)],
+        size = round(px * s * DEMO_H / 1080)
+        r = subprocess.run(["grub-mkfont", "-s", str(size), "-r", GLYPHS, "-o", out, find_font(bold)],
                            capture_output=True, text=True)
         # JetBrains Mono's named stylistic sets carry OpenType feature parameters, which grub-mkfont
         # skips with a warning per feature on every build; the glyphs are unaffected, so drop that line
@@ -203,6 +207,17 @@ def grub_theme(out_dir, p, size, s, sym_png, fonts):
         w_sel.putpixel((x, 0), rgba(acc, 1))
     nine_slice(out_dir, "item", w_item, edge, fill)
     nine_slice(out_dir, "sel", w_sel, rgba(acc, 1), sel_fill)
+    # the countdown: a thin line that fills in the accent. GRUB never draws a progress bar less than
+    # 28 px tall, whatever height the theme asks for, so the bar is that tall but see-through, with
+    # the line along its bottom edge; the highlight is laid over the whole bar (highlight_overlay),
+    # so its own bottom edge covers the track's
+    line_h, bar_box = S(2), 28
+    for prefix, colour in (("bar", line), ("hl", acc)):
+        clear, edge_px = Image.new("RGBA", (1, 1), (0, 0, 0, 0)), Image.new("RGBA", (1, line_h), rgba(colour, 1))
+        for name in ("nw", "n", "ne", "w", "e", "c"):
+            clear.save(os.path.join(out_dir, f"{prefix}_{name}.png"))
+        for name in ("sw", "s", "se"):
+            edge_px.save(os.path.join(out_dir, f"{prefix}_{name}.png"))
 
     sym_h, menu_w, row, gap = S(60), S(420), S(38), S(6)
     menu_h = ENTRIES * row + (ENTRIES - 1) * gap
@@ -236,8 +251,8 @@ terminal-box: "item_*.png"
     text = "starting in %d" align = "left" font = "{fonts['foot']}" color = "{foot}" }}
 + label {{ left = {x0} top = {foot_top} width = {menu_w} height = {S(15)}
     text = "↑↓ · enter · e edit" align = "right" font = "{fonts['foot']}" color = "{foot}" }}
-+ progress_bar {{ id = "__timeout__" left = {x0} top = {foot_top + S(15) + S(10)} width = {menu_w} height = {S(2)}
-    fg_color = "{acc}" bg_color = "{line}" border_color = "{line}" text = "" }}
++ progress_bar {{ id = "__timeout__" left = {x0} top = {foot_top + S(15) + S(10) + line_h - bar_box} width = {menu_w} height = {bar_box}
+    bar_style = "bar_*.png" highlight_style = "hl_*.png" highlight_overlay = true }}
 """
     open(os.path.join(out_dir, "theme.txt"), "w", encoding="utf-8", newline="\n").write(theme)
 
@@ -473,7 +488,12 @@ def build(files, out, size, grub_font_maker=grub_fonts):
 
 
 def digest(files, size):
+    """What gets installed: the drawn files, the screen size, and this script itself, so a new
+    version of boot-theme (a new GRUB layout, say) is installed on the next sync even when the
+    wallpaper and symbol are unchanged."""
     h = hashlib.sha256(f"{size[0]}x{size[1]}".encode())
+    with open(os.path.realpath(__file__), "rb") as f:
+        h.update(hashlib.sha256(f.read()).digest())
     for name in sorted(files):
         h.update(name.encode() + b"\0" + files[name])
     return h.hexdigest()
