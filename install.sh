@@ -273,6 +273,8 @@ step_configs() {
     link fastfetch/logo.txt     "$HOME/.config/fastfetch/logo.txt"
     link wallust                "$HOME/.config/wallust"
     link fontconfig/fonts.conf  "$HOME/.config/fontconfig/fonts.conf"
+    # Dolphin's right-click Drive menu (manage / format in GNOME Disks); KIO wants it executable
+    link dolphin/servicemenus/rice-drive.desktop "$HOME/.local/share/kio/servicemenus/rice-drive.desktop"
     # wallust writes these from the wallpaper; move any hand-made ones out of the way first.
     local f dst
     # cava and fastfetch configs are wallust outputs too; btop.conf is edited below.
@@ -341,7 +343,7 @@ EOT
     mkdir -p "$HOME/.local/bin"
     local c
     for c in wall cursor-theme rice-lock rice-special rice-shell rice-record rice-gapcheck rice-thx \
-             rice-lockinfo rice-prewarm rice-noise rice-snapshot rice-refresh; do
+             rice-lockinfo rice-prewarm rice-noise rice-snapshot rice-refresh rice-drive; do
         ln -sfn "$here/scripts/$c" "$HOME/.local/bin/$c"
     done
     # put them on bash's PATH (Arch's default ~/.bashrc leaves ~/.local/bin out), once, above
