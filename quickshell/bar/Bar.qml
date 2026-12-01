@@ -239,7 +239,6 @@ PanelWindow {
         // rides the window's top edge: the bar's bottom stays one gap above it, so the bar travels
         // down with the window (pushing it) while it pixel-builds, and back up as it hides
         y: bar.autoHide ? Math.min(Theme.barTop, bar.drawEdge - Theme.winGapsOut / Theme.uiScale - Theme.barHeight) : bar.topInset
-        tile: 14
         duration: 200
         instant: true
         originX: bar.revealX - x
