@@ -41,7 +41,9 @@ Box {
         clip: true
 
         readonly property real titleWidth: probe.implicitWidth
-        readonly property bool loop: titleWidth > width
+        // scrolls only while music plays: the scroll redraws every frame (about 9% of a core), so a
+        // paused or last-played title stays still, cut off with "…"
+        readonly property bool loop: titleWidth > width && root.playing
         readonly property real gap: Theme.snap(2.5 * Theme.fontSize)
         readonly property real fadeL: loop ? 16 : 0
         readonly property real fadeR: loop ? 20 : 0
@@ -78,6 +80,7 @@ Box {
                 frame: view
                 sx: view.sx
                 color: root.idle ? Theme.dim : Theme.fg
+                maxWidth: view.width
             }
         }
 
@@ -138,8 +141,9 @@ Box {
         color: Theme.muted
     }
 
-    // eq, at the right end (alone, centred, when the box is cramped): the bars
-    // always hop: full height while playing, a smaller, slower hop when paused or idle
+    // eq, at the right end (alone, centred, when the box is cramped): the bars hop while music
+    // plays and rest at fixed heights otherwise. A hop redraws the bar every frame (and Hyprland
+    // composites each one), so an idle bar that never stops hopping kept both busy all the time.
     Row {
         anchors.verticalCenter: parent.verticalCenter
         width: 16
@@ -152,19 +156,19 @@ Box {
             Rectangle {
                 id: eqBar
                 required property int index
+                readonly property real rest: [6, 10, 4][index]   // a still equaliser
                 width: 3
-                height: 3
+                height: rest
                 anchors.bottom: parent.bottom
                 color: root.active || root.hovered ? Theme.accent : root.playing ? Theme.fg : Theme.dim
-                readonly property real peak: root.playing ? 13 : 8
-                readonly property int half: root.playing ? 800 : 1100
 
                 SequentialAnimation on height {
-                    running: true
+                    running: root.playing
                     loops: Animation.Infinite
                     PauseAnimation { duration: eqBar.index * 200 }
-                    NumberAnimation { from: 3; to: eqBar.peak; duration: eqBar.half; easing.type: Easing.InOutSine }
-                    NumberAnimation { from: eqBar.peak; to: 3; duration: eqBar.half; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 3; to: 13; duration: 800; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 13; to: 3; duration: 800; easing.type: Easing.InOutSine }
+                    onRunningChanged: if (!running) eqBar.height = eqBar.rest
                 }
             }
         }

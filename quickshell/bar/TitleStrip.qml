@@ -16,6 +16,8 @@ Row {
     property Item frame
     property real sx: 0
     property color color: Theme.fg
+    // not scrolling: a title wider than this is cut off with "…" (0: never)
+    property real maxWidth: 0
 
     x: {
         const s = Theme.uiScale
@@ -29,6 +31,8 @@ Row {
     Label {
         text: strip.text
         color: strip.color
+        width: !strip.loop && strip.maxWidth > 0 ? Math.min(implicitWidth, strip.maxWidth) : implicitWidth
+        elide: Text.ElideRight
     }
     Label {
         visible: strip.loop
