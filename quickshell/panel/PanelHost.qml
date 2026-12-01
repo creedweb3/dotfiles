@@ -111,11 +111,11 @@ PanelWindow {
             id: reveal
             // top edge in line with the windows' top edges
             y: Theme.popupTop - host.margins.top
-            x: host.shownMode === "player" ? Math.max(Theme.barSide, Math.min(Popup.playerRight - width, host.width - Theme.barSide - width)) : Theme.centre(host.width, width)
+            x: host.shownMode === "player" ? Math.max(Theme.barSide, Math.min(Popup.playerX, host.width - Theme.barSide - width)) : Theme.centre(host.width, width)
             width: ld.width
             height: ld.height
             // mini player: from the music box (its left part, next to the clock); quick panel: the centre
-            originX: host.shownMode === "player" ? Popup.playerRight - 248 + 60 - x : width / 2
+            originX: host.shownMode === "player" ? Popup.playerX + 60 - x : width / 2
 
             Loader {
                 id: ld

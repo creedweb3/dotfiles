@@ -24,7 +24,7 @@ Rectangle {
     readonly property bool thxShown: kind === "thx" && Theme.thxCtl !== ""   // its own pop-up, under the bar's thx box
     readonly property string page: ({ sound: "out", bt: "bt", wifi: "wifi" })[kind] || "out"
 
-    width: 390
+    width: Popup.sideWidth > 0 ? Popup.sideWidth : 390   // the bar's right group (Bar.sideFor)
     height: col.implicitHeight + 2 * Theme.inset
     color: Theme.glass
     border.width: Theme.border
