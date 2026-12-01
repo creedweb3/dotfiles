@@ -314,8 +314,11 @@ Singleton {
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     }
 
-    // ---- last played: the lock screen shows it when nothing plays (scripts/rice-lockinfo remember).
-    // Saved once a track has played 3 s, so skipping through tracks doesn't save each one.
+    // ---- last played: the bar's music box and the lock screen show it when nothing plays
+    // (scripts/rice-lockinfo remember writes it). Saved once a track has played 3 s, so skipping
+    // through tracks doesn't save each one.
+    property string lastTitle: ""
+    property string lastArtist: ""
     readonly property var playingTrack: player && player.isPlaying && player.trackTitle
         ? [player.trackTitle, player.trackArtist || "", player.trackArtUrl || "", player.identity || ""] : null
     readonly property string playingKey: playingTrack ? playingTrack.join("\n") : ""
@@ -323,8 +326,25 @@ Singleton {
     Timer {
         id: rememberTimer
         interval: 3000
-        onTriggered: if (root.playingTrack)
-            Quickshell.execDetached([root.home + "/.local/bin/rice-lockinfo", "remember"].concat(root.playingTrack))
+        onTriggered: {
+            if (!root.playingTrack)
+                return;
+            root.lastTitle = root.playingTrack[0];
+            root.lastArtist = root.playingTrack[1];
+            Quickshell.execDetached([root.home + "/.local/bin/rice-lockinfo", "remember"].concat(root.playingTrack));
+        }
+    }
+    // the saved one, for a fresh start of the shell (title, artist, player, when: one per line)
+    FileView {
+        path: root.home + "/.cache/rice/lock/last.txt"
+        printErrors: false
+        onLoaded: {
+            const l = text().split("\n");
+            if (!root.lastTitle) {
+                root.lastTitle = l[0] || "";
+                root.lastArtist = l[1] || "";
+            }
+        }
     }
     readonly property string home: Quickshell.env("HOME")
 
