@@ -1,9 +1,10 @@
 import QtQuick
 import "../common"
 
-// Now playing: three eq bars, then "title - artist". Fixed width while a player runs, so the
-// mini player under it never changes size; a title that does not fit scrolls in a loop.
-// With no player it shrinks to a music note, instead of a wide box saying "nothing playing".
+// Now playing: three eq bars, then "title - artist". Fixed width, so the mini player under it
+// never changes size and the bar stays balanced (Bar.qml sizes it to mirror the right side);
+// a title that does not fit scrolls in a loop. With nothing playing it keeps its width and shows
+// the last-played track in the dim colour (Sys.lastTitle), or "nothing played yet".
 // Click: mini player. Middle click: play / pause.
 Box {
     id: root
@@ -11,14 +12,16 @@ Box {
     readonly property var player: Sys.player
     readonly property bool playing: player !== null && player.isPlaying
     readonly property bool idle: player === null || !player.trackTitle
-    readonly property string title: player ? [player.trackTitle, player.trackArtist].filter(s => s).join(" - ") || player.identity : ""
+    readonly property string liveTitle: player ? [player.trackTitle, player.trackArtist].filter(s => s).join(" - ") || player.identity : ""
+    readonly property string lastTitle: [Sys.lastTitle, Sys.lastArtist].filter(s => s).join(" - ")
+    readonly property string title: idle ? lastTitle || "nothing played yet" : liveTitle
 
-    // room the bar has for it (Bar.qml); too little for a readable title: just the note
+    // room the bar has for it (Bar.qml); too little for a readable title: just the eq bars
     property real maxWidth: 248
     readonly property bool cramped: maxWidth < 110
-    implicitWidth: idle || cramped ? Theme.boxHeight + 10 : maxWidth   // Bar.qml sizes it to mirror the right side
-    padding: idle || cramped ? 0 : 10
-    centered: idle || cramped
+    implicitWidth: cramped ? Theme.boxHeight + 10 : maxWidth   // Bar.qml sizes it to mirror the right side
+    padding: cramped ? 0 : 10
+    centered: cramped
 
     Behavior on implicitWidth {
         NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
@@ -31,7 +34,7 @@ Box {
     // only the two narrow fading ends use one; the middle is ordinary, sharp text.
     Item {
         id: view
-        visible: !root.idle && !root.cramped
+        visible: !root.cramped
         // the room left of the divider and the eq bars
         width: root.width - root.padding * 2 - 16 - divider.width - root.spacing * 2
         height: Theme.boxHeight
@@ -74,6 +77,7 @@ Box {
                 gap: view.gap
                 frame: view
                 sx: view.sx
+                color: root.idle ? Theme.dim : Theme.fg
             }
         }
 
@@ -116,6 +120,7 @@ Box {
                             gap: view.gap
                             frame: view
                             sx: view.sx
+                            color: root.idle ? Theme.dim : Theme.fg
                         }
                     }
                 }
@@ -126,14 +131,14 @@ Box {
     // a thin line between the title and the eq bars
     Rectangle {
         id: divider
-        visible: !root.idle && !root.cramped
+        visible: !root.cramped
         anchors.verticalCenter: parent.verticalCenter
         width: 1
         height: 12
         color: Theme.muted
     }
 
-    // eq, at the right end (alone, centred, when nothing plays or the box is cramped): the bars
+    // eq, at the right end (alone, centred, when the box is cramped): the bars
     // always hop: full height while playing, a smaller, slower hop when paused or idle
     Row {
         anchors.verticalCenter: parent.verticalCenter

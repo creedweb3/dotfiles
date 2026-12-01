@@ -15,6 +15,7 @@ Row {
     // copy separately left neighbouring columns a pixel apart, which tore the letters).
     property Item frame
     property real sx: 0
+    property color color: Theme.fg
 
     x: {
         const s = Theme.uiScale
@@ -27,11 +28,11 @@ Row {
 
     Label {
         text: strip.text
-        color: Theme.fg
+        color: strip.color
     }
     Label {
         visible: strip.loop
         text: strip.text
-        color: Theme.fg
+        color: strip.color
     }
 }
