@@ -273,7 +273,7 @@ step_configs() {
     link fastfetch/logo.txt     "$HOME/.config/fastfetch/logo.txt"
     link wallust                "$HOME/.config/wallust"
     link fontconfig/fonts.conf  "$HOME/.config/fontconfig/fonts.conf"
-    # Dolphin's right-click Drive menu (manage / format in GNOME Disks); KIO wants it executable
+    # Dolphin's right-click Drive menu (manage / format in Partition Manager); KIO wants it executable
     link dolphin/servicemenus/rice-drive.desktop "$HOME/.local/share/kio/servicemenus/rice-drive.desktop"
     # wallust writes these from the wallpaper; move any hand-made ones out of the way first.
     local f dst
