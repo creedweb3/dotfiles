@@ -73,7 +73,7 @@ fi
 targets=(hypr/hyprland.lua hypr/hyprlock.conf hypr/hypridle.conf quickshell/rice kitty/kitty.conf
          rofi/config.rasi fastfetch/logo.txt wallust fontconfig/fonts.conf
          gtk-3.0/gtk.css gtk-4.0/gtk.css yazi/theme.toml qt6ct/qt6ct.conf
-         cava/config fastfetch/config.jsonc btop/btop.conf)
+         yazi/init.lua cava/config fastfetch/config.jsonc btop/btop.conf)
 backup="$HOME/.config/rice-backup-$(date +%Y%m%d-%H%M%S)"
 # every run keeps its own log (a failed install stays readable after the next run); rice-install.log
 # always points at the newest
@@ -273,14 +273,18 @@ step_configs() {
     link fastfetch/logo.txt     "$HOME/.config/fastfetch/logo.txt"
     link wallust                "$HOME/.config/wallust"
     link fontconfig/fonts.conf  "$HOME/.config/fontconfig/fonts.conf"
+    link yazi/theme.toml        "$HOME/.config/yazi/theme.toml"
+    link yazi/init.lua          "$HOME/.config/yazi/init.lua"
     # wallust writes these from the wallpaper; move any hand-made ones out of the way first.
     local f dst
     # cava and fastfetch configs are wallust outputs too; btop.conf is edited below.
-    for f in gtk-3.0/gtk.css gtk-4.0/gtk.css yazi/theme.toml cava/config fastfetch/config.jsonc; do
+    # gtk-3.0/gtk.css is no longer written (GTK 3 colours are in the "rice" theme), but an old one
+    # would override the theme with stale colours, so it goes too.
+    for f in gtk-3.0/gtk.css gtk-4.0/gtk.css cava/config fastfetch/config.jsonc; do
         dst="$HOME/.config/$f"
         if [ -e "$dst" ] && [ ! -L "$dst" ]; then mkdir -p "$backup/$(dirname "$f")"; mv "$dst" "$backup/$f"; fi
     done
-    mkdir -p "$HOME/.config/"{gtk-3.0,gtk-4.0,yazi,qt6ct/colors}
+    mkdir -p "$HOME/.config/"{gtk-3.0,gtk-4.0,qt6ct/colors} "$HOME/.local/share/themes/rice/"{gtk-3.0,gtk-4.0}
     fc-cache -f >/dev/null
 }
 
@@ -303,9 +307,11 @@ general="JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 EOT
 
     # GTK apps: adw-gtk3 (so GTK 3 matches libadwaita), dark, JetBrains Mono, Papirus icons.
+    # "rice" is adw-gtk3-dark with the wallpaper colours, written by wallust
+    # (wallust/templates/gtk3-theme.css).
     local gtk_failed=0
     gs() { gsettings set org.gnome.desktop.interface "$1" "$2" 2>/dev/null || gtk_failed=1; }
-    gs gtk-theme 'adw-gtk3-dark'
+    gs gtk-theme 'rice'
     gs color-scheme 'prefer-dark'
     gs icon-theme 'Papirus-Dark'
     gs font-name 'JetBrainsMono Nerd Font 10'
