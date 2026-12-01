@@ -34,7 +34,7 @@ end
 
 -- Settings > Default apps > terminal
 local terminal = pref("dterm", { "kitty", "foot", "alacritty" }, "kitty")
-local files = "kitty -e yazi"
+local files = "dolphin"
 local browser = "brave"
 local qs = "qs -c rice ipc call "
 local mod = "SUPER"
@@ -56,6 +56,8 @@ hl.env("XCURSOR_SIZE", "26")
 hl.env("HYPRCURSOR_THEME", "rice-dart")
 hl.env("HYPRCURSOR_SIZE", "26")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+-- Dolphin's "Open with" lists apps from a KDE menu file; outside Plasma that is archlinux-xdg-menu's.
+hl.env("XDG_MENU_PREFIX", "arch-")
 
 hl.on("hyprland.start", function()
     hl.exec_cmd("awww-daemon")

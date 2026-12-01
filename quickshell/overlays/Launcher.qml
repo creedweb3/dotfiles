@@ -12,7 +12,7 @@ import "LaunchRows.js" as LR
 
 // App launcher (tap SUPER). The first character of the search picks the mode, or Tab / the chips:
 //   apps  (none)  desktop apps, recent first. A typed path, link, #colour, sum or shell command gets its
-//                 own actions on top (open in yazi, kitty here, copy hex/rgb/hsl, run in kitty ...);
+//                 own actions on top (open in Dolphin, kitty here, copy hex/rgb/hsl, run in kitty ...);
 //                 → on an app shows what else it can do (its desktop actions, copy command, quit)
 //   run   >       rice commands
 //   calc  =       calculator with keypad and recent results
@@ -176,15 +176,14 @@ Scope {
             const abs = LR.absPath(p, home)
             if (f.kind === "dir") {
                 const dp = p.endsWith("/") ? p : p + "/", da = LR.absPath(dp, home)
-                row(dp, "open in yazi", "folder-open", "⏎ open", () => run(["kitty", "-e", "yazi", da]))
-                row("open in file manager", "the default app for folders", "system-file-manager", "", () => run(["xdg-open", da]))
+                row(dp, "open in Dolphin", "folder-open", "⏎ open", () => run(["dolphin", da]))
                 row("open kitty here", "terminal in this folder", "utilities-terminal", "", () => run(["kitty", "--directory", da]))
                 row("copy path", dp, "edit-copy", "", () => copy(dp))
                 f.entries.slice(0, 40).forEach(e => fillRow(rows, dp + e, e, "in " + dp, e.endsWith("/") ? "folder" : LR.fileIcon(e)))
             } else if (f.kind === "file") {
                 const dir = LR.dirOf(p)
                 row(p, "open with the default app", LR.fileIcon(p), "⏎ open", () => run(["xdg-open", abs]))
-                row("show in folder", dir, "folder-open", "", () => run(["kitty", "-e", "yazi", abs]))
+                row("show in folder", dir, "folder-open", "", () => run(["dolphin", "--select", abs]))
                 row("open in editor", "$EDITOR (nvim)", "accessories-text-editor", "", () => run(["sh", "-c", "exec kitty -e \"${EDITOR:-nvim}\" \"$1\"", "sh", abs]))
                 row("copy path", p, "edit-copy", "", () => copy(p))
             } else {
