@@ -32,9 +32,10 @@ Rectangle {
         id: row
         spacing: 6
         anchors.verticalCenter: parent.verticalCenter
-        anchors.horizontalCenter: root.centered ? parent.horizontalCenter : undefined
-        anchors.left: root.centered ? undefined : parent.left
-        anchors.leftMargin: root.padding
+        // placed by x, not by switching between a left and a centre anchor: during the switch both
+        // were set for a moment, which fixed the row's width at the span between them. Music kept
+        // its playing width when a player quit, so its eq bars were centred out of view.
+        x: root.centered ? (root.width - width) / 2 : root.padding
     }
 
     MouseArea {
