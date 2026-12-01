@@ -71,6 +71,25 @@ r = max((math.hypot(x + .5 - cx, y + .5 - cy) for y in range(0, h, 2) for x in r
 print(f"{r / (s / 2):.3f}")
 PY
         mv -f "$cache/.symbol-reach" "$cache/symbol-reach" || rm -f "$cache/.symbol-reach"
+    kde_colours
+}
+# KDE apps outside Plasma ignore qt6ct and kdeglobals: they pick Breeze light or dark themselves
+# unless told a scheme. Dolphin and Gwenview are pointed at the "Wallust" scheme wallust writes
+# (~/.local/share/color-schemes/Wallust.colors). Partition Manager keeps its bar colours beside
+# its window state, so wallust writes them to a side file, copied in key by key. Part of
+# colours(), so install.sh and rice-refresh (wall --colours) set them up as well.
+kde_colours() {
+    command -v kwriteconfig6 >/dev/null || return 0
+    local rc key value pm="$HOME/.cache/rice/partitionmanager-colors"
+    for rc in dolphinrc gwenviewrc; do
+        kwriteconfig6 --file "$rc" --group UiSettings --key ColorScheme Wallust
+    done
+    [ -f "$pm" ] || return 0
+    while IFS='=' read -r key value; do
+        case $key in fileSystemColorCode*)
+            kwriteconfig6 --file partitionmanagerrc --group "KDE Partition Manager" --key "$key" "$value" ;;
+        esac
+    done < "$pm"
 }
 if [ -n "${only_colours:-}" ]; then colours; exit; fi
 
@@ -91,24 +110,8 @@ pkill -USR1 -x cava    # cava reloads its config (colours included)
 # Running Qt apps: qt6ct rereads its settings and colour scheme when its folder changes.
 qtdir="$HOME/.config/qt6ct"
 [ -d "$qtdir" ] && { f=$(mktemp "$qtdir/.reload.XXXXXX") && rm -f "$f"; }
-# KDE apps (Dolphin) ignore qt6ct and kdeglobals outside Plasma: they pick Breeze light or dark
-# themselves unless told a scheme. Point Dolphin and Gwenview at the "Wallust" scheme wallust
-# writes (~/.local/share/color-schemes/Wallust.colors); they recolour on their next start.
-if command -v kwriteconfig6 >/dev/null; then
-    for rc in dolphinrc gwenviewrc; do
-        kwriteconfig6 --file "$rc" --group UiSettings --key ColorScheme Wallust
-    done
-fi
-# KDE Partition Manager keeps its bar colours in its own config, beside window state, so wallust
-# writes them to a side file and they are copied in key by key; it recolours on its next start.
-pmcolors="$HOME/.cache/rice/partitionmanager-colors"
-if [ -f "$pmcolors" ] && command -v kwriteconfig6 >/dev/null; then
-    while IFS='=' read -r key value; do
-        case $key in fileSystemColorCode*)
-            kwriteconfig6 --file partitionmanagerrc --group "KDE Partition Manager" --key "$key" "$value" ;;
-        esac
-    done < "$pmcolors"
-fi
+# (Dolphin, Gwenview and Partition Manager are pointed at the colours in colours() above, so
+# --colours and --restore reach them too; they recolour on their next start.)
 # Discord (Vesktop) watches its themes folder itself; openTHX watches colors.json.
 # GTK apps never reread gtk.css while running, but GTK 3 apps reload their theme when its name
 # changes: GTK 3 colours are in the "rice" theme (wallust/templates/gtk3-theme.css), so switching
