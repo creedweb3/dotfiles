@@ -10,10 +10,25 @@ set -u
 prefs="$HOME/.config/rice/prefs.json"
 
 if [ "${1:-}" = --restart ]; then
+    # tells rice-barwatch this exit is a restart, not a crash: it waits for the new shell
+    touch "${XDG_RUNTIME_DIR:-/tmp}/rice-shell.restarting"
     sleep 0.3   # let the settings page finish writing prefs.json
     pkill -x qs 2>/dev/null
     for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x qs >/dev/null || break; sleep 0.2; done
+    # a frozen shell never gets to handle the request to quit: end it outright
+    if pgrep -x qs >/dev/null; then
+        pkill -KILL -x qs 2>/dev/null
+        for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x qs >/dev/null || break; sleep 0.2; done
+    fi
 fi
+
+# Qt reads the screen's refresh rate once, when the shell starts: started before Hyprland has set
+# the monitors up (at login), the shell would animate at 60 fps on a 144 Hz screen until its next
+# restart. Wait for every monitor to report its rate (10 s at most).
+for _ in $(seq 100); do
+    hyprctl monitors -j 2>/dev/null | jq -e 'length > 0 and all(.refreshRate > 1)' >/dev/null && break
+    sleep 0.1
+done
 
 pick=$(jq -r '.uiscale // "auto"' "$prefs" 2>/dev/null)
 case "$pick" in
@@ -25,4 +40,5 @@ case "$pick" in
         ;;
 esac
 
-QT_SCALE_FACTOR="$scale" exec setsid -f qs -c rice >/dev/null 2>&1
+# --no-duplicate: a second start (the watchdog and a restart at the same moment) quits at once
+QT_SCALE_FACTOR="$scale" exec setsid -f qs -c rice --no-duplicate >/dev/null 2>&1

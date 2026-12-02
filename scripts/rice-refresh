@@ -97,9 +97,17 @@ for k in inode/directory:files:org.kde.dolphin.desktop image/jpeg:images:org.kde
     IFS=: read -r mime kind app <<< "$k"
     default_gone "$mime" && "$bin/rice-mime" "$kind" "$app" 2>/dev/null && say "${app%.desktop} now opens your $kind"
 done
-# the bar's safety net (rice-barwatch) starts at login; an update that brings it starts it now
+# the bar's safety net (rice-barwatch) starts at login; an update that brings it starts it now,
+# and one that changes it swaps the running copy (and anything still holding its lock) for it
+lock="${XDG_RUNTIME_DIR:-/tmp}/rice-barwatch.lock"
+if has '^scripts/rice-barwatch$' && ! flock -n "$lock" true 2>/dev/null; then
+    for p in /proc/[0-9]*; do
+        ls -l "$p/fd" 2>/dev/null | grep -q 'rice-barwatch\.lock' && kill "${p#/proc/}" 2>/dev/null
+    done
+    sleep 0.5
+fi
 if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -x "$bin/rice-barwatch" ] &&
-    flock -n "${XDG_RUNTIME_DIR:-/tmp}/rice-barwatch.lock" true 2>/dev/null; then
+    flock -n "$lock" true 2>/dev/null; then
     setsid -f "$bin/rice-barwatch" >/dev/null 2>&1 && say "bar watchdog started (restarts the bar if it ever gets stuck)"
 fi
 # automount picks up a changed config only when it restarts
