@@ -16,6 +16,9 @@ Box {
     readonly property string lastTitle: [Sys.lastTitle, Sys.lastArtist].filter(s => s).join(" - ")
     readonly property string title: idle ? lastTitle || "nothing played yet" : liveTitle
 
+    // false while the bar is slid away (auto-hide, Bar.qml): nothing moves where no one sees it
+    property bool shown: true
+
     // room the bar has for it (Bar.qml); too little for a readable title: just the eq bars
     property real maxWidth: 248
     readonly property bool cramped: maxWidth < 110
@@ -41,30 +44,27 @@ Box {
         clip: true
 
         readonly property real titleWidth: probe.implicitWidth
-        // scrolls only while music plays: the scroll redraws every frame (about 9% of a core), so a
+        // scrolls only while music plays: each step redraws the bar (about 1.5% of a core), so a
         // paused or last-played title stays still, cut off with "…"
         readonly property bool loop: titleWidth > width && root.playing
         readonly property real gap: Theme.snap(2.5 * Theme.fontSize)
         readonly property real fadeL: loop ? 16 : 0
         readonly property real fadeR: loop ? 20 : 0
-        // scroll position, snapped to whole screen pixels so the text stays crisp
+        // scroll position: steps of one screen pixel (tick below), so the text stays crisp
         property real offset: 0
-        readonly property real sx: Math.round(offset * Theme.uiScale) / Theme.uiScale
+        // where the title copies go, in this item's coordinates: the scroll position rounded to
+        // whole screen pixels, worked out here once per step for every copy (TitleStrip)
+        readonly property real snapX: {
+            const s = Theme.uiScale
+            const fx = view.mapToItem(null, 0, 0).x
+            return Math.round((fx + offset) * s) / s - fx
+        }
+        onLoopChanged: offset = 0
 
         Label {
             id: probe
             visible: false
             text: root.title
-        }
-
-        NumberAnimation on offset {
-            running: view.loop && view.visible
-            loops: Animation.Infinite
-            from: 0
-            to: -(view.titleWidth + view.gap)
-            // about 30 px per second, as the demo's marquee
-            duration: (view.titleWidth + view.gap) * 33
-            onRunningChanged: if (!running) view.offset = 0
         }
 
         // the sharp middle
@@ -78,7 +78,7 @@ Box {
                 loop: view.loop
                 gap: view.gap
                 frame: view
-                sx: view.sx
+                originX: view.fadeL
                 color: root.idle ? Theme.dim : Theme.fg
                 maxWidth: view.width
             }
@@ -97,7 +97,7 @@ Box {
                 // on whole device pixels, so every slice is exactly one screen pixel
                 x: {
                     const s = Theme.uiScale
-                    const ox = view.mapToItem(null, 0, 0).x + view.sx * 0
+                    const ox = view.mapToItem(null, 0, 0).x + view.snapX * 0
                     return Math.round((ox + wantX) * s) / s - ox
                 }
                 readonly property int slices: Math.round((isRight ? view.fadeR : view.fadeL) * Theme.uiScale)
@@ -122,7 +122,7 @@ Box {
                             loop: view.loop
                             gap: view.gap
                             frame: view
-                            sx: view.sx
+                            originX: edge.x + slice.x
                             color: root.idle ? Theme.dim : Theme.fg
                         }
                     }
@@ -141,9 +141,44 @@ Box {
         color: Theme.muted
     }
 
+    // One clock moves the scroll and the eq bars, in steps of one screen pixel: 30 px a second
+    // for the title (at 125% a step every 27 ms). Each step redraws the bar (and Hyprland
+    // composites it); two animations at the screen's 144 Hz redrew it 144 times a second for
+    // changes that only show ~37 times, which kept the bar at ~12% of a core while music played
+    // (now ~3%). Stopped while paused, or while the bar is slid away.
+    Timer {
+        id: tick
+        interval: Math.max(16, Math.round(1000 / (30 * Theme.uiScale)))
+        repeat: true
+        running: root.playing && root.shown
+        property real started: 0
+        onRunningChanged: {
+            if (running) {
+                started = Date.now()
+            } else {
+                view.offset = 0
+                for (let i = 0; i < eqBars.count; i++)
+                    eqBars.itemAt(i).height = eqBars.itemAt(i).rest
+            }
+        }
+        onTriggered: {
+            const s = Theme.uiScale
+            if (view.loop && view.visible) {
+                const span = view.titleWidth + view.gap
+                let o = view.offset - 1 / s
+                if (o <= -span) o += span
+                view.offset = o
+            }
+            const t = Date.now() - started
+            for (let i = 0; i < eqBars.count; i++) {
+                const bar = eqBars.itemAt(i)
+                bar.height = Math.round(bar.hop(t) * s) / s
+            }
+        }
+    }
+
     // eq, at the right end (alone, centred, when the box is cramped): the bars hop while music
-    // plays and rest at fixed heights otherwise. A hop redraws the bar every frame (and Hyprland
-    // composites each one), so an idle bar that never stops hopping kept both busy all the time.
+    // plays and rest at fixed heights otherwise.
     Row {
         anchors.verticalCenter: parent.verticalCenter
         width: 16
@@ -152,24 +187,24 @@ Box {
         leftPadding: 1
 
         Repeater {
+            id: eqBars
             model: 3
             Rectangle {
                 id: eqBar
                 required property int index
                 readonly property real rest: [6, 10, 4][index]   // a still equaliser
+                // a hop: wait index * 200 ms, rise 3 -> 13 px and fall back, 800 ms each, eased
+                // in and out (so the three bars drift in and out of step), then again
+                function hop(t) {
+                    const wait = index * 200
+                    const u = t % (1600 + wait) - wait
+                    const ease = x => (1 - Math.cos(Math.PI * x)) / 2
+                    return u < 0 ? 3 : u < 800 ? 3 + 10 * ease(u / 800) : 13 - 10 * ease((u - 800) / 800)
+                }
                 width: 3
                 height: rest
                 anchors.bottom: parent.bottom
                 color: root.active || root.hovered ? Theme.accent : root.playing ? Theme.fg : Theme.dim
-
-                SequentialAnimation on height {
-                    running: root.playing
-                    loops: Animation.Infinite
-                    PauseAnimation { duration: eqBar.index * 200 }
-                    NumberAnimation { from: 3; to: 13; duration: 800; easing.type: Easing.InOutSine }
-                    NumberAnimation { from: 13; to: 3; duration: 800; easing.type: Easing.InOutSine }
-                    onRunningChanged: if (!running) eqBar.height = eqBar.rest
-                }
             }
         }
     }

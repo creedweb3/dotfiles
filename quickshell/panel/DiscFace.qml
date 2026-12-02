@@ -23,7 +23,9 @@ Item {
         anchors.centerIn: parent
 
         RotationAnimation on rotation {
-            running: root.spinning
+            // only while the panel is on screen, its closing animation included (Popup.panelShown):
+            // closed, it is kept faded out but still "visible"
+            running: root.spinning && Popup.panelShown
             loops: Animation.Infinite
             from: face.rotation
             to: face.rotation + 360

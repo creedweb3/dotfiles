@@ -309,6 +309,7 @@ PanelWindow {
     // so a long title never slides under them.
     Music {
         id: music
+        shown: bar.barShown
         anchors.left: clock.right
         anchors.leftMargin: Theme.gap
         anchors.verticalCenter: parent.verticalCenter
