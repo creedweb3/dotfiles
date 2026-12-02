@@ -544,6 +544,16 @@ step_personal() {
                 note "default $kind app: $id is not installed, kept the rice's own"
         done < personal/defaults
     fi
+    # Bluetooth on a PC that dual-boots Windows: Linux's own adapter address, so pairing in one
+    # system does not break the other (personal/bluetooth/bt-own-address explains it)
+    if [ -x personal/bluetooth/bt-own-address ]; then
+        sudo install -Dm755 personal/bluetooth/bt-own-address /usr/local/bin/bt-own-address
+        sudo install -Dm644 personal/bluetooth/bt-own-address.service /etc/systemd/system/bt-own-address.service
+        sudo install -Dm644 personal/bluetooth/90-bt-own-address.rules /etc/udev/rules.d/90-bt-own-address.rules
+        sudo systemctl daemon-reload
+        sudo udevadm control --reload
+        sudo systemctl enable --now bt-own-address.service
+    fi
     # openTHX copies its factory profiles on first run only when ~/.config/openthx/profiles does not
     # exist yet: never create it here. Restore into a set-up openTHX, else say how to later.
     if [ -d personal/openthx ]; then
