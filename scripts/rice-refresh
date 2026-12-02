@@ -101,8 +101,8 @@ done
 # and one that changes it swaps the running copy (and anything still holding its lock) for it
 lock="${XDG_RUNTIME_DIR:-/tmp}/rice-barwatch.lock"
 if has '^scripts/rice-barwatch$' && ! flock -n "$lock" true 2>/dev/null; then
-    for p in /proc/[0-9]*; do
-        ls -l "$p/fd" 2>/dev/null | grep -q 'rice-barwatch\.lock' && kill "${p#/proc/}" 2>/dev/null
+    for f in /proc/[0-9]*/fd/*; do
+        [ "$(readlink "$f" 2>/dev/null)" = "$lock" ] && { p=${f#/proc/}; kill "${p%%/*}" 2>/dev/null; }
     done
     sleep 0.5
 fi
