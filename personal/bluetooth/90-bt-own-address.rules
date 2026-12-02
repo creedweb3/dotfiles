@@ -1,0 +1,3 @@
+# The adapter loses Linux's address when it is re-created (after some resumes from sleep the USB
+# controller resets and the adapter comes back as a new device): set it again each time it appears.
+ACTION=="add", SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="host", RUN+="/usr/bin/systemctl --no-block restart bt-own-address.service"

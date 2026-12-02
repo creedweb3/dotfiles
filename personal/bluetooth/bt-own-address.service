@@ -1,0 +1,13 @@
+[Unit]
+Description=Own Bluetooth address for Linux (dual boot with Windows)
+# stops before bluetooth.service at shutdown, so the adapter's own address is back for Windows
+After=bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/bt-own-address apply
+ExecStop=/usr/local/bin/bt-own-address restore
+
+[Install]
+WantedBy=bluetooth.target

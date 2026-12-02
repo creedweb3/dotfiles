@@ -1,0 +1,42 @@
+#!/bin/bash
+# bt-own-address [apply|restore]: give Linux its own Bluetooth address on a PC that dual-boots Windows.
+#
+# Both systems use the same adapter, so headphones see them as one device and keep one key for
+# both: pairing in one system breaks the other ("br-connection-key-missing" here, failed connects
+# in Windows). With its own address Linux is a different device to them, each system keeps its
+# own pairing, and neither needs the other's keys.
+#
+#   apply    switch to Linux's address (the adapter's own with the last byte's top bit flipped)
+#   restore  switch back to the adapter's own address, so a warm reboot hands Windows its usual one
+#
+# Run by bt-own-address.service (restore on shutdown) and 90-bt-own-address.rules (apply whenever
+# the adapter appears). Needs root. BT_INDEX picks the adapter (default 0).
+set -eu
+idx=${BT_INDEX:-0}
+state=/var/lib/bt-own-address
+mode=${1:-apply}
+
+current() { btmgmt --index "$idx" info 2>/dev/null | awk '$1 == "addr" { print $2; exit }'; }
+
+cur=$(current)
+[ -n "$cur" ] || exit 0   # no adapter (yet, or it just went away): nothing to do
+
+# the adapter's own address, saved the first time so it is known while Linux's is in use
+mkdir -p "$state"
+[ -s "$state/original" ] || echo "$cur" > "$state/original"
+orig=$(cat "$state/original")
+last=${orig##*:}
+own=$(printf '%s:%02X' "${orig%:*}" $((0x$last ^ 0x80)))
+
+case $mode in
+    apply)   want=$own ;;
+    restore) want=$orig ;;
+    *) echo "usage: bt-own-address [apply|restore]" >&2; exit 2 ;;
+esac
+[ "$cur" = "$want" ] && exit 0
+
+# the kernel only takes a new address while the adapter is off; it then brings the adapter back
+# with that address and bluetoothd powers it on again
+btmgmt --index "$idx" power off >/dev/null
+btmgmt --index "$idx" public-addr "$want" >/dev/null
+echo "hci$idx: $cur -> $want"
