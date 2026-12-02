@@ -59,7 +59,10 @@ Rectangle {
         anchors.centerIn: parent
 
         RotationAnimation on rotation {
-            running: round.visible && root.playing
+            // only while the panel is on screen, its closing animation included (Popup.panelShown):
+            // closed, it is kept faded out with this still "visible", and a turn would redraw the
+            // whole panel layer every frame for nothing
+            running: round.visible && root.playing && Popup.panelShown
             loops: Animation.Infinite
             from: round.rotation
             to: round.rotation + 360

@@ -10,21 +10,18 @@ Row {
     property string text
     property bool loop: false
     property real gap: 0
-    // the scrolling box and the scroll position within it. Every copy rounds the same on-screen
-    // position, so the sharp middle and each fade column always agree to the pixel (rounding each
-    // copy separately left neighbouring columns a pixel apart, which tore the letters).
+    // the scrolling box (Music.qml's view), which works out the snapped position once per step
+    // for every copy (frame.snapX: in its own coordinates, rounded on screen), and where this
+    // copy's parent sits inside it. All copies share that one rounding, so the sharp middle and
+    // each fade column always agree to the pixel (rounding each copy separately left neighbouring
+    // columns a pixel apart, which tore the letters), and a step costs no per-copy mapping.
     property Item frame
-    property real sx: 0
+    property real originX: 0
     property color color: Theme.fg
     // not scrolling: a title wider than this is cut off with "…" (0: never)
     property real maxWidth: 0
 
-    x: {
-        const s = Theme.uiScale
-        const fx = frame ? frame.mapToItem(null, 0, 0).x : 0
-        const ox = parent ? parent.mapToItem(null, 0, 0).x : 0
-        return Math.round((fx + sx) * s) / s - ox
-    }
+    x: frame ? frame.snapX - originX : 0
     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
     spacing: Theme.snap(gap)
 
