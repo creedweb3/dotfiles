@@ -14,6 +14,9 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 - `rice-snapshot` and `./install.sh --personal` keep VLC's picture settings (the changes from
   its defaults), the `vlc-profile` command with its "VLC · ..." Open With entries, and the
   default apps for folders, photos, videos and links.
+- `./install.sh --personal` installs `personal/bluetooth/` when it is there: on a PC that
+  dual-boots Windows, Linux gets its own Bluetooth address, so headphones and speakers keep a
+  pairing for each system instead of one breaking the other.
 
 ## [1.0.0] - 2026-12-01
 

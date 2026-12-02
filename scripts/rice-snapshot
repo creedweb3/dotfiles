@@ -16,6 +16,9 @@
 #                                  "VLC · ..." Open With entries
 #   personal/defaults              the default app for folders, photos, videos and links
 #
+# personal/bluetooth/ (Linux's own Bluetooth address, for dual boot with Windows) is written by
+# hand, not by this script, which leaves it as it is.
+#
 # Nothing secret is saved: no tokens, passwords or network names. Run it again whenever you
 # change things you want the next install to keep, then commit personal/.
 set -euo pipefail
