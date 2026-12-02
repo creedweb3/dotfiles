@@ -1,0 +1,25 @@
+[grain] # Grain video filter
+grain-variance=0.000000
+
+[hqdn3d] # High Quality 3D Denoiser filter
+hqdn3d-luma-spat=4.000000
+hqdn3d-chroma-spat=3.000000
+hqdn3d-luma-temp=6.000000
+hqdn3d-chroma-temp=4.500000
+
+[sharpen] # Sharpen video filter
+sharpen-sigma=0.050000
+
+[adjust] # Image properties filter
+contrast=1.020000
+brightness=0.960000
+hue=0.000000
+saturation=2.200000
+gamma=1.260000
+
+[qt] # Qt interface
+qt-privacy-ask=0
+
+[core] # core program
+video-filter=adjust:hqdn3d:sharpen:gradfun
+metadata-network-access=1
