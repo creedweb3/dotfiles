@@ -576,10 +576,14 @@ switch.
   (install.sh and Settings > Default apps use it)
 - `scripts/rice-drive`, `dolphin/servicemenus/`: Dolphin's right-click Drive menu
 - `udiskie/`: pendrive automount (config and user service)
-- `scripts/rice-barwatch`: the bar's safety net, started at login. If the shell
-  is ever stuck busy for 5 minutes with nothing happening (the launcher would
-  lag), it restarts it and says so; a shell that quit is started again. Its log
-  and a minute-by-minute history are kept in `~/.cache/rice/barwatch/`
+- `scripts/rice-barwatch`: the bar's safety net, started at login. The shell
+  writes a heartbeat twice a second; the watchdog reads it every second (no
+  programs started, ~no CPU). A crashed shell is back in about 2 s; one with no
+  response for 2 s, or stalling for over 1 s 3 times in 2 minutes, is replaced
+  (the heaviest normal action pauses it 44 ms); so is one busy with nothing
+  happening for 5 minutes. Never
+  while the whole PC is loaded, and at most 3 times in 15 minutes. Every stall,
+  restart and a minute-by-minute history: `~/.cache/rice/barwatch/`
 - `scripts/rice-qs-rebuild`: rebuilds Quickshell for the installed Qt;
   `pacman/rice-quickshell.hook` checks it after Qt updates
 - `sddm/`: the login screen theme

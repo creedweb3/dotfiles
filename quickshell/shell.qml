@@ -2,6 +2,7 @@
 // (install.sh installs Papirus; naming it here keeps icons working without qt6ct)
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "bar"
 import "panel"
 import "osd"
@@ -19,6 +20,36 @@ import "sysmon"
 //   sysmon/    the system monitor window on SUPER+Esc (special:sysmon)  ipc: sysmon open|close
 //   common/    theme (palette.json), system state, icons
 ShellRoot {
+    // Heartbeat for scripts/rice-barwatch, written twice a second to a file in memory:
+    // "<time ms> <stalls so far> <length of the last stall, ms>". A shell that is frozen can't
+    // write it, so its age is how long the shell (and the launcher typing into it) has been unable
+    // to respond; a stall it came out of shows as a beat that came late, which it measures itself
+    // (exact, however short) and counts: 1 s or more late is a stall. No redraw, ~nothing to run.
+    FileView {
+        id: heartbeat
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/rice-shell.heartbeat"
+        printErrors: false
+    }
+    Timer {
+        interval: 500
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        property real last: 0
+        property int stalls: 0
+        property int lastStall: 0
+        onTriggered: {
+            const now = Date.now()
+            const late = last > 0 ? now - last - interval : 0
+            if (late >= 1000) {
+                stalls++
+                lastStall = late
+            }
+            last = now
+            heartbeat.setText(now + " " + stalls + " " + lastStall)
+        }
+    }
+
     Variants {
         model: Quickshell.screens
 

@@ -11,11 +11,26 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ### Added
 
-- The bar recovers by itself: `rice-barwatch` (started at login, and by updating) restarts the
-  shell if it is ever stuck busy for 5 minutes with nothing happening, which made the launcher
-  lag by seconds, and starts it again if it quit. A notification says so, and the stuck shell's
-  log is kept in `~/.cache/rice/barwatch/` so the cause can be found. Music, open pop-ups and
-  the system monitor are allowed their CPU.
+- The bar recovers by itself (`rice-barwatch`, started at login and by updating). The shell
+  writes a heartbeat twice a second and measures its own stalls; the watchdog checks it every
+  second. A shell that crashed is back in about 2 seconds, one that cannot respond for 2 seconds
+  is replaced (changing the wallpaper, opening Settings or the launcher pause it 44 ms at most),
+  and so is one that keeps stalling (over a second, 3 times in 2 minutes: what made the launcher
+  lag by seconds) or is busy with nothing happening for 5 minutes. A notification
+  says why. Nothing counts while the whole PC is loaded (a game, a build), music, open pop-ups
+  and the system monitor are allowed their CPU, and a shell that keeps failing is left alone
+  after 3 restarts in 15 minutes. Every stall is logged and a stuck shell's log is kept, in
+  `~/.cache/rice/barwatch/`, so the cause can be found.
+- The shell starts once the monitors are set up, so its animations follow the screen's refresh
+  rate (Qt reads it once; too early, it ran at 60 fps on a 144 Hz screen until a restart).
+
+### Faster
+
+- The bar while music plays: about 3% of a CPU core instead of 12%, looking the same. The
+  music box's scrolling title and equaliser move on one timer, one screen pixel at a time
+  (they redrew the bar 144 times a second for changes that show ~37 times), and stop while the
+  bar is hidden. The quick panel's spinning disc and album art turn only while the panel is on
+  screen, its closing animation included (closed, it kept redrawing the whole panel layer).
 
 ## [1.1.0] - 2026-12-02
 
