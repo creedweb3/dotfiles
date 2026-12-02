@@ -18,6 +18,12 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
   dual-boots Windows, Linux gets its own Bluetooth address, so headphones and speakers keep a
   pairing for each system instead of one breaking the other.
 
+### Fixed
+
+- Sound from programs that only speak ALSA (some games, Wine, emulators) goes through PipeWire
+  like everything else (`pipewire-alsa`), instead of fighting it for the sound card. Updating
+  lists it under the new packages to install.
+
 ## [1.0.0] - 2026-12-01
 
 The first versioned release: everything since the first public release on 17 November, made
