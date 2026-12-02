@@ -69,6 +69,9 @@ hl.on("hyprland.start", function()
     -- or pop-up change and resyncs the bar's outlines if they drift from the window borders. Quiet: add
     -- --notify to get a desktop notification for anything it can't fix. Waits for the shell to be up first.
     hl.exec_cmd("sleep 8 && " .. home .. "/.local/bin/rice-gapcheck --watch")
+    -- The bar's safety net (scripts/rice-barwatch): restarts the shell if it is ever stuck busy for
+    -- minutes with nothing happening (the launcher would lag), or starts it again if it quit.
+    hl.exec_cmd("sleep 30 && " .. home .. "/.local/bin/rice-barwatch")
     -- The system is on a hard drive: read Brave, Tidal, Spotify, Vesktop and Claude into RAM once,
     -- at idle disk priority, so even their first launch is fast (scripts/rice-prewarm).
     hl.exec_cmd("sleep 20 && " .. home .. "/.local/bin/rice-prewarm")

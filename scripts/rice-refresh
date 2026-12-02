@@ -70,7 +70,7 @@ lnk() {  # lnk <repo path> <target>: link it, unless the link is there or a file
     [ "$(readlink "$2")" = "$repo/$1" ] && return 0
     mkdir -p "$(dirname "$2")" && ln -sfn "$repo/$1" "$2" && say "linked ${2/#$HOME/\~}"
 }
-for c in rice-drive rice-mime; do lnk "scripts/$c" "$bin/$c"; done
+for c in rice-drive rice-mime rice-barwatch; do lnk "scripts/$c" "$bin/$c"; done
 lnk dolphin/servicemenus/rice-drive.desktop "$HOME/.local/share/kio/servicemenus/rice-drive.desktop"
 lnk udiskie/config.yml "$HOME/.config/udiskie/config.yml"
 # pendrive automount: once udiskie is installed (see the package line below), its user service
@@ -97,6 +97,11 @@ for k in inode/directory:files:org.kde.dolphin.desktop image/jpeg:images:org.kde
     IFS=: read -r mime kind app <<< "$k"
     default_gone "$mime" && "$bin/rice-mime" "$kind" "$app" 2>/dev/null && say "${app%.desktop} now opens your $kind"
 done
+# the bar's safety net (rice-barwatch) starts at login; an update that brings it starts it now
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -x "$bin/rice-barwatch" ] &&
+    flock -n "${XDG_RUNTIME_DIR:-/tmp}/rice-barwatch.lock" true 2>/dev/null; then
+    setsid -f "$bin/rice-barwatch" >/dev/null 2>&1 && say "bar watchdog started (restarts the bar if it ever gets stuck)"
+fi
 # automount picks up a changed config only when it restarts
 if has '^udiskie/config\.yml$' && systemctl --user -q is-active udiskie.service 2>/dev/null; then
     systemctl --user restart udiskie.service && say "pendrive automount restarted with its new settings"

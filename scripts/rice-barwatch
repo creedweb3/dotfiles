@@ -1,0 +1,103 @@
+#!/bin/bash
+# rice-barwatch: the bar's safety net (started at login by hypr/hyprland.lua, one per session).
+#
+# Quickshell (`qs -c rice`) runs the bar, the launcher and every pop-up, and idle it uses no CPU at
+# all. If a bug ever leaves it busy with nothing happening, everything it runs gets slow (typing in
+# the launcher lags by seconds) and stays slow until it restarts. Once a minute this looks at it,
+# and when it has been stuck for several minutes in a row with nothing to explain it, restarts it
+# (rice-shell --restart) and says so in a notification. A bar that has quit is started again.
+#
+#   stuck     over 12% of a core for a whole minute with nothing playing, or over 30% while music
+#             or a video plays (the music box's equaliser and scrolling title use ~9% then), or
+#             over 1500 MB of memory (a fresh bar holds ~600 MB, most of it GPU driver libraries)
+#   in use    minutes with a rice pop-up open (launcher, settings, ...) or the system monitor
+#             (SUPER+Esc) showing are not counted either way: those work on purpose
+#   restart   after 5 stuck minutes in a row
+#
+# Before restarting it keeps the stuck bar's log (read it with `qs log <file>`) and its last hour
+# here, in ~/.cache/rice/barwatch/ (the newest 5), so the bug behind it can be found and fixed.
+# ~/.cache/rice/barwatch/history has one line a minute: CPU, memory, players and open pop-ups.
+#
+# Test knobs (environment): RICE_BARWATCH_INTERVAL (seconds, 60), RICE_BARWATCH_CPU (12),
+# RICE_BARWATCH_CPU_PLAYING (30), RICE_BARWATCH_MEM (MB, 1500), RICE_BARWATCH_MINUTES (5).
+set -u
+
+dir="$HOME/.cache/rice/barwatch"
+hist="$dir/history"
+bin="$HOME/.local/bin"
+mkdir -p "$dir"
+
+# one watcher per session: a second copy (login plus an update starting it) quits quietly. The bar
+# is started without this lock (9>&-): a bar holding it would keep every later watcher out.
+exec 9> "${XDG_RUNTIME_DIR:-/tmp}/rice-barwatch.lock"
+flock -n 9 || exit 0
+
+interval=${RICE_BARWATCH_INTERVAL:-60}
+cpu_idle=${RICE_BARWATCH_CPU:-12}
+cpu_playing=${RICE_BARWATCH_CPU_PLAYING:-30}
+mem_max=${RICE_BARWATCH_MEM:-1500}
+need=${RICE_BARWATCH_MINUTES:-5}
+tck=$(getconf CLK_TCK)
+
+notify() { notify-send -a rice "$@" 2>/dev/null || true; }
+bar_pid() { pgrep -xf 'qs -c rice' | head -1; }   # the shell itself, not a passing `qs ipc call`
+keep_newest() { find "$dir" -maxdepth 1 -name "*.$1" -printf '%T@ %p\n' | sort -rn | tail -n +6 | cut -d' ' -f2- | xargs -r rm -f; }
+
+stuck=0 gone=0 last_pid="" last_t=0
+while sleep "$interval"; do
+    pid=$(bar_pid)
+    if [ -z "$pid" ]; then
+        # rice-shell --restart leaves a moment with no bar: act on the second miss in a row only
+        gone=$((gone + 1)) stuck=0 last_pid=""
+        printf '%s  no bar running\n' "$(date '+%F %T')" >> "$hist"
+        if [ "$gone" -ge 2 ]; then
+            gone=0
+            "$bin/rice-shell" 9>&-
+            notify "bar started again" "it had quit (rice-barwatch)"
+        fi
+        continue
+    fi
+    gone=0
+    t=$(awk '{print $14 + $15}' "/proc/$pid/stat" 2>/dev/null) || continue
+    if [ "$pid" != "$last_pid" ]; then   # a new bar: measure from here
+        last_pid=$pid last_t=$t stuck=0
+        continue
+    fi
+    cpu=$(( (t - last_t) * 100 / (tck * interval) ))
+    last_t=$t
+    mem=$(awk '/^VmRSS/ {print int($2 / 1024)}' "/proc/$pid/status" 2>/dev/null)
+    players=$(playerctl -a metadata --format '{{playerName}}:{{status}}' 2>/dev/null | paste -sd' ')
+    popups=$(hyprctl layers -j 2>/dev/null | jq -r '[.. | objects | select(has("namespace")) | .namespace
+        | select(startswith("rice-") and (test("^rice-(bar|panel|toasts|osd)$") | not))] | unique | join(",")')
+    sysmon=$(hyprctl monitors -j 2>/dev/null | jq -r '[.[].specialWorkspace.name] | index("special:sysmon") != null')
+
+    limit=$cpu_idle
+    case " $players " in *:Playing\ *) limit=$cpu_playing ;; esac
+    why=""
+    if [ -n "$popups" ] || [ "$sysmon" = true ]; then
+        state="in use"
+    elif [ "$cpu" -ge "$limit" ]; then
+        why="${cpu}% CPU"; stuck=$((stuck + 1)); state="stuck $stuck/$need"
+    elif [ "${mem:-0}" -ge "$mem_max" ]; then
+        why="${mem} MB memory"; stuck=$((stuck + 1)); state="stuck $stuck/$need"
+    else
+        stuck=0; state="ok"
+    fi
+    printf '%s  cpu %3s%%  mem %4s MB  %-12s players [%s] pop-ups [%s]\n' \
+        "$(date '+%F %T')" "$cpu" "$mem" "$state" "$players" "$popups" >> "$hist"
+    if [ "$(wc -l < "$hist")" -gt 2000 ]; then   # about the last day
+        tail -n 1440 "$hist" > "$hist.tmp" && mv -f "$hist.tmp" "$hist"
+    fi
+
+    if [ "$stuck" -ge "$need" ]; then
+        stamp=$(date +%Y%m%d-%H%M%S)
+        log="/run/user/$(id -u)/quickshell/by-pid/$pid/log.qslog"
+        [ -f "$log" ] && cp "$log" "$dir/$stamp.qslog"
+        tail -n 60 "$hist" > "$dir/$stamp.history"
+        keep_newest qslog; keep_newest history
+        printf '%s  restarting the bar: %s for %s minutes\n' "$(date '+%F %T')" "$why" "$need" >> "$hist"
+        "$bin/rice-shell" --restart 9>&-
+        notify "bar restarted" "it was stuck ($why for $need minutes), which slows the launcher and the desktop. Saved for finding the cause: ~/.cache/rice/barwatch/$stamp.*"
+        stuck=0 last_pid=""
+    fi
+done
