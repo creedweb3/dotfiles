@@ -9,6 +9,14 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- The bar recovers by itself: `rice-barwatch` (started at login, and by updating) restarts the
+  shell if it is ever stuck busy for 5 minutes with nothing happening, which made the launcher
+  lag by seconds, and starts it again if it quit. A notification says so, and the stuck shell's
+  log is kept in `~/.cache/rice/barwatch/` so the cause can be found. Music, open pop-ups and
+  the system monitor are allowed their CPU.
+
 ## [1.1.0] - 2026-12-02
 
 ### Added

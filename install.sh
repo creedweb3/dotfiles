@@ -355,7 +355,8 @@ EOT
     mkdir -p "$HOME/.local/bin"
     local c
     for c in wall cursor-theme rice-lock rice-special rice-shell rice-record rice-gapcheck rice-thx \
-             rice-lockinfo rice-prewarm rice-noise rice-snapshot rice-refresh rice-drive rice-mime; do
+             rice-lockinfo rice-prewarm rice-noise rice-snapshot rice-refresh rice-drive rice-mime \
+             rice-barwatch; do
         ln -sfn "$here/scripts/$c" "$HOME/.local/bin/$c"
     done
     # put them on bash's PATH (Arch's default ~/.bashrc leaves ~/.local/bin out), once, above
