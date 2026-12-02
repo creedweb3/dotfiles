@@ -9,8 +9,8 @@
 #   --demo     walk through the installer screens without installing or changing anything
 #   --personal restore the setup saved in personal/ by scripts/rice-snapshot: its apps, wallpaper and
 #              preset, Settings choices, window / power / night light / shortcut changes, openTHX EQ
-#              profiles and app modes, this PC's audio rules and hidden / switched-off sound devices
-#              (for reinstalling your own machine)
+#              profiles and app modes, this PC's audio rules and hidden / switched-off sound devices,
+#              VLC's picture settings and profiles, and the default apps (for reinstalling your own machine)
 # In a terminal the menus and progress use gum (installed first if missing);
 # without a terminal, or with --yes, it prints plain lines.
 set -euo pipefail
@@ -525,6 +525,24 @@ step_personal() {
     if [ -d personal/wireplumber ]; then
         mkdir -p "$HOME/.config/wireplumber/wireplumber.conf.d"
         cp personal/wireplumber/*.conf "$HOME/.config/wireplumber/wireplumber.conf.d/"
+    fi
+    # VLC: the changed settings (it fills in the rest), the picture-profile command and its entries
+    if [ -d personal/vlc ]; then
+        mkdir -p "$HOME/.config/vlc" "$HOME/.local/bin" "$HOME/.local/share/applications"
+        [ -s personal/vlc/vlcrc ] && cp personal/vlc/vlcrc "$HOME/.config/vlc/vlcrc"
+        [ -s personal/vlc/vlc-profile ] && install -m 755 personal/vlc/vlc-profile "$HOME/.local/bin/vlc-profile"
+        for f in personal/vlc/*.desktop; do
+            [ -f "$f" ] && sed "s|@HOME@|$HOME|g" "$f" > "$HOME/.local/share/applications/${f##*/}"
+        done
+    fi
+    # default apps (after step_services set the rice's own, and after the VLC entries above)
+    if [ -s personal/defaults ]; then
+        local kind id
+        while IFS='=' read -r kind id; do
+            [ -n "$id" ] || continue
+            "$HOME/.local/bin/rice-mime" "$kind" "$id" >/dev/null 2>&1 ||
+                note "default $kind app: $id is not installed, kept the rice's own"
+        done < personal/defaults
     fi
     # openTHX copies its factory profiles on first run only when ~/.config/openthx/profiles does not
     # exist yet: never create it here. Restore into a set-up openTHX, else say how to later.

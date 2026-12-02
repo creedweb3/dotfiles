@@ -238,8 +238,10 @@ dependencies to find there.
 `scripts/rice-snapshot` (or CTRL+SUPER+S) saves this machine's personal state
 into `personal/`: Settings choices, window / power / night light / display /
 shortcut changes, the wallpaper and its preset, which optional apps are
-installed, openTHX EQ profiles and app modes, this PC's audio rules, and the
-sound devices hidden or switched off in Settings > Sound.
+installed, openTHX EQ profiles and app modes, this PC's audio rules, the
+sound devices hidden or switched off in Settings > Sound, VLC's picture
+settings and profiles, and the default apps for folders, photos, videos and
+links.
 Nothing secret (no tokens, passwords or network names). Run it, commit
 `personal/`, then on the new install:
 

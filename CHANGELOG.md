@@ -9,6 +9,12 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- `rice-snapshot` and `./install.sh --personal` keep VLC's picture settings (the changes from
+  its defaults), the `vlc-profile` command with its "VLC · ..." Open With entries, and the
+  default apps for folders, photos, videos and links.
+
 ## [1.0.0] - 2026-12-01
 
 The first versioned release: everything since the first public release on 17 November, made

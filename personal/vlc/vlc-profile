@@ -1,0 +1,41 @@
+#!/bin/sh
+# vlc-profile <profile> [files...]: open VLC with a picture profile. The "VLC · ..." entries in
+# Dolphin's Open With menu and the app launcher run it (~/.local/share/applications/vlc-profile-*).
+#
+#   g     the default (double-click a video), also saved in VLC's own settings:
+#         saturation 2.20, contrast 1.02, gamma 1.26, brightness 0.96
+#   f     saturation 2.05, contrast 1.00, gamma 1.28, brightness 0.96
+#   mine  saturation 2.01, contrast 1.08, gamma 1.18
+#
+# Up to 1080p: the colours, then medium denoise (hqdn3d 4/3/6/4.5) and a light sharpen (0.05),
+# as sharp as no denoise with about a fifth less grain. Last, a deband (gradfun): with the grain
+# gone, dark walls and skies showed blotchy rings where one shade steps to the next, and gradfun
+# blends those steps without touching edges or colours. It runs after the sharpen, so the sharpen
+# never sharpens its fine dither. Above 1080p (4K): the colours only.
+# The CPU runs these filters, and all of them on 4K frames is more than a Ryzen 7 5800X keeps up
+# with (~80 late frames in 6 s); 4K rips also show far less grain at screen size.
+#
+# f and mine open a new window every time (VLC would otherwise hand the file to an open window and
+# ignore the profile). g behaves like plain VLC: a file joins the open window if there is one.
+profile=${1:-}; [ $# -gt 0 ] && shift
+
+width=0
+[ -f "${1:-}" ] && width=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$1" 2>/dev/null)
+case $width in ''|*[!0-9]*) width=0 ;; esac
+if [ "$width" -gt 1920 ]; then
+    CLEAN="--video-filter=adjust"
+else
+    CLEAN="--video-filter=adjust:hqdn3d:sharpen:gradfun --sharpen-sigma=0.05
+           --hqdn3d-luma-spat=4 --hqdn3d-chroma-spat=3 --hqdn3d-luma-temp=6 --hqdn3d-chroma-temp=4.5"
+fi
+NEW="--no-one-instance --no-one-instance-when-started-from-file"
+
+case $profile in
+    g)    opts="--started-from-file $CLEAN --contrast=1.02 --brightness=0.96 --saturation=2.20 --gamma=1.26 --hue=0" ;;
+    f)    opts="$NEW $CLEAN --contrast=1.00 --brightness=0.96 --saturation=2.05 --gamma=1.28 --hue=0" ;;
+    mine) opts="$NEW $CLEAN --contrast=1.08 --brightness=1.00 --saturation=2.01 --gamma=1.18 --hue=0" ;;
+    *) echo "usage: vlc-profile g|f|mine [files...]" >&2; exit 2 ;;
+esac
+
+# shellcheck disable=SC2086 # the option list splits into words on purpose
+exec ${VLC:-vlc} $opts "$@"

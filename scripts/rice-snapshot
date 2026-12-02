@@ -11,6 +11,10 @@
 #   personal/openthx/              openTHX EQ profiles and per-app modes (no control token)
 #   personal/wireplumber/          audio rules for this PC's hardware
 #   personal/audio.json            sound devices hidden or switched off in Settings > Sound
+#   personal/vlc/                  VLC: the settings changed from its defaults (picture colours,
+#                                  denoise, sharpen, deband), the vlc-profile command and its
+#                                  "VLC · ..." Open With entries
+#   personal/defaults              the default app for folders, photos, videos and links
 #
 # Nothing secret is saved: no tokens, passwords or network names. Run it again whenever you
 # change things you want the next install to keep, then commit personal/.
@@ -61,7 +65,35 @@ copy "$cfg/openthx/profiles/eq_profiles.json" openthx/eq_profiles.json
 copy "$cfg/openthx/profiles/apps.txt" openthx/apps.txt
 copy "$cfg/wireplumber/wireplumber.conf.d/51-disable-unused-audio.conf" wireplumber/51-disable-unused-audio.conf
 
+# VLC: only the lines changed from its defaults, under their [module] headings (VLC writes the
+# rest itself), and the picture-profile command with its Open With entries (home folder as @HOME@)
+rm -rf "$out/vlc"
+if [ -s "$cfg/vlc/vlcrc" ]; then
+    mkdir -p "$out/vlc"
+    awk 'NR == 1 {sub(/^\357\273\277/, "")}   # VLC starts the file with a UTF-8 byte order mark
+         /^\[/ {sec = $0; next}
+         /^[^#[:space:]]/ {if (sec != "") {if (n++) print ""; print sec; sec = ""} print}' \
+        "$cfg/vlc/vlcrc" > "$out/vlc/vlcrc"
+    echo "  saved vlc/vlcrc"
+fi
+copy "$HOME/.local/bin/vlc-profile" vlc/vlc-profile
+for f in "$HOME"/.local/share/applications/vlc-profile-*.desktop; do
+    [ -f "$f" ] || continue
+    mkdir -p "$out/vlc"; sed "s|$HOME|@HOME@|g" "$f" > "$out/vlc/${f##*/}"; echo "  saved vlc/${f##*/}"
+done
+
+# default apps, by rice-mime kind: the one mimeapps.list names for a type of each kind
+defaults=""
+for kt in files=inode/directory images=image/jpeg video=video/x-matroska; do
+    id=$(awk -F= -v t="${kt#*=}" '/^\[/ {d = ($0 == "[Default Applications]")} d && $1 == t {split($2, a, ";"); print a[1]; exit}' \
+        "$cfg/mimeapps.list" 2>/dev/null || true)
+    [ -n "$id" ] && defaults+="${kt%%=*}=$id"$'\n'
+done
+id=$(xdg-settings get default-web-browser 2>/dev/null || true)   # kept where xdg-settings puts it
+[ -n "$id" ] && defaults+="browser=$id"$'\n'
+if [ -n "$defaults" ]; then printf '%s' "$defaults" > "$out/defaults"; echo "  saved default apps"; else rm -f "$out/defaults"; fi
+
 echo "personal/ is up to date; commit it so the next install has it."
 # from the shortcut (CTRL+SUPER+S) there is no terminal: say it in a notification
 command -v notify-send >/dev/null && notify-send -a rice "setup saved" \
-    "your settings, wallpaper, apps and openTHX profiles are in ${repo/#$HOME/\~}/personal: commit it to keep it" || true
+    "your settings, wallpaper, apps, VLC look and openTHX profiles are in ${repo/#$HOME/\~}/personal: commit it to keep it" || true
