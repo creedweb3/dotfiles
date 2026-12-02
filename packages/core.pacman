@@ -71,6 +71,7 @@ tesseract-data-eng
 # sound and media
 pipewire
 pipewire-pulse   # the Pulse server pactl talks to: lock screen, Settings > Sound off / on, rice-noise
+pipewire-alsa    # ALSA-only programs (some games, Wine, emulators) play through PipeWire too
 wireplumber
 pavucontrol
 playerctl
