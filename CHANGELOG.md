@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-03
+
 ### Fixed
 
 - Updating to 1.2.0 with `git pull` left the volume and mute keys doing nothing: they run the new
