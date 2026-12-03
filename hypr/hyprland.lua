@@ -430,6 +430,10 @@ hl.bind(K("shellrestart", "CTRL + " .. mod .. " + ALT + R"), hl.dsp.exec_cmd(hom
 hl.bind(K("hyprreload", "CTRL + " .. mod .. " + SHIFT + R"), hl.dsp.exec_cmd("hyprctl reload"))
 -- Save this setup into the dotfiles' personal/ folder (scripts/rice-snapshot), for ./install.sh --personal
 hl.bind(K("snapshot", "CTRL + " .. mod .. " + S"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-snapshot"))
+-- Your own extra binds (install.sh --personal copies personal/hypr/rice-personal.lua here): a file
+-- returning function(hl, rice), called with { home, mod }. Without it nothing extra is bound.
+local okP, personal = pcall(dofile, home .. "/.config/hypr/rice-personal.lua")
+if okP and type(personal) == "function" then pcall(personal, hl, { home = home, mod = mod }) end
 
 -- Touchpad: three-finger swipe left/right changes workspace.
 pcall(hl.gesture, { fingers = 3, direction = "horizontal", action = "workspace" })

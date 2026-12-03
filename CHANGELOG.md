@@ -9,6 +9,15 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- `~/.config/hypr/rice-personal.lua`: your own extra binds, loaded by `hypr/hyprland.lua` when it
+  exists (a file returning `function(hl, rice)`); `install.sh --personal` copies
+  `personal/hypr/rice-personal.lua` there.
+- `install.sh --personal` installs `personal/brave-mega/` when it is there: a backup of the Brave
+  profiles to `~/MEGA/Brave Profiles` every 3 hours, at logout and on SUPER+SHIFT+M. With no
+  `~/MEGA` folder it does nothing.
+
 ## [1.3.1] - 2026-12-03
 
 ### Removed

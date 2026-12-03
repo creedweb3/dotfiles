@@ -254,7 +254,10 @@ That installs the saved apps, starts from the saved wallpaper and preset, and
 puts the settings back. If `personal/bluetooth/` is there (kept by hand, not by
 the snapshot) it also gives Linux its own Bluetooth address, for a PC that
 dual-boots Windows: headphones and speakers then keep a separate pairing for
-each system, and pairing in one no longer breaks the other. openTHX is installed separately (its own repo): after
+each system, and pairing in one no longer breaks the other. If `personal/brave-mega/`
+is there (also kept by hand) it installs a backup of the Brave profiles to
+`~/MEGA/Brave Profiles`: every 3 hours, at logout and on SUPER+SHIFT+M (bound
+in `personal/hypr/rice-personal.lua`); with no `~/MEGA` folder it does nothing. openTHX is installed separately (its own repo): after
 installing and opening it once, the install summary gives the one line that
 restores its EQ profiles and app modes.
 

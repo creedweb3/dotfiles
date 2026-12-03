@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up Brave profiles to MEGA every 3 hours
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=3h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -533,6 +533,18 @@ step_personal() {
         sudo udevadm control --reload
         sudo systemctl enable --now bt-own-address.service
     fi
+    # Brave profiles backup to ~/MEGA/Brave Profiles (personal/brave-mega/, kept by hand): the script,
+    # a timer every 3 hours and a run at logout. SUPER+SHIFT+M (personal/hypr/rice-personal.lua) runs
+    # it now. With no ~/MEGA folder it does nothing.
+    if [ -x personal/brave-mega/brave-mega-backup ]; then
+        install -Dm755 personal/brave-mega/brave-mega-backup "$HOME/.local/bin/brave-mega-backup"
+        for f in personal/brave-mega/*.service personal/brave-mega/*.timer; do
+            install -Dm644 "$f" "$HOME/.config/systemd/user/${f##*/}"
+        done
+        systemctl --user daemon-reload
+        systemctl --user enable --now brave-mega-backup.timer brave-mega-backup-logout.service >/dev/null 2>&1 ||
+            note "Brave backup: could not enable its timer (systemctl --user enable --now brave-mega-backup.timer)"
+    fi
     # openTHX copies its factory profiles on first run only when ~/.config/openthx/profiles does not
     # exist yet: never create it here. Restore into a set-up openTHX, else say how to later.
     if [ -d personal/openthx ]; then
