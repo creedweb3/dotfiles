@@ -7,14 +7,19 @@ import Quickshell.Services.Notifications
 // The rice's notification daemon (replaces mako). Every notification stays in the history
 // for the centre (clock click) until dismissed there or closed by its app; the newest show
 // as toasts (osd/Toasts.qml). Focus mode (dnd) sends them straight to the centre; critical
-// ones still pop up. The clock shows how many came in since the centre was last opened.
+// ones still pop up. The clock shows how many of those in the centre came in since it was
+// last opened.
 Singleton {
     id: root
 
     // history, newest first
     readonly property var list: server.trackedNotifications.values.slice().sort((a, b) => root.timeOf(b) - root.timeOf(a))
     property var toasts: []          // notifications showing as toasts, newest first
-    property int unread: 0
+    // unread: the ones in the centre that came in since it was last opened. Kept as the
+    // notifications themselves, not a running count: one replaced (a music app's next track),
+    // closed by its app or expired drops out, so the clock never shows more than the centre has.
+    property var unreadList: []
+    readonly property int unread: unreadList.length
     property bool dnd: false
     property var times: ({})         // notification id -> arrival time (ms)
 
@@ -92,9 +97,8 @@ Singleton {
             if (!n || !n.tracked)
                 return;
             const old = server.trackedNotifications.values.filter(o => o !== n && root.isMedia(o) && root.key(o.appName) === root.key(n.appName));
-            const wasUnread = old.length > 0 && root.unread > 0;
-            if (Popup.side !== "nc" && !wasUnread)
-                root.unread++;
+            if (Popup.side !== "nc")
+                root.addUnread(n);
             if (!root.dnd || root.isCritical(n))
                 root.toasts = [n].concat(root.toasts.filter(x => x !== n && old.indexOf(x) < 0));
             for (const o of old)
@@ -134,9 +138,14 @@ Singleton {
         setDnd(!dnd);
     }
 
+    function addUnread(n) {
+        if (unreadList.indexOf(n) < 0)
+            unreadList = unreadList.concat([n]);
+    }
+
     // Opening the centre counts everything as read.
     function markRead() {
-        unread = 0;
+        unreadList = [];
     }
 
     Connections {
@@ -173,6 +182,7 @@ Singleton {
             const id = n.id;
             n.closed.connect(() => {
                 root.toasts = root.toasts.filter(x => x !== n);
+                root.unreadList = root.unreadList.filter(x => x !== n);
                 if (root.pendingMedia === n)
                     root.pendingMedia = null;
                 const left = Object.assign({}, root.times);
@@ -189,7 +199,7 @@ Singleton {
                 return;
             }
             if (Popup.side !== "nc")
-                root.unread++;
+                root.addUnread(n);
             if (!root.dnd || root.isCritical(n))
                 root.toasts = [n].concat(root.toasts.filter(x => x !== n));
         }
