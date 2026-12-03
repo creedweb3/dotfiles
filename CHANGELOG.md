@@ -17,6 +17,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 - `install.sh --personal` installs `personal/brave-mega/` when it is there: a backup of the Brave
   profiles to `~/MEGA/Brave Profiles` every 3 hours, at logout and on SUPER+SHIFT+M. With no
   `~/MEGA` folder it does nothing.
+- `install.sh --personal` makes Brave open on the profile named in `personal/brave/default-profile`
+  (its menu entry, links from other apps and SUPER+B) and turns off the profile picker.
 
 ## [1.3.1] - 2026-12-03
 

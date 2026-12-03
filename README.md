@@ -257,7 +257,12 @@ dual-boots Windows: headphones and speakers then keep a separate pairing for
 each system, and pairing in one no longer breaks the other. If `personal/brave-mega/`
 is there (also kept by hand) it installs a backup of the Brave profiles to
 `~/MEGA/Brave Profiles`: every 3 hours, at logout and on SUPER+SHIFT+M (bound
-in `personal/hypr/rice-personal.lua`); with no `~/MEGA` folder it does nothing. openTHX is installed separately (its own repo): after
+in `personal/hypr/rice-personal.lua`); with no `~/MEGA` folder it does nothing.
+If `personal/brave/` is there, Brave opens on the profile named in
+`personal/brave/default-profile` (its menu entry, links from other apps and
+SUPER+B), with no profile picker. Restore the profiles first; if they are not
+there yet, the install summary says to run `personal/brave/brave-default-profile`
+afterwards. openTHX is installed separately (its own repo): after
 installing and opening it once, the install summary gives the one line that
 restores its EQ profiles and app modes.
 
