@@ -207,12 +207,16 @@ local special = {
     browser = "^(rice-browser)$",
     sysmon = "^(rice-sysmon)$",
 }
+-- Opacity in a rule multiplies with decoration's active/inactive_opacity unless marked override.
+-- Chat overrides it: at 0.96 x 0.91 (about 0.87) Discord washed out over a bright wallpaper or
+-- window and its text got hard to read.
+local special_opacity = { chat = "0.97 override 0.97 override" }
 for name, class in pairs(special) do
     hl.window_rule({
         name = "special-" .. name,
         match = { class = class },
         workspace = "special:" .. name,
-        opacity = "0.96 0.96",
+        opacity = special_opacity[name] or "0.96 0.96",
     })
 end
 hl.window_rule({

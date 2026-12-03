@@ -9,6 +9,12 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- Discord and Telegram were more see-through than other windows (their 0.96 opacity was multiplied
+  by the global window opacity, about 0.87), so a bright wallpaper or window behind washed them
+  out. They now sit at a fixed 0.97.
+
 ## [1.5.1] - 2026-12-03
 
 ### Fixed
