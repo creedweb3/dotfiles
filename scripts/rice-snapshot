@@ -16,8 +16,9 @@
 #                                  "VLC · ..." Open With entries
 #   personal/defaults              the default app for folders, photos, videos, music files and links
 #
-# personal/bluetooth/ (Linux's own Bluetooth address, for dual boot with Windows) is written by
-# hand, not by this script, which leaves it as it is.
+# personal/bluetooth/ (Linux's own Bluetooth address, for dual boot with Windows), personal/brave-mega/
+# (Brave profiles backup to MEGA) and personal/hypr/rice-personal.lua (your own extra binds) are
+# written by hand, not by this script, which leaves them as they are.
 #
 # Nothing secret is saved: no tokens, passwords or network names. Run it again whenever you
 # change things you want the next install to keep, then commit personal/.
