@@ -9,6 +9,11 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- Updating to 1.2.0 with `git pull` left the volume and mute keys doing nothing: they run the new
+  `rice-vol`, which only install.sh linked into `~/.local/bin`. Updates link it too now.
+
 ## [1.2.0] - 2026-12-03
 
 ### Added
