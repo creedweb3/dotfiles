@@ -354,6 +354,16 @@ is the polkit agent).
 
 SUPER+X, or click the bar's centre. Tabs: Dashboard, Media, System, Deck and Theme.
 
+- **Music:** the bar's music box (click: mini player; middle click: play /
+  pause) and the Media tab show whatever plays, from any app; a video without a
+  title shows its file name. With nothing playing they show the default music
+  app's last track (Settings > Default apps > music), and play resumes it, even
+  with the app closed: it starts hidden on SUPER+M's workspace ("Starting
+  TIDAL…") and carries on. Shuffle and repeat are dim when off and have a dot
+  when on; repeat goes off, all, one ("1"). The Media tab's source row picks
+  the player when several are open. `qs -c rice ipc call music playPause` does
+  the same as the play button, for a key.
+
 - **Deck:** twelve buttons (screenshot, record, colour picker, terminal, files,
   browser, mute mic, game mode, clipboard, emoji, calculator, stay awake). Each
   runs its line from `~/.config/rice/deck.conf`; install.sh copies
@@ -369,10 +379,14 @@ SUPER+X, or click the bar's centre. Tabs: Dashboard, Media, System, Deck and The
 Quickshell is the notification daemon. If mako is installed, remove it
 (`sudo pacman -Rns mako`): it can grab notifications before Quickshell starts.
 
-- **Pop-ups** stack under the bar on the right, newest on top, at most three
-  plus "+N more". The line along the bottom is the time left and pauses while
+- **Pop-ups** stack in the bottom left corner, newest at the bottom, at most
+  three plus "+N more", all the same size (longer text ends in "…"; the centre
+  has all of it). The line along the bottom is the time left and pauses while
   you point at one. Critical ones stay until dismissed. Settings > Panels >
   notifications picks a wallpaper tint or neutral.
+- **Music notifications** (a new track) wait until you stop skipping, then
+  only the last one shows, in place of the previous track's, in the pop-ups and
+  the centre.
 - **Notification centre:** click the clock. It has the date, a month calendar
   with week numbers, focus mode (no pop-ups; critical ones still show) and the
   history, each with its whole message, with dismiss and clear all. The clock counts what came in since you
