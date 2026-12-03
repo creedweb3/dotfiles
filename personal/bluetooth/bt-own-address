@@ -19,7 +19,12 @@ mode=${1:-apply}
 current() { btmgmt --index "$idx" info 2>/dev/null | awk '$1 == "addr" { print $2; exit }'; }
 
 cur=$(current)
-[ -n "$cur" ] || exit 0   # no adapter (yet, or it just went away): nothing to do
+# the udev rule runs as soon as the adapter appears, a moment before it can be managed: wait a little
+for _ in $(seq 50); do
+    [ -z "$cur" ] && [ -e /sys/class/bluetooth/hci"$idx" ] || break
+    sleep 0.1; cur=$(current)
+done
+[ -n "$cur" ] || exit 0   # no adapter (or it just went away): nothing to do
 
 # the adapter's own address, saved the first time so it is known while Linux's is in use
 mkdir -p "$state"
@@ -35,8 +40,23 @@ case $mode in
 esac
 [ "$cur" = "$want" ] && exit 0
 
+# The kernel can't bring back an rfkill-blocked adapter, which then vanishes from BlueZ until it is
+# re-created ("No default controller available", and nothing can turn it on). So a blocked
+# adapter is unblocked for the change and blocked again once it is back.
+rf=$(ls -d /sys/class/bluetooth/hci"$idx"/rfkill* 2>/dev/null | head -n1)
+blocked=0
+if [ -n "$rf" ] && [ "$(cat "$rf/soft")" = 1 ]; then
+    blocked=1
+    echo 0 > "$rf/soft"
+fi
+
 # the kernel only takes a new address while the adapter is off; it then brings the adapter back
 # with that address and bluetoothd powers it on again
 btmgmt --index "$idx" power off >/dev/null
 btmgmt --index "$idx" public-addr "$want" >/dev/null
 echo "hci$idx: $cur -> $want"
+
+if [ "$blocked" = 1 ]; then
+    for _ in $(seq 50); do [ -n "$(current)" ] && break; sleep 0.1; done
+    echo 1 > "$rf/soft"
+fi
