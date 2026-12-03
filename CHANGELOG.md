@@ -9,6 +9,12 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- The cursor was hard to find over white web pages and documents, since it is see-through white
+  with no border. Every cursor shape now has a thin dark edge. It still looks the same on dark
+  backgrounds and keeps the same size and hotspot.
+
 ## [1.5.2] - 2026-12-03
 
 ### Fixed
