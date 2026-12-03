@@ -33,8 +33,8 @@ greet)
 status)
     # the active connection (no Wi-Fi scan: `nmcli dev wifi` rescans and took 4 s)
     net=$(nmcli -t -f NAME,TYPE con show --active 2>/dev/null | awk -F: '$2 ~ /wireless/ {print $1; exit} $2 ~ /ethernet/ && !w {w="wired"} END {if (w) print w}' | head -1)
-    vol=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
-    case $vol in *MUTED*) v=muted ;; *) v="$(awk '{printf "%d%%", $2 * 100}' <<< "$vol")" ;; esac
+    # the level of the device you hear (with openTHX, the one its engine plays into)
+    v=$("$(dirname "$(readlink -f "$0")")/rice-vol" get)
     # the sound device by its real name. openTHX is a virtual output: name the device its engine
     # plays into (followed from its link), else the one openTHX is set to (profiles/output.txt);
     # just the name, connected or not

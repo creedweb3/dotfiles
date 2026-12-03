@@ -336,10 +336,11 @@ hl.bind("XF86PowerOff", hl.dsp.exec_cmd([[sh -c 'case "$(jq -r ".pbtn // \"menu\
 
 -- Volume, mic, brightness, media (they also work on the lock screen)
 local held = { locked = true, repeating = true }
--- Changing the volume unmutes first, so a muted sink doesn't silently climb.
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), held)
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), held)
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
+-- Volume keys go 2% a step through rice-vol: it unmutes first, so a muted sink doesn't silently
+-- climb, and with openTHX it acts on the headphones / speakers the engine plays into.
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(home .. "/.local/bin/rice-vol up 2"), held)
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(home .. "/.local/bin/rice-vol down 2"), held)
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd(home .. "/.local/bin/rice-vol mute"), { locked = true })
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true })
 hl.bind(K("micmute", mod .. " + U"), hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl s 5%+"), held)

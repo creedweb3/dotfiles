@@ -39,8 +39,8 @@ var groups = [
         ["system monitor", "SUPER+Escape", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-special\" sysmon"]}, "sysmon"]]],
     ["media", [
         ["play key", "XF86AudioPlay", {c: ["playerctl", "play-pause"]}],
-        ["volume", "XF86AudioRaiseVolume", {c: ["wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", "5%+"]}],
-        ["mute", "XF86AudioMute", {c: ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]}],
+        ["volume", "XF86AudioRaiseVolume", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-vol\" up 2"]}],
+        ["mute", "XF86AudioMute", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-vol\" mute"]}],
         ["mic mute", "SUPER+U", {c: ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]}, "micmute"],
         ["play", "CTRL+SUPER+Space", {c: ["playerctl", "play-pause"]}, "playpause"],
         ["next track", "CTRL+SUPER+=", {c: ["playerctl", "next"]}, "next"],

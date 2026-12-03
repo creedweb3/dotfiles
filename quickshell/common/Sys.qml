@@ -16,14 +16,26 @@ Singleton {
     // ---- sound (PipeWire default sink and source)
     readonly property PwNode sink: Pipewire.defaultAudioSink
     readonly property PwNode source: Pipewire.defaultAudioSource
-
-    PwObjectTracker {
-        objects: [root.sink, root.source].filter(n => n !== null)
+    // The device the volume and mute act on: the default output, except openTHX. Apps play
+    // straight into the openTHX engine, not through the openTHX device, so that device's volume
+    // does nothing (0% there still played). For openTHX they act on the device the engine plays
+    // into (headphones, speakers), followed from its link; no link yet, openTHX itself.
+    readonly property PwNode volSink: {
+        const s = sink;
+        if (!s || s.name !== "openthx")
+            return s;
+        const g = Pipewire.linkGroups.values.find(l => l.source && l.source.name === "openthx-engine"
+            && l.target && l.target.isSink && !l.target.isStream);
+        return g ? g.target : s;
     }
 
-    readonly property bool hasSink: sink !== null && sink.audio !== null
-    readonly property int volume: hasSink ? Math.round(sink.audio.volume * 100) : 0
-    readonly property bool muted: hasSink ? sink.audio.muted : true
+    PwObjectTracker {
+        objects: [root.sink, root.volSink, root.source].filter(n => n !== null)
+    }
+
+    readonly property bool hasSink: volSink !== null && volSink.audio !== null
+    readonly property int volume: hasSink ? Math.round(volSink.audio.volume * 100) : 0
+    readonly property bool muted: hasSink ? volSink.audio.muted : true
     readonly property string sinkName: sink ? deviceName(sink) : "no output"
     readonly property bool hasSource: source !== null && source.audio !== null
     readonly property int micVolume: hasSource ? Math.round(source.audio.volume * 100) : 0
@@ -56,13 +68,13 @@ Singleton {
     function setVolume(percent) {
         if (!hasSink)
             return;
-        sink.audio.muted = false;
-        sink.audio.volume = Math.max(0, Math.min(100, percent)) / 100;
+        volSink.audio.muted = false;
+        volSink.audio.volume = Math.max(0, Math.min(100, Math.round(percent))) / 100;
     }
 
     function toggleMute() {
         if (hasSink)
-            sink.audio.muted = !sink.audio.muted;
+            volSink.audio.muted = !volSink.audio.muted;
     }
 
     function toggleMic() {
