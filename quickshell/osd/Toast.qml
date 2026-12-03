@@ -26,7 +26,23 @@ Rectangle {
 
     signal openCentre
 
-    implicitHeight: body.implicitHeight + 22
+    // One size for every toast, so the stack doesn't jump about: room for the app line, the title
+    // and a body area of one line plus a row of action buttons (or two lines of text, or the music
+    // disc). Longer text ends in "…" (the centre has all of it); the content is centred in it.
+    FontMetrics {
+        id: fm
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSize
+    }
+    FontMetrics {
+        id: fmSmall
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.smallSize
+    }
+    readonly property real actionRow: 22
+    readonly property real bodyArea: Math.max(2 * fm.height, fm.height + 6 + actionRow)
+    readonly property real contentHeight: Math.max(44, fmSmall.height + 2 + fm.height + 2 + bodyArea)
+    implicitHeight: contentHeight + 22
     // a slightly lighter surface than the windows: the theme's text colour mixed in;
     // tinted also mixes the accent in (critical ones stay neutral so their red stands out)
     color: Theme.alpha(tinted && !crit ? Theme.mix(Theme.accent, Theme.mix(Theme.fg, Theme.bg, 0.06), 0.09) : Theme.mix(Theme.fg, Theme.bg, 0.07), 0.94)
@@ -61,7 +77,7 @@ Rectangle {
     Row {
         id: body
         x: 12
-        y: 10
+        y: 10 + Math.max(0, (root.contentHeight - implicitHeight) / 2)
         width: parent.width - 24
         spacing: 10
 
@@ -152,14 +168,18 @@ Rectangle {
                 textFormat: Text.PlainText
                 color: Theme.dim
                 wrapMode: Text.Wrap
-                maximumLineCount: 2
+                // with action buttons under it: one line, so every toast keeps its size
+                maximumLineCount: root.n.actions.length > 0 ? 1 : 2
                 elide: Text.ElideRight
             }
 
-            // action buttons wrap onto a new line, and a long label ends in "…"
+            // action buttons on one line (a long label ends in "…"; ones that don't fit are in
+            // the centre)
             Flow {
                 visible: root.n.actions.length > 0
                 width: parent.width
+                height: root.actionRow + topPadding
+                clip: true
                 topPadding: 6
                 spacing: 6
 
@@ -169,7 +189,7 @@ Rectangle {
                     Rectangle {
                         required property var modelData
                         width: Math.min(actLabel.implicitWidth + 20, parent.width)
-                        height: 22
+                        height: root.actionRow
                         color: "transparent"
                         border.width: 1
                         border.color: actMouse.containsMouse ? Theme.accent : Theme.muted

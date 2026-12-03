@@ -282,24 +282,136 @@ Singleton {
         night = !night;
     }
 
-    // ---- media player (MPRIS): the one picked in the media tab's source row while it is
-    // running, else the playing one, else the first
+    // ---- media player (MPRIS)
+    // The one the pop-ups show and control: the one picked in the media tab's source row while
+    // it is running, else the one playing (any app: a video in VLC, a browser tab), else the
+    // default music app (Settings > Default apps > music) when it is open. Nothing else: with
+    // nothing playing and the music app closed, `player` is null and the pop-ups and the bar show
+    // the music app's last track (lastTitle...), which play (playPause) resumes by starting it.
+    // playerctld is left out: it is a stand-in that repeats another player (VLC twice in the row).
     // Electron apps (Tidal, Vesktop...) often show up twice: their own player and an empty one the
     // built-in Chromium adds ("chromium.instance…", stopped, no controls). Players whose names match
     // once spaces and dashes are dropped ("Tidal Hi-Fi" / "tidal-hifi") count as one app; the
     // non-Chromium one is kept.
     readonly property var players: {
         const all = Mpris.players.values;
-        const key = p => String(p.identity || p.desktopEntry || p.dbusName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
         const isChromium = p => String(p.dbusName || "").indexOf("chromium.instance") >= 0;
-        return all.filter(p => !(isChromium(p) && all.some(q => q !== p && !isChromium(q) && key(q) === key(p))));
+        return all.filter(p => String(p.dbusName || "").indexOf("playerctld") < 0
+            && !(isChromium(p) && all.some(q => q !== p && !isChromium(q) && playerKey(q) === playerKey(p))));
+    }
+    function playerKey(p) {
+        return String(p.identity || p.desktopEntry || p.dbusName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     }
     property string chosenPlayer: ""   // its dbusName
-    readonly property MprisPlayer player: players.find(p => p.dbusName === chosenPlayer) ?? players.find(p => p.isPlaying) ?? players[0] ?? null
+    readonly property MprisPlayer player: players.find(p => p.dbusName === chosenPlayer)
+        ?? players.find(p => p.isPlaying)
+        ?? musicPlayer
 
     function choosePlayer(p) {
         chosenPlayer = p ? p.dbusName : "";
     }
+
+    // the default music app's player, when it is running ("tidal-hifi" is "Tidal Hi-Fi" on the
+    // bus, "spotify" Spotify, "mpd" mpDris2's org.mpris.MediaPlayer2.mpd)
+    readonly property string musicKey: String(Prefs.dmusic || "tidal-hifi").toLowerCase().replace(/[^a-z0-9]/g, "")
+    readonly property MprisPlayer musicPlayer: players.find(p => isMusic(p)) ?? null
+    function isMusic(p) {
+        return musicKey !== "" && (playerKey(p).indexOf(musicKey) >= 0
+            || String(p.dbusName || "").toLowerCase().replace(/[^a-z0-9.]/g, "").split(".").pop().indexOf(musicKey) >= 0);
+    }
+
+    // ---- what the bar and the pop-ups show: the player's, else the music app's last track
+    // idle: no player, or the music app is still starting up to resume (its player may show up
+    // before it has the track loaded): the last track, and "Starting TIDAL…" under it
+    readonly property bool idle: player === null || starting
+    readonly property string shownTitle: idle ? lastTitle : title
+    readonly property string shownArtist: starting ? "Starting " + musicName + "…"
+        : player ? (title ? player.trackArtist || player.identity || "" : (player.identity || "player") + " is open")
+        : lastTitle ? [lastArtist, lastPlayerName].filter(s => s).join("  ·  ") : ""
+    readonly property string shownArt: idle ? lastArt : player.trackArtUrl || ""
+    readonly property bool canPlay: player ? player.canTogglePlaying : lastTitle !== "" || musicApp !== ""
+    // the app's name as Settings > Default apps writes it
+    readonly property string musicName: ({ "tidal-hifi": "TIDAL", "spotify": "Spotify", "mpd": "mpd" })[musicApp] || lastPlayerName || "music app"
+    readonly property string musicApp: String(Prefs.dmusic || "")
+
+    // play / pause: the player's; with none, resume the music app: play it if it is open, else
+    // start it (hidden, on its special workspace, as at login) and play once it is up and holds
+    // the track it was on. Up to 60 s for a cold start on the hard drive.
+    function playPause() {
+        if (player) {
+            player.togglePlaying();
+            return;
+        }
+        if (starting)   // already on its way: a second press does nothing
+            return;
+        if (musicApp === "mpd") {
+            Quickshell.execDetached(["mpc", "play"]);
+            return;
+        }
+        starting = true;
+        startDeadline.restart();
+        if (!musicPlayer)
+            Quickshell.execDetached([home + "/.local/bin/rice-special", "--preload", "music"]);
+    }
+    property bool starting: false
+    Timer {
+        id: startDeadline
+        interval: 60000
+        onTriggered: root.starting = false
+    }
+    // once the app's player is up: play when it can (it may still be loading the track)
+    Timer {
+        running: root.starting
+        interval: 300
+        repeat: true
+        onTriggered: {
+            const p = root.musicPlayer;
+            if (!p)
+                return;
+            if (p.isPlaying) {
+                root.starting = false;
+            } else if (p.canPlay && (p.trackTitle || ++tries > 20)) {
+                p.play();
+            }
+        }
+        property int tries: 0
+        onRunningChanged: tries = 0
+    }
+
+    IpcHandler {
+        target: "music"
+        // the bar's play: the current player, else start the music app and resume it
+        function playPause(): void {
+            root.playPause();
+        }
+    }
+
+    // What is on: the track's title; a file played without one (VLC on a video with no title
+    // tag) by its file name, tidied: "Show (2005) - S02E20 - Name (1080p BluRay x265 RCVR).mkv"
+    // reads "Show (2005) - S02E20 - Name". Everything that prints the title uses this.
+    readonly property string title: titleOf(player)
+    function titleOf(p) {
+        if (!p)
+            return "";
+        if (p.trackTitle)
+            return p.trackTitle;
+        const url = String((p.metadata && p.metadata["xesam:url"]) || "");
+        if (!url)
+            return "";
+        let name = url.split("?")[0].split("/").pop();
+        try {
+            name = decodeURIComponent(name);
+        } catch (e) {}
+        name = name.replace(/\.[A-Za-z0-9]{2,4}$/, "");
+        if (name.indexOf(" ") < 0)   // The.Show.S01E02.1080p.WEB-DL.x264 -> The Show S01E02
+            name = name.replace(/[._]+/g, " ").replace(/\s(\d{3,4}p|4k|uhd|bluray|web-?dl|webrip|hdtv|x26[45]|hevc|remux)\b.*$/i, "");
+        // release tags at the end: (1080p BluRay x265 RCVR), [WEB-DL], ...
+        const tag = /^\s*[([][^()[\]]*(\d{3,4}p|4k|uhd|bluray|blu-ray|web|hdtv|x26[45]|h\.?26[45]|hevc|av1|dvd|remux)[^()[\]]*[)\]]\s*$/i;
+        for (let m; (m = name.match(/\s*[([][^()[\]]*[)\]]\s*$/)) && tag.test(m[0]);)
+            name = name.slice(0, m.index);
+        return name.trim();
+    }
+
 
     // MPRIS position does not update by itself; nudge it once a second while a pop-up shows it.
     Timer {
@@ -314,36 +426,39 @@ Singleton {
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     }
 
-    // ---- last played: the bar's music box and the lock screen show it when nothing plays
-    // (scripts/rice-lockinfo remember writes it). Saved once a track has played 3 s, so skipping
-    // through tracks doesn't save each one.
+    // ---- last played: the default music app's last track (other apps' are not kept), which the
+    // bar, the pop-ups and the lock screen show when nothing plays. scripts/rice-lockinfo remember
+    // writes it, with the cover; saved once a track has played 3 s, so skipping through tracks
+    // doesn't save each one. Read back from the file, so a fresh shell has it too.
     property string lastTitle: ""
     property string lastArtist: ""
-    readonly property var playingTrack: player && player.isPlaying && player.trackTitle
-        ? [player.trackTitle, player.trackArtist || "", player.trackArtUrl || "", player.identity || ""] : null
+    property string lastPlayerName: ""
+    property string lastArt: ""
+    readonly property var playingTrack: musicPlayer && musicPlayer.isPlaying && musicPlayer.trackTitle
+        ? [musicPlayer.trackTitle, musicPlayer.trackArtist || "", musicPlayer.trackArtUrl || "", musicPlayer.identity || ""] : null
     readonly property string playingKey: playingTrack ? playingTrack.join("\n") : ""
     onPlayingKeyChanged: if (playingKey) rememberTimer.restart()
     Timer {
         id: rememberTimer
         interval: 3000
         onTriggered: {
-            if (!root.playingTrack)
-                return;
-            root.lastTitle = root.playingTrack[0];
-            root.lastArtist = root.playingTrack[1];
-            Quickshell.execDetached([root.home + "/.local/bin/rice-lockinfo", "remember"].concat(root.playingTrack));
+            if (root.playingTrack)
+                Quickshell.execDetached([root.home + "/.local/bin/rice-lockinfo", "remember"].concat(root.playingTrack));
         }
     }
-    // the saved one, for a fresh start of the shell (title, artist, player, when: one per line)
+    // title, artist, player, when, and "art" when the cover was kept (~/.cache/rice/lock/last-art;
+    // the "?when" makes a new cover load instead of the cached old one)
     FileView {
         path: root.home + "/.cache/rice/lock/last.txt"
         printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
         onLoaded: {
             const l = text().split("\n");
-            if (!root.lastTitle) {
-                root.lastTitle = l[0] || "";
-                root.lastArtist = l[1] || "";
-            }
+            root.lastTitle = l[0] || "";
+            root.lastArtist = l[1] || "";
+            root.lastPlayerName = l[2] || "";
+            root.lastArt = l[0] && l[4] !== "none" ? "file://" + root.home + "/.cache/rice/lock/last-art?" + (l[3] || "") : "";
         }
     }
     readonly property string home: Quickshell.env("HOME")

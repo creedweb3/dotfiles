@@ -11,7 +11,8 @@
 #            last-played track instead (empty if there is none yet)
 #   cover    path of the playing (or last-played) track's cover, for the image widget
 #   remember TITLE ARTIST ART_URL PLAYER: save the last-played track (the shell, common/Sys.qml,
-#            calls this once a track has played a few seconds)
+#            calls this once a track of the default music app has played a few seconds): title,
+#            artist, player, when and "art" / "none" (cover kept as last-art), one per line
 #   cal      this month, today highlighted
 #   hint     the line under the password field: a caps lock warning when caps lock is on
 #   playing  exit 0 when something plays (hyprlock shows the controls only then)
@@ -112,9 +113,9 @@ remember)
         file://*) p=${4#file://}; cp -f "$(printf '%b' "${p//%/\\x}")" "$tmp.art" 2>/dev/null ;;
         http*)    curl -fsSL --max-time 8 "$4" -o "$tmp.art" 2>/dev/null ;;
     esac
-    if [ -s "$tmp.art" ]; then mv -f "$tmp.art" "$cache/last-art"; else rm -f "$tmp.art" "$cache/last-art"; fi
+    if [ -s "$tmp.art" ]; then mv -f "$tmp.art" "$cache/last-art"; art=art; else rm -f "$tmp.art" "$cache/last-art"; art=none; fi
     one() { printf '%s' "$1" | tr '\n' ' '; }
-    printf '%s\n%s\n%s\n%s\n' "$(one "$2")" "$(one "${3:-}")" "$(one "${5:-}")" "$(date +%s)" > "$tmp" &&
+    printf '%s\n%s\n%s\n%s\n%s\n' "$(one "$2")" "$(one "${3:-}")" "$(one "${5:-}")" "$(date +%s)" "$art" > "$tmp" &&
         mv -f "$tmp" "$cache/last.txt"
     ;;
 music)

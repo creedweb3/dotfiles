@@ -4,17 +4,17 @@ import "../common"
 // Now playing: three eq bars, then "title - artist". Fixed width, so the mini player under it
 // never changes size and the bar stays balanced (Bar.qml sizes it to mirror the right side);
 // a title that does not fit scrolls in a loop. With nothing playing it keeps its width and shows
-// the last-played track in the dim colour (Sys.lastTitle), or "nothing played yet".
-// Click: mini player. Middle click: play / pause.
+// the default music app's last track in the dim colour (Sys.lastTitle), or "nothing played yet".
+// Click: mini player. Middle click: play / pause, or start the music app on its last track.
 Box {
     id: root
 
     readonly property var player: Sys.player
     readonly property bool playing: player !== null && player.isPlaying
-    readonly property bool idle: player === null || !player.trackTitle
-    readonly property string liveTitle: player ? [player.trackTitle, player.trackArtist].filter(s => s).join(" - ") || player.identity : ""
+    readonly property bool idle: Sys.idle || Sys.title === ""
+    readonly property string liveTitle: player ? [Sys.title, player.trackArtist].filter(s => s).join(" - ") || player.identity : ""
     readonly property string lastTitle: [Sys.lastTitle, Sys.lastArtist].filter(s => s).join(" - ")
-    readonly property string title: idle ? lastTitle || "nothing played yet" : liveTitle
+    readonly property string title: Sys.starting ? "Starting " + Sys.musicName + "…" : idle ? lastTitle || "nothing played yet" : liveTitle
 
     // false while the bar is slid away (auto-hide, Bar.qml): nothing moves where no one sees it
     property bool shown: true
@@ -211,8 +211,7 @@ Box {
 
     onClicked: m => {
         if (m.button === Qt.MiddleButton) {
-            if (player)
-                player.togglePlaying();
+            Sys.playPause();
             return;
         }
         // the mini player opens under this box, exactly as wide and in line with it

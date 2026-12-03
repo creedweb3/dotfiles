@@ -53,7 +53,7 @@ Column {
                     shadowBlur: 1.0
                     blurMax: 32
                     shadowVerticalOffset: 10
-                    opacity: root.player ? 1 : 0.4
+                    opacity: root.player || Sys.shownTitle ? 1 : 0.4
                 }
                 DiscFace {
                     id: disc
@@ -61,16 +61,16 @@ Column {
                     height: width
                     y: 4
                     anchors.horizontalCenter: parent.horizontalCenter
-                    // nothing playing: the wallpaper on the disc
-                    source: root.player && root.player.trackArtUrl ? root.player.trackArtUrl : Theme.wallpaperPath ? "file://" + Theme.wallpaperPath : ""
+                    // nothing playing: the last track's cover, else the wallpaper on the disc
+                    source: Sys.shownArt || (Theme.wallpaperPath ? "file://" + Theme.wallpaperPath : "")
                     spinning: root.player !== null && root.player.isPlaying
-                    rim: root.player ? Theme.accent : Theme.muted
+                    rim: root.player || Sys.shownTitle ? Theme.accent : Theme.muted
                 }
             }
             Label {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: root.player ? root.player.trackTitle || "nothing playing" : "nothing playing"
+                text: Sys.shownTitle || "nothing played yet"
                 font.pixelSize: 16
                 font.bold: true
                 elide: Text.ElideRight
@@ -78,7 +78,7 @@ Column {
             Label {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: !root.player ? "start music in any player" : root.player.trackTitle ? [root.player.trackArtist, root.player.identity].filter(s => s).join("  ·  ") : (root.player.identity || "player") + " is open"
+                text: Sys.idle ? Sys.shownArtist || "start music in any player" : Sys.title ? [root.player.trackArtist, root.player.identity].filter(s => s).join("  ·  ") : (root.player.identity || "player") + " is open"
                 color: Theme.dim
                 elide: Text.ElideRight
             }
@@ -103,14 +103,14 @@ Column {
                 Label {
                     visible: root.style === "poster" && root.player !== null
                     width: parent.width
-                    text: root.player ? "on " + root.player.identity : ""
+                    text: root.player && !Sys.idle ? "on " + root.player.identity : ""
                     color: Theme.accent
                     font.pixelSize: Theme.smallSize
                     elide: Text.ElideRight
                 }
                 Label {
                     width: parent.width
-                    text: root.player ? root.player.trackTitle || "nothing playing" : "nothing playing"
+                    text: Sys.shownTitle || "nothing played yet"
                     font.pixelSize: root.style === "vinyl" ? 18 : 15
                     font.bold: true
                     wrapMode: Text.Wrap
@@ -119,14 +119,14 @@ Column {
                 }
                 Label {
                     width: parent.width
-                    text: root.player ? root.player.trackArtist : "start music in any player"
+                    text: Sys.idle ? Sys.shownArtist || "start music in any player" : root.player.trackArtist
                     color: Theme.dim
                     elide: Text.ElideRight
                 }
                 Label {
                     visible: root.style === "disc"
                     width: parent.width
-                    text: root.player ? root.player.identity : ""
+                    text: root.player && !Sys.idle ? root.player.identity : ""
                     color: Theme.accent
                     font.pixelSize: Theme.smallSize
                     elide: Text.ElideRight
@@ -189,8 +189,8 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 big: true
                 icon: root.player && root.player.isPlaying ? Icons.pause : Icons.play
-                enabled: root.player !== null && root.player.canTogglePlaying
-                onClicked: root.player.togglePlaying()
+                enabled: Sys.canPlay
+                onClicked: Sys.playPause()
             }
             RoundButton {
                 anchors.verticalCenter: parent.verticalCenter
