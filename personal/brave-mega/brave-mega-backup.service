@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up Brave profiles to ~/MEGA/Brave Profiles
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/brave-mega-backup
+Nice=10
+IOSchedulingClass=idle
