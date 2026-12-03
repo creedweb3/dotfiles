@@ -14,7 +14,19 @@ Box {
     readonly property bool idle: Sys.idle || Sys.title === ""
     readonly property string liveTitle: player ? [Sys.title, player.trackArtist].filter(s => s).join(" - ") || player.identity : ""
     readonly property string lastTitle: [Sys.lastTitle, Sys.lastArtist].filter(s => s).join(" - ")
-    readonly property string title: Sys.starting ? "Starting " + Sys.musicName + "…" : idle ? lastTitle || "nothing played yet" : liveTitle
+    readonly property string title: Sys.starting ? "Starting " + Sys.musicName + "…" : idle ? lastTitle || "nothing played yet" : settledTitle
+
+    // Players send a new track's artist and title as separate updates (tidal-hifi sets the artist
+    // a moment before the title), so for a split second the bar read "old title - new artist".
+    // The shown title follows liveTitle only once it has stopped changing for a short while.
+    property string settledTitle: ""
+    Component.onCompleted: settledTitle = liveTitle
+    onLiveTitleChanged: settle.restart()
+    Timer {
+        id: settle
+        interval: 250
+        onTriggered: root.settledTitle = root.liveTitle
+    }
 
     // false while the bar is slid away (auto-hide, Bar.qml): nothing moves where no one sees it
     property bool shown: true
