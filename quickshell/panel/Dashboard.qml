@@ -153,29 +153,29 @@ Column {
                     height: 44
                 }
                 Column {
-                    width: parent.width - 44 - 10 - (Sys.player ? 28 + 20 : 0)
+                    width: parent.width - 44 - 10 - (Sys.canPlay ? 28 + 20 : 0)
                     anchors.verticalCenter: parent.verticalCenter
                     Label {
                         width: parent.width
-                        text: Sys.player && Sys.player.trackTitle ? Sys.player.trackTitle : "nothing playing"
+                        text: Sys.shownTitle || "nothing played yet"
                         font.bold: true
                         elide: Text.ElideRight
                     }
                     Label {
                         width: parent.width
-                        text: !Sys.player ? "start music in any player" : Sys.player.trackTitle ? Sys.player.trackArtist : (Sys.player.identity || "player") + " is open"
+                        text: Sys.shownArtist || "start music in any player"
                         color: Theme.dim
-                        font.pixelSize: Sys.player ? Theme.fontSize : Theme.smallSize
+                        font.pixelSize: Sys.shownTitle ? Theme.fontSize : Theme.smallSize
                         elide: Text.ElideRight
                     }
                 }
                 IconButton {
-                    visible: Sys.player !== null
+                    visible: Sys.canPlay
                     anchors.verticalCenter: parent.verticalCenter
                     icon: Sys.player && Sys.player.isPlaying ? Icons.pause : Icons.play
                     size: 18
-                    enabled: Sys.player !== null
-                    onClicked: Sys.player.togglePlaying()
+                    enabled: Sys.canPlay
+                    onClicked: Sys.playPause()
                 }
             }
         }

@@ -14,15 +14,15 @@ import "../common"
 Rectangle {
     id: root
 
-    readonly property string art: Sys.player && Sys.player.trackArtUrl ? Sys.player.trackArtUrl : Theme.wallpaperPath ? "file://" + Theme.wallpaperPath : ""
+    readonly property string art: Sys.shownArt || (Theme.wallpaperPath ? "file://" + Theme.wallpaperPath : "")
     // thumbnails (the dashboard's 40px one) are too small for a record and its tonearm: a small CD
     readonly property bool small: Math.min(width, height) < 90
     readonly property string style: small ? "disc" : Prefs.mstyle
     readonly property bool playing: Sys.player !== null && Sys.player.isPlaying
-    // something to print on the disc: the track's cover, else the wallpaper (nothing playing gets
-    // the same picture disc with the wallpaper on it)
+    // something to print on the disc: the track's cover (nothing playing: the music app's last
+    // track's, Sys.shownArt), else the wallpaper
     readonly property bool hasArt: art !== ""
-    readonly property string title: Sys.player ? Sys.player.trackTitle || "" : ""
+    readonly property string title: Sys.shownTitle
 
     // vinyl texture; "auto" until Prefs has the vtex setting
     readonly property var textures: ["smoke", "nebula", "ink", "lava", "frost"]
@@ -77,8 +77,10 @@ Rectangle {
             color: "#101012"
             border.width: 1
             border.color: Theme.alpha(Theme.fg, 0.12)
-            // the texture: value noise in the palette's colours, between the label and the rim.
-            // Drawn small and scaled up, so a new track costs a few milliseconds.
+            // the texture: value noise in the palette's colours, between the label and the rim,
+            // drawn small and scaled up. Worked out in a worker thread (VinylTexture.js): done here
+            // it took 20-50 ms on the thread that turns the disc, so the disc stopped at every new
+            // track. Only the finished pixels are copied in.
             Canvas {
                 id: tex
                 readonly property int n: 96
@@ -86,85 +88,39 @@ Rectangle {
                 height: n
                 scale: parent.width / n
                 transformOrigin: Item.TopLeft
-                readonly property var key: [root.texture, root.seed, Theme.accent, Theme.accent2, Theme.dim, round.visible]
-                onKeyChanged: requestPaint()
+                readonly property bool wanted: round.visible && root.style === "vinyl"
+                readonly property string key: [root.texture, root.seed, Theme.accent, Theme.accent2, Theme.dim].join("|")
+                property string drawnKey: ""
+                property var px: null
+                function want() {
+                    if (wanted && key !== drawnKey) {
+                        const rgb = c => [c.r, c.g, c.b];
+                        worker.sendMessage({ key: key, n: n, texture: root.texture, seed: root.seed % 97,
+                            a: rgb(Theme.accent), b: rgb(Theme.accent2), d: rgb(Theme.dim) });
+                    }
+                }
+                onKeyChanged: want()
+                onWantedChanged: want()
+                Component.onCompleted: want()
+                WorkerScript {
+                    id: worker
+                    source: "VinylTexture.js"
+                    onMessage: m => {
+                        if (m.key !== tex.key)
+                            return;   // a newer track is on its way
+                        tex.px = m.px;
+                        tex.drawnKey = m.key;
+                        tex.requestPaint();
+                    }
+                }
                 onPaint: {
                     const ctx = getContext("2d");
                     ctx.reset();
-                    if (!round.visible || root.style !== "vinyl")
+                    if (!wanted || !px)
                         return;
-                    const img = ctx.createImageData(n, n), px = img.data, acc = new Float32Array(n * n * 4);
-                    const rgb = c => [c.r, c.g, c.b], A = rgb(Theme.accent), B = rgb(Theme.accent2), D = rgb(Theme.dim), W = [1, 1, 1];
-                    // hashed lattice value noise, smoothed, summed over octaves
-                    const hash = (x, y, s) => {
-                        let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
-                        h = (h ^ (h >>> 13)) * 1274126177 | 0;
-                        return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-                    };
-                    const noise = (x, y, s) => {
-                        const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
-                        const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-                        const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
-                        return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-                    };
-                    const fbm = (x, y, oct, s, veins) => {
-                        let t = 0, amp = 0.5, f = 1;
-                        for (let o = 0; o < oct; o++, amp /= 2, f *= 2) {
-                            const v = noise(x * f, y * f, s + o);
-                            t += amp * (veins ? Math.abs(v * 2 - 1) : v);
-                        }
-                        return t;
-                    };
-                    // one layer: noise -> alpha (gain g, bias o) in colour col, painted over the rest
-                    const layer = (col, freq, oct, g, o, s, op, veins) => {
-                        for (let y = 0; y < n; y++)
-                            for (let x = 0; x < n; x++) {
-                                const al = Math.max(0, Math.min(1, g * fbm(x * freq, y * freq, oct, s, veins) + o)) * op;
-                                const i = (y * n + x) * 4;
-                                for (let k = 0; k < 3; k++)
-                                    acc[i + k] = acc[i + k] * (1 - al) + col[k] * al;
-                                acc[i + 3] = acc[i + 3] * (1 - al) + al;
-                            }
-                    };
-                    const s = root.seed % 97, k = 180 / n;   // frequencies are the demo's, for its 180px record
-                    switch (root.texture) {
-                    case "smoke":
-                        layer(W, 0.03 * k, 4, 1.6, -0.75, s, 0.55, false);
-                        break;
-                    case "nebula":
-                        layer(B, 0.022 * k, 4, 3, -1.1, s, 1, false);
-                        layer(D, 0.035 * k, 3, 3, -1.3, s + 7, 0.9, false);
-                        layer(W, 0.05 * k, 3, 4, -2.3, s + 11, 0.7, false);
-                        for (let i = 0; i < 40; i++) {   // stars
-                            const x = Math.floor(hash(i, 1, s) * n), y = Math.floor(hash(i, 2, s) * n), j = (y * n + x) * 4;
-                            acc[j] = acc[j + 1] = acc[j + 2] = 1;
-                            acc[j + 3] = 0.5 + hash(i, 3, s) * 0.5;
-                        }
-                        break;
-                    case "ink":
-                        layer(D, 0.018 * k, 3, -5, 1.5, s, 0.9, true);
-                        layer(A, 0.03 * k, 4, 2, -0.9, s + 3, 0.6, false);
-                        break;
-                    case "lava":
-                        layer(A, 0.016 * k, 3, -5, 1.6, s, 1, true);
-                        layer(B, 0.02 * k, 3, -7, 1.4, s, 0.9, true);
-                        break;
-                    case "frost":
-                        layer(W, 0.14 * k, 2, 3, -1.7, s, 0.7, false);
-                        layer(B, 0.025 * k, 3, 2, -0.9, s + 2, 0.6, false);
-                        break;
-                    }
-                    // keep the ring between the label and the rim
-                    const c = n / 2;
-                    for (let y = 0; y < n; y++)
-                        for (let x = 0; x < n; x++) {
-                            const r = Math.hypot(x + 0.5 - c, y + 0.5 - c) / c, i = (y * n + x) * 4;
-                            const al = r > 0.97 || r < 0.42 ? 0 : acc[i + 3];
-                            px[i] = acc[i] * 255;
-                            px[i + 1] = acc[i + 1] * 255;
-                            px[i + 2] = acc[i + 2] * 255;
-                            px[i + 3] = al * 255;
-                        }
+                    const img = ctx.createImageData(n, n), d = img.data;
+                    for (let i = 0; i < px.length; i++)
+                        d[i] = px[i];
                     ctx.putImageData(img, 0, 0);
                 }
             }

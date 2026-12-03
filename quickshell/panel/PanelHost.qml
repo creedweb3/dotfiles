@@ -55,11 +55,15 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    // tell the bar (Bar.qml) while this is on screen, closing animation included
+    // tell the bar (Bar.qml) and the spinning discs while this is on screen, closing animation
+    // included. Delayed: on close, `open` turns false a moment before onModeChanged starts the
+    // closing animation (reveal.busy), so `live` went false, true, false in one go, and the disc
+    // stopped and restarted as the panel began to close; this passes on only the settled value.
     Binding {
         target: Popup
         property: "panelShown"
         value: host.live
+        delayed: true
     }
 
     Connections {

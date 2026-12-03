@@ -56,6 +56,52 @@ Singleton {
         return Quickshell.iconPath(ic === "audio-card" ? "audio-speakers" : ic, true);
     }
 
+    // ---- music: a media player's "now playing" notification (TIDAL, Spotify... one per track).
+    // Skipping through tracks sent one each: a stack of toasts and a centre full of them. Now
+    // each waits until the tracks settle (no new one for 0.6 s) and only the last shows: it
+    // takes the place of that app's previous track notification, in the toasts and in the centre
+    // (the older ones are dismissed), and counts once. Other notifications are untouched.
+    function key(s) {
+        return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
+    // The default music app's notifications (by name, or naming its current track), and another
+    // player's only when it names the track that player is on (a browser also sends mail and
+    // chat ones: those are left alone).
+    function isMedia(n) {
+        const app = key(n.appName);
+        if (app === "")
+            return false;
+        const same = k => k !== "" && (k === app || k.indexOf(app) >= 0 || app.indexOf(k) >= 0);
+        if (same(Sys.musicKey))
+            return true;
+        const text = String(n.summary || "") + "\n" + String(n.body || "");
+        // sent under another name (an Electron app as "Electron"): it names the music app's track
+        const mp = Sys.musicPlayer;
+        if (mp && mp.trackTitle && text.indexOf(mp.trackTitle) >= 0)
+            return true;
+        return Sys.players.some(p => (same(key(p.identity)) || same(key(p.desktopEntry)))
+            && p.trackTitle && text.indexOf(p.trackTitle) >= 0);
+    }
+    property var pendingMedia: null
+    Timer {
+        id: mediaSettle
+        interval: 600
+        onTriggered: {
+            const n = root.pendingMedia;
+            root.pendingMedia = null;
+            if (!n || !n.tracked)
+                return;
+            const old = server.trackedNotifications.values.filter(o => o !== n && root.isMedia(o) && root.key(o.appName) === root.key(n.appName));
+            const wasUnread = old.length > 0 && root.unread > 0;
+            if (Popup.side !== "nc" && !wasUnread)
+                root.unread++;
+            if (!root.dnd || root.isCritical(n))
+                root.toasts = [n].concat(root.toasts.filter(x => x !== n && old.indexOf(x) < 0));
+            for (const o of old)
+                o.dismiss();
+        }
+    }
+
     function hideToast(n) {
         toasts = toasts.filter(t => t !== n);
         // transient ones (volume changes and the like) are not kept in the history
@@ -124,15 +170,26 @@ Singleton {
             const t = Object.assign({}, root.times);
             t[n.id] = Date.now();
             root.times = t;
-            if (Popup.side !== "nc")
-                root.unread++;
             const id = n.id;
             n.closed.connect(() => {
                 root.toasts = root.toasts.filter(x => x !== n);
+                if (root.pendingMedia === n)
+                    root.pendingMedia = null;
                 const left = Object.assign({}, root.times);
                 delete left[id];
                 root.times = left;
             });
+            if (root.isMedia(n) && !root.isCritical(n)) {
+                // a track skipped past before it settled never shows: gone from the centre too
+                const skipped = root.pendingMedia;
+                root.pendingMedia = n;
+                mediaSettle.restart();
+                if (skipped && skipped !== n)
+                    skipped.dismiss();
+                return;
+            }
+            if (Popup.side !== "nc")
+                root.unread++;
             if (!root.dnd || root.isCritical(n))
                 root.toasts = [n].concat(root.toasts.filter(x => x !== n));
         }

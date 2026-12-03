@@ -32,6 +32,38 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
   bar is hidden. The quick panel's spinning disc and album art turn only while the panel is on
   screen, its closing animation included (closed, it kept redrawing the whole panel layer).
 
+### Changed
+
+- With nothing playing, the bar's music box, the mini player and the quick panel show the
+  default music app's last track (Settings > Default apps > music), with its cover: not whichever
+  app happened to be open, like an empty browser tab ("Brave is open") or a paused video. Only the
+  music app's tracks are remembered. Play resumes it, even with the app closed: it starts hidden
+  on its music workspace ("Starting TIDAL…" meanwhile) and carries on with that track (about 3 s
+  for TIDAL). Middle click on the music box does the same, and `qs -c rice ipc call music
+  playPause` for a key. While anything plays (music, a video, a browser tab) that is what shows.
+
+### Fixed
+
+- Media without a title (a video in VLC) said "nothing playing" while it played, and the bar's
+  music box kept showing the last song. It is now named by its file name, without the release
+  tags: "Show (2005) - S02E20 - Name (1080p BluRay x265).mkv" reads "Show (2005) - S02E20 -
+  Name". `playerctld`, which repeats another player, is no longer listed (VLC showed twice in
+  the source row).
+- Music notifications no longer flood when skipping through tracks: each waits until the
+  tracks settle (0.6 s without a new one), only the last shows, and it takes the place of the
+  music app's previous one, as a toast and in the notification centre. Other notifications are
+  shown as before.
+- Notification toasts are all one size (a title-only one was half the height of one with
+  buttons, so the stack jumped about): room for the title and two lines, or one line and the
+  buttons; longer text ends in "…" and is in full in the notification centre.
+- Shuffle and repeat show whether they are on in every palette (the on colour was the accent,
+  the same as the text in a monochrome theme): off is dim, on has a dot under it, and repeat
+  goes off -> all -> one (a small "1"), as the music app's own button does.
+- The quick panel's disc stopped for a moment as the panel began to close (the panel counted as
+  gone for an instant before its closing animation started), and at every new track: the vinyl
+  record's texture took 20-50 ms to work out on the thread that turns the disc. It is now worked
+  out in a background thread (panel/VinylTexture.js), leaving ~3 ms to copy it in.
+
 ## [1.1.0] - 2026-12-02
 
 ### Added
