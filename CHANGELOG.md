@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-03
+
 ### Fixed
 
 - Discord and Telegram were more see-through than other windows (their 0.96 opacity was multiplied
