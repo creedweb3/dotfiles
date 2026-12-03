@@ -56,6 +56,11 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ### Fixed
 
+- Volume with openTHX: apps play straight into the openTHX engine, so the openTHX device's
+  volume did nothing (0% still played). The bar, the sound pop-up, the OSD, the volume keys and
+  the lock screen now set the volume and mute of the device the engine plays into (headphones,
+  speakers), through the new `rice-vol`. Volume keys and scrolling on the sound box step 2%
+  (was 5% / 1%).
 - Media without a title (a video in VLC) said "nothing playing" while it played, and the bar's
   music box kept showing the last song. It is now named by its file name, without the release
   tags: "Show (2005) - S02E20 - Name (1080p BluRay x265).mkv" reads "Show (2005) - S02E20 -
