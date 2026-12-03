@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-03
+
 ### Changed
 
 - The update after a pull links the whole rice, not a hand-picked few: every config and command
