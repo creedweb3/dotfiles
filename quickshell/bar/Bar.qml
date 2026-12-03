@@ -356,7 +356,7 @@ PanelWindow {
                 else
                     bar.sideFor("sound", soundBox);
             }
-            onScrolled: dy => Sys.setVolume(Sys.volume + (dy > 0 ? 1 : -1))
+            onScrolled: dy => Sys.setVolume(Sys.volume + (dy > 0 ? 2 : -2))
         }
 
         SysBox {

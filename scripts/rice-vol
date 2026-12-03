@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# rice-vol up [n] | down [n] | mute | get
+#   up / down  change the volume by n% (default 1), unmuting first so a muted output doesn't
+#              silently climb; never above 100%
+#   mute       toggle mute
+#   get        print the level ("35%") or "muted"
+#
+# Acts on the default output, except openTHX: apps play straight into the openTHX engine, not
+# through the openTHX device, so that device's volume does nothing (0% there still played). For
+# openTHX it acts on the device the engine plays into (headphones, speakers), followed from its
+# link, the same device the shell's volume slider and the lock screen show.
+set -u
+
+sink() {
+    local def real
+    def=$(pactl get-default-sink 2>/dev/null)
+    if [ "$def" = openthx ]; then
+        real=$(pw-link -lo 2>/dev/null | awk '/^openthx-engine:out_FL/{f=1; next} f && /\|->/{sub(/.*\|-> /,""); sub(/:.*/,""); print; exit} f && !/^ /{f=0}')
+        [ -n "$real" ] && { echo "$real"; return; }
+    fi
+    echo "${def:-@DEFAULT_SINK@}"
+}
+
+# the volume in percent, as pavucontrol and the shell show it (first channel)
+level() { pactl get-sink-volume "$1" 2>/dev/null | grep -o '[0-9]*%' | head -1 | tr -d %; }
+
+s=$(sink)
+case ${1:-get} in
+up|down)
+    n=${2:-1}
+    cur=$(level "$s"); cur=${cur:-0}
+    [ "$1" = up ] && new=$((cur + n)) || new=$((cur - n))
+    [ "$new" -gt 100 ] && new=100
+    [ "$new" -lt 0 ] && new=0
+    pactl set-sink-mute "$s" 0
+    pactl set-sink-volume "$s" "$new%"
+    ;;
+mute) pactl set-sink-mute "$s" toggle ;;
+get)
+    if pactl get-sink-mute "$s" 2>/dev/null | grep -q yes; then echo muted; else echo "$(level "$s")%"; fi
+    ;;
+*) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac
