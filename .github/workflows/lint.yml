@@ -37,6 +37,11 @@ jobs:
       - name: ruff
         run: xargs -a /tmp/py ruff check --select E9,F --output-format github
 
+      # Every file in the repo is in links.conf (linked, or skipped with a reason), so the update
+      # after a pull links everything a fresh install does.
+      - name: links.conf covers the repo
+        run: scripts/rice-links check
+
       # Fails on QML syntax errors; type and binding warnings are printed for reading.
       - name: qmllint
         run: /usr/lib/qt6/bin/qmllint $(git ls-files '*.qml')

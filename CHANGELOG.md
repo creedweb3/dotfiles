@@ -9,6 +9,15 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Changed
+
+- The update after a pull links the whole rice, not a hand-picked few: every config and command
+  is in one list, `links.conf`, which install.sh and the update both apply (`rice-links apply`),
+  so an update links exactly what a fresh install does and puts back any link that went missing
+  (a file of yours in a link's place is moved to `~/.cache/rice/backup/` first). Every file in
+  the repo has to be in that list, linked or skipped with the reason: CI and `rice-release`
+  check it (`rice-links check`), so a new file can no longer be left out.
+
 ## [1.2.1] - 2026-12-03
 
 ### Fixed

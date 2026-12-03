@@ -273,10 +273,15 @@ bar restarts and the colours are made again from the current wallpaper, each
 only when its files changed. A branch switch does the same. Parts owned by root
 (boot screens, login screen, PAM) need sudo, so when those or the package lists
 change it prints what to run instead (`./install.sh --yes`, or the `pacman` /
-`yay` line for new packages). Parts added since your install are set up as the
-pull arrives: new commands, Dolphin's Drive menu, pendrive automount (once
-udiskie is installed), and default apps where you have not chosen one; links
-to files that left the rice (yazi's) are removed.
+`yay` line for new packages). Every pull also links the whole rice again from
+[links.conf](links.conf), the same list install.sh links from: every config and
+command, new ones included, and any link that went missing is put back (a file
+of yours in a link's place is moved to `~/.cache/rice/backup/` first). Pendrive
+automount (once udiskie is installed) and default apps where you have not
+chosen one are set up as the pull arrives; links to files that left the rice
+(yazi's) are removed. Every file in the repo is in links.conf, linked or
+skipped with the reason: CI and the release script refuse to go ahead
+otherwise, so an update never misses something an install sets up.
 
 Each release has a version (Settings > About shows yours) and notes in
 [CHANGELOG.md](CHANGELOG.md), also on the
@@ -593,6 +598,9 @@ switch.
 - `scripts/boot-theme`: GRUB, Plymouth and SDDM themes from the wallpaper
 - `scripts/rice-refresh`: brings the running desktop up to date after a pull or
   branch switch (run by `.githooks/`)
+- `links.conf`, `scripts/rice-links`: where every file of the rice goes; install.sh
+  and every update link from it (`rice-links apply`), CI and releases check it
+  covers the repo (`rice-links check`)
 - `scripts/rice-mime`: makes an app the default for every format of a kind
   (install.sh and Settings > Default apps / File types use it)
 - `scripts/rice-drive`, `dolphin/servicemenus/`: Dolphin's right-click Drive menu
