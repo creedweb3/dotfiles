@@ -18,10 +18,8 @@ app() {
         browser) echo "brave --class=rice-browser --user-data-dir=$HOME/.local/share/rice-browser" ;;
         music)   # Settings > Default apps > music first (Tidal by default), then whichever is installed
                  pick=$(jq -r '.dmusic // "tidal-hifi"' "$HOME/.config/rice/prefs.json" 2>/dev/null || echo tidal-hifi)
-                 [ "$pick" = spotify ] && pick=spotify-launcher
+                 case $pick in spotify) pick=spotify-launcher ;; tidal-hifi) ;; *) pick=tidal-hifi ;; esac   # streaming apps only
                  for a in "$pick" tidal-hifi spotify-launcher spotify; do
-                     # mpd is a daemon (its window is rice-music, started from the launcher): skip it here
-                     [ "$a" = mpd ] && continue
                      command -v "$a" >/dev/null && { echo "$a"; return; }
                  done ;;
         chat)    for a in vesktop discord telegram-desktop; do command -v $a >/dev/null && { echo $a; return; }; done ;;
@@ -31,7 +29,7 @@ pattern() {
     case $1 in
         browser) echo '^rice-browser$' ;;
         sysmon)  echo '^rice-sysmon$' ;;
-        music)   echo '^(Spotify|spotify|tidal-hifi|TIDAL|rice-music)$' ;;
+        music)   echo '^(Spotify|spotify|tidal-hifi|TIDAL)$' ;;
         chat)    echo '^(vesktop|discord|org\.telegram\.desktop|telegram-desktop)$' ;;
     esac
 }

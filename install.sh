@@ -496,14 +496,14 @@ step_services() {
         *) note "login screen: ${dm%.service} is your login manager; to use the rice's: sudo systemctl disable $dm && sudo systemctl enable sddm" ;;
     esac
     # Pendrive automount (a user service: no sudo) and the default apps: folders open in Dolphin,
-    # photos in Gwenview, videos in VLC, links in Brave, each for every format it can open.
+    # photos in Gwenview, videos and music files in VLC, links in Brave, each for every format it can open.
     echo "== automount and default apps"
     systemctl --user daemon-reload 2>/dev/null
     systemctl --user enable --now udiskie.service 2>/dev/null || systemctl --user enable udiskie.service ||
         note "pendrive automount: start it with systemctl --user enable --now udiskie"
     local kind app
     for kind in files:org.kde.dolphin.desktop images:org.kde.gwenview.desktop video:vlc.desktop \
-                browser:brave-browser.desktop; do
+                audio:vlc.desktop browser:brave-browser.desktop; do
         app=${kind#*:}
         "$HOME/.local/bin/rice-mime" "${kind%%:*}" "$app" || note "default app not set: $app (Settings > Default apps)"
     done
