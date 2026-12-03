@@ -9,6 +9,12 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- Apps that keep secrets in the system keyring (Proton Authenticator's "Storage key issue",
+  Brave's saved passwords) had none to use: `gnome-keyring` is now installed, and the login
+  screen unlocks it with your password.
+
 ## [1.4.0] - 2026-12-03
 
 ### Added
