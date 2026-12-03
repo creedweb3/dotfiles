@@ -13,9 +13,11 @@
 #   kitty/, hypridle.conf, udiskie/,   kitty reloads, the idle timers / automount restart, btop's
 #   btop/, presets' wallpapers,        settings merge, new wallpapers are copied, an unedited
 #   rice/deck.conf, packages dropped   deck.conf follows the rice, dropped packages are named
-#   parts added since your install     linked or set up: new commands, Dolphin's Drive menu,
-#                                      pendrive automount, default apps nobody has chosen yet;
-#                                      links to files that left the rice are removed
+#   every pull                         every link in links.conf is checked and made (the same
+#                                      list install.sh links: all configs and commands, new ones
+#                                      included); pendrive automount and default apps nobody has
+#                                      chosen yet are set up; links to files that left the rice
+#                                      are removed
 #
 # The rice's commands in ~/.local/bin are links to scripts/, so changes to them need nothing.
 set -u
@@ -65,14 +67,10 @@ if hyprctl version >/dev/null 2>&1; then
 fi
 
 # ---- parts added since your install (no sudo): what install.sh sets up, for older installs
-lnk() {  # lnk <repo path> <target>: link it, unless the link is there or a file of yours is
-    [ -e "$2" ] && [ ! -L "$2" ] && return 0
-    [ "$(readlink "$2")" = "$repo/$1" ] && return 0
-    mkdir -p "$(dirname "$2")" && ln -sfn "$repo/$1" "$2" && say "linked ${2/#$HOME/\~}"
-}
-for c in rice-drive rice-mime rice-barwatch rice-vol; do lnk "scripts/$c" "$bin/$c"; done
-lnk dolphin/servicemenus/rice-drive.desktop "$HOME/.local/share/kio/servicemenus/rice-drive.desktop"
-lnk udiskie/config.yml "$HOME/.config/udiskie/config.yml"
+# every config and command, from links.conf: the same list install.sh links, so an update links
+# exactly what a fresh install does (a new command, a new config) and puts back any that went
+# missing. Your own file in a link's place is moved to ~/.cache/rice/backup/ and said so.
+while IFS= read -r line; do say "$line"; done < <("$repo/scripts/rice-links" apply 2>&1)
 # pendrive automount: once udiskie is installed (see the package line below), its user service
 unit="$HOME/.config/systemd/user/udiskie.service"
 if command -v udiskie >/dev/null && ! cmp -s "$repo/udiskie/udiskie.service" "$unit"; then

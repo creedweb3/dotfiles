@@ -17,6 +17,9 @@
 # "release: vX.Y.Z" is committed, tagged vX.Y.Z, and both are pushed after you confirm. Pushing
 # the tag makes the GitHub Release page (.github/workflows/release.yml), with the same notes.
 #
+# Nothing is released while links.conf leaves a file in the repo out (scripts/rice-links check):
+# the update after a pull links from that list, so every file has to have its place there.
+#
 # The first release (no tag yet): when CHANGELOG.md already has a section for the version in
 # VERSION, it is tagged as it is.
 set -euo pipefail
@@ -39,6 +42,9 @@ die() { echo "rice-release: $*" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || die "commit or stash your changes first"
 git fetch -q origin main --tags
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main and origin/main differ: pull or push first"
+
+# ---- every file of the rice has its place (links.conf): an update must link what an install does
+scripts/rice-links check >/dev/null || { scripts/rice-links check >&2; die "links.conf does not cover the repo (above): add a link or skip line for each"; }
 
 current=$(cat VERSION)
 last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)

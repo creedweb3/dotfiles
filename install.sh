@@ -263,29 +263,14 @@ step_extras() {
     return 0
 }
 
-link() {  # link <source in repo> <target>
-    local src="$here/$1" dst="$2"
-    mkdir -p "$(dirname "$dst")"
-    if [ -e "$dst" ] && [ ! -L "$dst" ]; then mkdir -p "$backup"; mv "$dst" "$backup/"; fi
-    ln -sfn "$src" "$dst"
-}
-
 step_configs() {
     # Hyprland 0.57+ reads only hyprland.lua; hyprlock and hypridle still use .conf.
-    link hypr/hyprland.lua      "$HOME/.config/hypr/hyprland.lua"
-    link hypr/hyprlock.conf     "$HOME/.config/hypr/hyprlock.conf"
-    link hypr/hypridle.conf     "$HOME/.config/hypr/hypridle.conf"
-    link quickshell            "$HOME/.config/quickshell/rice"
-    link kitty/kitty.conf       "$HOME/.config/kitty/kitty.conf"
-    link rofi/config.rasi       "$HOME/.config/rofi/config.rasi"
-    link fastfetch/logo.txt     "$HOME/.config/fastfetch/logo.txt"
-    link wallust                "$HOME/.config/wallust"
-    link fontconfig/fonts.conf  "$HOME/.config/fontconfig/fonts.conf"
-    # Dolphin's right-click Drive menu (manage / format in Partition Manager); KIO wants it executable
-    link dolphin/servicemenus/rice-drive.desktop "$HOME/.local/share/kio/servicemenus/rice-drive.desktop"
+    # Every config and command of the rice, linked from links.conf, the one list the update after a
+    # pull (rice-refresh) applies too. Linked, not copied: a change in the repo (a pull) applies at
+    # once. Your own files in their place are moved to the backup.
+    scripts/rice-links apply --backup "$backup" || note "some links were not made (see $log)"
     # pendrives and external drives mount as they are plugged in (udiskie; enabled in step_services).
     # The unit is copied, not linked: systemd will not enable a unit that is a link out of its folders.
-    link udiskie/config.yml        "$HOME/.config/udiskie/config.yml"
     install -Dm644 udiskie/udiskie.service "$HOME/.config/systemd/user/udiskie.service"
     # wallust writes these from the wallpaper; move any hand-made ones out of the way first.
     local f dst
@@ -350,15 +335,8 @@ EOT
         fi
     done < <(grep -E '^[a-z_]+ = ' btop/rice.conf)
     echo "== rice commands"
-    # linked, not copied: a change in the repo (a pull) applies at once, with nothing to reinstall.
-    # They find the repo through the link. Copies left by earlier versions are replaced.
-    mkdir -p "$HOME/.local/bin"
-    local c
-    for c in wall cursor-theme rice-lock rice-special rice-shell rice-record rice-gapcheck rice-thx \
-             rice-lockinfo rice-prewarm rice-noise rice-snapshot rice-refresh rice-drive rice-mime rice-vol \
-             rice-barwatch; do
-        ln -sfn "$here/scripts/$c" "$HOME/.local/bin/$c"
-    done
+    # The commands (~/.local/bin) were linked with the configs (links.conf, in step_configs); they
+    # find the repo through the link.
     # put them on bash's PATH (Arch's default ~/.bashrc leaves ~/.local/bin out), once, above
     # ~/.bashrc's interactive-only part so scripts find them too
     if [ -f "$HOME/.bashrc" ] && ! grep -q "rice's commands" "$HOME/.bashrc"; then
