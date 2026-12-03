@@ -6,8 +6,9 @@
     cursor-theme --render DIR    only write the SVG sources into DIR (no tools needed)
 
 The look matches the demo: flat, see-through shapes with corners rounded by a
-same-colour stroke. The normal arrow is white at 85%; the link cursor is the
-wallpaper accent at 90%, so `wall` runs this again after every change.
+same-colour stroke, plus a thin dark edge so they still show over white pages.
+The normal arrow is white at 85%; the link cursor is the wallpaper accent at
+90%, so `wall` runs this again after every change.
 The theme has both formats: XCursor (cursors/, for X11 and most toolkits) and
 hyprcursor (hyprcursors/, drawn from the SVGs at any size by Hyprland).
 """
@@ -17,6 +18,14 @@ THEME = "rice-dart"
 SIZE = 26                    # nominal cursor size in pixels
 XCURSOR_SIZES = (26, 39, 52)  # 1x, 1.5x and 2x screen scale
 WHITE, WHITE_OPACITY, ACCENT_OPACITY = "#FFFFFF", .85, .9
+# Dark edge around every shape, in canvas units (3 is about 1.2px at 26px): without it the white
+# arrow vanishes over white web pages and documents.
+EDGE, EDGE_W = "#111111", 3
+# The edge sits outside each shape (so the shapes keep their rounding), which can reach past the
+# 64x64 drawing area; the images get this much room on every side, and are drawn that much bigger,
+# so the shapes keep their size on screen.
+PAD = 4
+CANVAS = 64 + 2 * PAD
 FRAME_MS = 40                # busy animation: 12 frames, a quarter turn in 480 ms
 FRAMES = 12
 
@@ -38,20 +47,29 @@ CENTRE = (32, 32)
 
 # ---------- drawing ----------
 def solid(d, col, transform=""):
-    """Filled shape; the same-colour round-joined stroke rounds the corners without a border."""
+    """Filled shape; the same-colour round-joined stroke rounds the corners, over a wider dark copy
+    that makes the edge."""
     t = f' transform="{transform}"' if transform else ""
-    return f'<path d="{d}" fill="{col}" stroke="{col}" stroke-width="8" stroke-linejoin="round"{t}/>'
+    return "".join(f'<path d="{d}" fill="{c}" stroke="{c}" stroke-width="{w:g}" stroke-linejoin="round"{t}/>'
+                   for c, w in ((EDGE, 8 + 2 * EDGE_W), (col, 8)))
 
 
 def outline(d, col, width=8, transform=""):
+    """Lines, drawn over a wider dark copy of themselves."""
     t = f' transform="{transform}"' if transform else ""
-    return (f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{width}" '
-            f'stroke-linejoin="round" stroke-linecap="round"{t}/>')
+    return "".join(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="{w:g}" '
+                   f'stroke-linejoin="round" stroke-linecap="round"{t}/>'
+                   for c, w in ((EDGE, width + 2 * EDGE_W), (col, width)))
+
+
+def ring(cx, cy, r, col, width):
+    return "".join(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{c}" stroke-width="{w:g}"/>'
+                   for c, w in ((EDGE, width + 2 * EDGE_W), (col, width)))
 
 
 def svg(body, opacity):
     # Opacity on the group, so overlapping parts do not get darker where they meet.
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-PAD} {-PAD} {CANVAS} {CANVAS}" width="{CANVAS}" height="{CANVAS}">'
             f'<g opacity="{opacity}">{body}</g></svg>')
 
 
@@ -104,8 +122,7 @@ def shapes(accent):
                          "top_right_corner", "bottom_left_corner", "fcf1c3c7cd4491d801f1e1c78f100000"]),
         "crosshair": ([svg(outline(CROSS, W, 6), op)], CENTRE,
                       ["cross", "tcross", "cross_reverse", "diamond_cross", "cell", "plus", "color-picker"]),
-        "not-allowed": ([svg('<circle cx="32" cy="32" r="21" fill="none" stroke="%s" stroke-width="7"/>' % W
-                             + outline("M18 18 L46 46", W, 7), op)], CENTRE,
+        "not-allowed": ([svg(ring(32, 32, 21, W, 7) + outline("M18 18 L46 46", W, 7), op)], CENTRE,
                         ["no-drop", "forbidden", "circle", "crossed_circle", "dnd-no-drop",
                          "03b6e0fcb3499374a867c041f52298f0"]),
     }
@@ -154,10 +171,12 @@ def build_xcursor(src, work, theme, accent):
         for i in range(len(frames)):
             for size in XCURSOR_SIZES:
                 png = os.path.join(work, f"{name}_{i:02d}_{size}.png")
-                run("rsvg-convert", "-w", str(size), "-h", str(size), "-o", png,
+                px = round(size * CANVAS / 64)   # bigger image, same shape size
+                run("rsvg-convert", "-w", str(px), "-h", str(px), "-o", png,
                     os.path.join(src, name, f"{name}_{i:02d}.svg"))
                 delay = f" {FRAME_MS}" if len(frames) > 1 else ""
-                lines.append(f"{size} {round(hx * size / 64)} {round(hy * size / 64)} {png}{delay}")
+                hot = [round((h + PAD) * px / CANVAS) for h in (hx, hy)]
+                lines.append(f"{size} {hot[0]} {hot[1]} {png}{delay}")
         cfg = os.path.join(work, f"{name}.cfg")
         with open(cfg, "w") as f:
             f.write("\n".join(lines) + "\n")
@@ -175,8 +194,8 @@ def build_hyprcursor(src, work, theme, accent):
     for name, (frames, (hx, hy), aliases) in shapes(accent).items():
         d = os.path.join(tree, "hyprcursors", name)
         shutil.copytree(os.path.join(src, name), d)
-        meta = ["resize_algorithm = bilinear", f"hotspot_x = {hx / 64:.4f}", f"hotspot_y = {hy / 64:.4f}",
-                "nominal_size = 1.0"]
+        meta = ["resize_algorithm = bilinear", f"hotspot_x = {(hx + PAD) / CANVAS:.4f}",
+                f"hotspot_y = {(hy + PAD) / CANVAS:.4f}", f"nominal_size = {64 / CANVAS:.4f}"]
         meta += [f"define_override = {a}" for a in aliases]
         delay = f", {FRAME_MS}" if len(frames) > 1 else ""
         meta += [f"define_size = 0, {name}_{i:02d}.svg{delay}" for i in range(len(frames))]
