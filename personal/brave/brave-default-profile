@@ -1,0 +1,77 @@
+#!/usr/bin/python3 -I
+"""brave-default-profile [name]: make Brave open on one profile, by its name (default: the name in
+default-profile next to this script).
+
+- Brave's menu entry and links from other apps (~/.local/share/applications/brave-browser.desktop,
+  made from the installed one) open in that profile.
+- Brave's Local State: that profile is the last used one and the "Who's using Brave?" picker is off,
+  so plain `brave` (SUPER+B) opens it too. Brave rewrites Local State when it quits, so this part
+  only applies while Brave is not running (the menu entry above still does).
+
+The profile is found by name in Local State, so restore the Brave profiles first. Run by
+install.sh --personal; run it again by hand after restoring the profiles.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+BRAVE = os.path.join(HOME, ".config", "BraveSoftware", "Brave-Browser")
+SYSTEM_DESKTOP = "/usr/share/applications/brave-browser.desktop"
+USER_DESKTOP = os.path.join(HOME, ".local", "share", "applications", "brave-browser.desktop")
+
+
+def fail(msg):
+    print(f"brave-default-profile: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+if len(sys.argv) > 1:
+    name = sys.argv[1]
+else:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "default-profile")) as f:
+        name = f.read().strip()
+if not name:
+    fail("no profile name given")
+if not os.path.isfile(SYSTEM_DESKTOP):
+    fail(f"{SYSTEM_DESKTOP} not found (is Brave installed?)")
+
+state_path = os.path.join(BRAVE, "Local State")
+try:
+    with open(state_path) as f:
+        state = json.load(f)
+except (OSError, ValueError):
+    fail(f"no Brave profiles yet ({state_path}): restore them, then run this again")
+cache = state.get("profile", {}).get("info_cache", {})
+dirs = [d for d, e in cache.items() if e.get("name") == name and os.path.isdir(os.path.join(BRAVE, d))]
+if not dirs:
+    fail(f'no Brave profile named "{name}" (have: {", ".join(e.get("name", d) for d, e in cache.items())})')
+profile_dir = dirs[0]
+
+# menu entry and link handler: every Exec=brave... line opens that profile
+flag = f'--profile-directory="{profile_dir}"'
+with open(SYSTEM_DESKTOP) as f:
+    desktop = f.read()
+desktop = re.sub(r"^Exec=brave(?= |$)", f"Exec=brave {flag}", desktop, flags=re.M)
+os.makedirs(os.path.dirname(USER_DESKTOP), exist_ok=True)
+with open(USER_DESKTOP, "w") as f:
+    f.write(desktop)
+subprocess.run(["update-desktop-database", os.path.dirname(USER_DESKTOP)],
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+print(f'Brave menu entry and links open "{name}" ({profile_dir})')
+
+# Local State: last used profile, no picker (only while Brave is closed, or it overwrites this)
+if subprocess.run(["pgrep", "-x", "brave"], stdout=subprocess.DEVNULL).returncode == 0:
+    print("Brave is running: close it and run this again to also turn off the profile picker")
+    sys.exit(0)
+p = state.setdefault("profile", {})
+p["last_used"] = profile_dir
+p["last_active_profiles"] = [profile_dir]
+p["show_picker_on_startup"] = False
+tmp = state_path + ".tmp"
+with open(tmp, "w") as f:
+    json.dump(state, f, separators=(",", ":"))
+os.replace(tmp, state_path)
+print("profile picker off; plain `brave` opens it too")
