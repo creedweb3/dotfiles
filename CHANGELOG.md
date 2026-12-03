@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-03
+
 ### Added
 
 - `~/.config/hypr/rice-personal.lua`: your own extra binds, loaded by `hypr/hyprland.lua` when it
