@@ -42,6 +42,18 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
   for TIDAL). Middle click on the music box does the same, and `qs -c rice ipc call music
   playPause` for a key. While anything plays (music, a video, a browser tab) that is what shows.
 
+- Settings: Default apps and File types are separate pages. Default apps is the apps you use
+  (browser, file manager, terminal, music, chat); File types is which app opens images, videos,
+  music files and text, with their extensions shown and only the apps that can open them listed
+  (they were picked by desktop category, which offered Spotify for videos and missed VLC for
+  audio). Music files are new: they open in VLC (install.sh, `--personal` and updates set it when
+  nothing is chosen; `rice-mime audio`). The VLC look entries (F / G / My look) are for videos
+  only.
+- Settings > Default apps > music offers the streaming apps only (Spotify, TIDAL): mpd was
+  listed too, but nothing installed it, so picking it left SUPER+M and the launcher's >music
+  opening nothing (or another app). Music files are a separate choice (the files / audio
+  defaults). A saved "mpd" falls back to TIDAL.
+
 ### Fixed
 
 - Media without a title (a video in VLC) said "nothing playing" while it played, and the bar's
