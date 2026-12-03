@@ -55,7 +55,7 @@ Item {
         radius: width / 2
         x: Theme.snap(left.width - width / 2)   // on a whole pixel, or the ring draws thinner than 2px
         anchors.verticalCenter: parent.verticalCenter
-        color: Theme.alpha(Theme.panel, 0.9)
+        color: Theme.boxFill   // same glass as the cpu / mem boxes it sits between
         border.width: Theme.border
         border.color: root.edge
 
