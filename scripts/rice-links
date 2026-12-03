@@ -1,0 +1,53 @@
+#!/bin/bash
+# rice-links: put the rice in place from links.conf, the one list of where every file goes.
+#
+#   rice-links apply [--backup DIR]   make every link in links.conf (install.sh and the update after
+#                                     a pull run this). A link already right is left alone; a file of
+#                                     yours in its place is moved to DIR first (default
+#                                     ~/.cache/rice/backup/<date>). Prints one line per change.
+#   rice-links check                  fail unless every file in the repo is in a link or skip line,
+#                                     and every line names something that exists (CI and
+#                                     rice-release run this, so nothing new is left out).
+set -u
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+list="$repo/links.conf"
+[ -f "$list" ] || { echo "rice-links: no $list" >&2; exit 1; }
+entries() { sed 's/#.*//' "$list" | awk 'NF'; }   # kind path rest, comments and blank lines dropped
+
+case ${1:-} in
+apply)
+    backup="$HOME/.cache/rice/backup/$(date +%Y%m%d-%H%M%S)"
+    [ "${2:-}" = --backup ] && [ -n "${3:-}" ] && backup=$3
+    status=0
+    while read -r kind src dst _; do
+        [ "$kind" = link ] || continue
+        dst=${dst/#\~/$HOME}
+        [ -e "$repo/$src" ] || { echo "rice-links: $src is not in the repo" >&2; status=1; continue; }
+        [ "$(readlink "$dst")" = "$repo/$src" ] && continue
+        mkdir -p "$(dirname "$dst")"
+        if [ -e "$dst" ] && [ ! -L "$dst" ]; then
+            keep="$backup/${dst#"$HOME"/}"
+            mkdir -p "$(dirname "$keep")" && mv "$dst" "$keep" && echo "moved your ${dst/#$HOME/\~} to ${keep/#$HOME/\~}"
+        fi
+        ln -sfn "$repo/$src" "$dst" && echo "linked ${dst/#$HOME/\~}"
+    done < <(entries)
+    exit $status ;;
+check)
+    bad=0
+    mapfile -t paths < <(entries | awk '$1 == "link" || $1 == "skip" {print $2}')
+    while read -r kind src _; do
+        case $kind in link|skip) ;; *) echo "links.conf: unknown kind '$kind' (link or skip)"; bad=1; continue ;; esac
+        [ -e "$repo/$src" ] || { echo "links.conf: $src is not in the repo"; bad=1; }
+    done < <(entries)
+    while IFS= read -r f; do
+        ok=0
+        for p in "${paths[@]}"; do
+            case $f in "$p"|"$p"/*) ok=1; break ;; esac
+        done
+        [ $ok = 1 ] || { echo "links.conf: $f is not listed (add a link or a skip line)"; bad=1; }
+    done < <(git -C "$repo" ls-files)
+    [ $bad = 0 ] && echo "links.conf covers every file in the repo"
+    exit $bad ;;
+*)
+    echo "usage: rice-links apply [--backup DIR] | check" >&2; exit 2 ;;
+esac
