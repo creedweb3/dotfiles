@@ -9,6 +9,12 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Removed
+
+- `scripts/palette-guard` and `wireplumber/51-disable-unused-audio.conf`: left from the first
+  version and used by nothing (the second switched off one PC's sound cards by hardware address;
+  Settings > Sound does that now, saved in `personal/`).
+
 ## [1.3.0] - 2026-12-03
 
 ### Changed
