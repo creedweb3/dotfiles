@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-03
+
 ### Fixed
 
 - Apps that keep secrets in the system keyring (Proton Authenticator's "Storage key issue",
