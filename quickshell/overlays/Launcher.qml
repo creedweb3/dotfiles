@@ -268,8 +268,7 @@ Scope {
             const apps = DesktopEntries.applications.values
             const e = apps.find(x => x.id.toLowerCase() === want || x.id.toLowerCase() === want + ".desktop" || x.name.toLowerCase() === want)
                 || apps.find(x => x.id.toLowerCase().indexOf(want) >= 0)
-            if (want === "mpd") run(Prefs.command("dmusic").split(" "))
-            else if (e) e.execute()
+            if (e) e.execute()
             else run([want])
         }
         Hyprland.dispatch('hl.dsp.workspace.toggle_special("' + k + '")')

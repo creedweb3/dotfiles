@@ -14,7 +14,7 @@
 #   personal/vlc/                  VLC: the settings changed from its defaults (picture colours,
 #                                  denoise, sharpen, deband), the vlc-profile command and its
 #                                  "VLC · ..." Open With entries
-#   personal/defaults              the default app for folders, photos, videos and links
+#   personal/defaults              the default app for folders, photos, videos, music files and links
 #
 # personal/bluetooth/ (Linux's own Bluetooth address, for dual boot with Windows) is written by
 # hand, not by this script, which leaves it as it is.
@@ -87,7 +87,7 @@ done
 
 # default apps, by rice-mime kind: the one mimeapps.list names for a type of each kind
 defaults=""
-for kt in files=inode/directory images=image/jpeg video=video/x-matroska; do
+for kt in files=inode/directory images=image/jpeg video=video/x-matroska audio=audio/mpeg; do
     id=$(awk -F= -v t="${kt#*=}" '/^\[/ {d = ($0 == "[Default Applications]")} d && $1 == t {split($2, a, ";"); print a[1]; exit}' \
         "$cfg/mimeapps.list" 2>/dev/null || true)
     [ -n "$id" ] && defaults+="${kt%%=*}=$id"$'\n'

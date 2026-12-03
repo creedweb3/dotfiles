@@ -93,7 +93,7 @@ default_gone() {  # default_gone <mime type>: no app chosen for it, or the chose
     return 0
 }
 for k in inode/directory:files:org.kde.dolphin.desktop image/jpeg:images:org.kde.gwenview.desktop \
-         video/mp4:video:vlc.desktop; do
+         video/mp4:video:vlc.desktop audio/mpeg:audio:vlc.desktop; do
     IFS=: read -r mime kind app <<< "$k"
     default_gone "$mime" && "$bin/rice-mime" "$kind" "$app" 2>/dev/null && say "${app%.desktop} now opens your $kind"
 done

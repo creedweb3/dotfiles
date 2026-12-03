@@ -202,7 +202,7 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.5, bezier = 
 -- opened out of sight and looked like it never started. The login preload (rice-special --preload)
 -- keeps its windows hidden with an exec rule instead.
 local special = {
-    music = "^(Spotify|spotify|tidal-hifi|TIDAL|rice-music)$",   -- rice-music: ncmpcpp for mpd
+    music = "^(Spotify|spotify|tidal-hifi|TIDAL)$",
     chat = "^(vesktop|discord|org\\.telegram\\.desktop|telegram-desktop)$",
     browser = "^(rice-browser)$",
     sysmon = "^(rice-sysmon)$",

@@ -52,7 +52,7 @@ Singleton {
         pbtn: ["menu", ["menu", "off", "sleep", "nothing"]],
         // default apps the launcher's >music / >chat and SUPER+T start (Settings > Default apps)
         dterm: ["kitty", ["kitty", "foot", "alacritty"]],
-        dmusic: ["tidal-hifi", ["spotify", "tidal-hifi", "mpd"]],
+        dmusic: ["tidal-hifi", ["spotify", "tidal-hifi"]],   // streaming apps (music files are xdg-mime, not this)
         dchat: ["vesktop", ["vesktop", "discord", "telegram-desktop"]],
         // lock screen (hyprlock; Settings writes ~/.config/hypr/rice-lock.conf): day and date style,
         // then one switch per widget
@@ -120,10 +120,6 @@ Singleton {
         d[k] = root[k];
         userDefaults = d;
         defaultsView.setText(JSON.stringify(d, null, 2) + "\n");
-    }
-    // the command a default-app choice starts (dterm, dmusic, dchat)
-    function command(k) {
-        return root[k] === "mpd" ? "kitty --class rice-music -e ncmpcpp" : root[k];   // class: hyprland.lua's special:music rule
     }
     // forget the user's defaults and go back to the shell's own look
     function factoryReset() {

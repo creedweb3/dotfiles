@@ -189,9 +189,9 @@ What it sets up:
   the wallpaper. See [Boot and login screens](#boot-and-login-screens).
 - **Services:** Bluetooth, power profiles, NetworkManager's dispatcher (for the
   login screen's network name), and pendrive automount (udiskie).
-- **Default apps:** folders open in Dolphin, photos in Gwenview, videos in VLC
-  and links in Brave, each for every format it reads (Settings > Default apps
-  changes them).
+- **Default apps:** folders open in Dolphin, photos in Gwenview, videos and
+  music files in VLC and links in Brave, each for every format it reads
+  (Settings > Default apps and File types change them).
 - **First theme:** the starting wallpaper and its colours.
 
 Each run keeps its full output in `~/.cache/rice-install/<date>.log`
@@ -240,8 +240,8 @@ into `personal/`: Settings choices, window / power / night light / display /
 shortcut changes, the wallpaper and its preset, which optional apps are
 installed, openTHX EQ profiles and app modes, this PC's audio rules, the
 sound devices hidden or switched off in Settings > Sound, VLC's picture
-settings and profiles, and the default apps for folders, photos, videos and
-links.
+settings and profiles, and the default apps for folders, photos, videos, music
+files and links.
 Nothing secret (no tokens, passwords or network names). Run it, commit
 `personal/`, then on the new install:
 
@@ -403,8 +403,15 @@ its icons.
 ## Settings
 
 SUPER+S opens settings: theme, bar, windows, panels, lock screen, graphs,
-shortcuts, sound, Wi-Fi, wired, VPN, Bluetooth, monitors, night light, power
-and default apps.
+shortcuts, sound, Wi-Fi, wired, VPN, Bluetooth, monitors, night light, power,
+default apps and file types.
+
+- **Default apps and File types** are two pages, so the two are not mixed up.
+  Default apps is the apps you use: browser (links), file manager (folders),
+  terminal (SUPER+T), music (TIDAL or Spotify: SUPER+M, the bar's music box)
+  and chat. File types is which app opens each kind of file: images, videos,
+  music files (.mp3, .flac…) and text, each listing only the installed apps
+  that can open it.
 
 - **Where they are saved:** look options in `~/.config/rice/prefs.json`;
   display, night light, power and lock options in
@@ -587,7 +594,7 @@ switch.
 - `scripts/rice-refresh`: brings the running desktop up to date after a pull or
   branch switch (run by `.githooks/`)
 - `scripts/rice-mime`: makes an app the default for every format of a kind
-  (install.sh and Settings > Default apps use it)
+  (install.sh and Settings > Default apps / File types use it)
 - `scripts/rice-drive`, `dolphin/servicemenus/`: Dolphin's right-click Drive menu
 - `udiskie/`: pendrive automount (config and user service)
 - `scripts/rice-barwatch`: the bar's safety net, started at login. The shell

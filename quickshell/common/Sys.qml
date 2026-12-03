@@ -312,7 +312,7 @@ Singleton {
     }
 
     // the default music app's player, when it is running ("tidal-hifi" is "Tidal Hi-Fi" on the
-    // bus, "spotify" Spotify, "mpd" mpDris2's org.mpris.MediaPlayer2.mpd)
+    // bus, "spotify" Spotify)
     readonly property string musicKey: String(Prefs.dmusic || "tidal-hifi").toLowerCase().replace(/[^a-z0-9]/g, "")
     readonly property MprisPlayer musicPlayer: players.find(p => isMusic(p)) ?? null
     function isMusic(p) {
@@ -331,7 +331,7 @@ Singleton {
     readonly property string shownArt: idle ? lastArt : player.trackArtUrl || ""
     readonly property bool canPlay: player ? player.canTogglePlaying : lastTitle !== "" || musicApp !== ""
     // the app's name as Settings > Default apps writes it
-    readonly property string musicName: ({ "tidal-hifi": "TIDAL", "spotify": "Spotify", "mpd": "mpd" })[musicApp] || lastPlayerName || "music app"
+    readonly property string musicName: ({ "tidal-hifi": "TIDAL", "spotify": "Spotify" })[musicApp] || lastPlayerName || "music app"
     readonly property string musicApp: String(Prefs.dmusic || "")
 
     // play / pause: the player's; with none, resume the music app: play it if it is open, else
@@ -344,10 +344,6 @@ Singleton {
         }
         if (starting)   // already on its way: a second press does nothing
             return;
-        if (musicApp === "mpd") {
-            Quickshell.execDetached(["mpc", "play"]);
-            return;
-        }
         starting = true;
         startDeadline.restart();
         if (!musicPlayer)

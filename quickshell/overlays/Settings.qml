@@ -21,7 +21,7 @@ Scope {
         ["Network", [["wifi", "Wi-Fi"], ["wired", "Wired"], ["vpn", "VPN"]]],
         ["Bluetooth", [["bt", "Devices"]]],
         ["Display", [["mon", "Monitor"], ["night", "Night light"]]],
-        ["System", [["power", "Power"], ["dapps", "Default apps"], ["about", "About"]]]]
+        ["System", [["power", "Power"], ["dapps", "Default apps"], ["ftypes", "File types"], ["about", "About"]]]]
     readonly property var group: nav.find(g => g[1].some(p => p[0] === page)) || nav[0]
     // the Prefs keys each page owns, for its "reset" button (as the demo's OWN); Windows resets
     // its own file (rice-settings.lua) and has its own button
@@ -211,7 +211,7 @@ Scope {
                             width: parent.width
                             active: win.open
                             sourceComponent: ({theme: themePage, windows: windowsPage, keys: keysPage, out: outPage, inp: inpPage,
-                                mix: mixPage, dapps: appsPage, about: aboutPage, bar: barPage, panels: panelsPage, lockv: lockPage,
+                                mix: mixPage, dapps: appsPage, ftypes: typesPage, about: aboutPage, bar: barPage, panels: panelsPage, lockv: lockPage,
                                 graphs: graphsPage, wifi: wifiPage, wired: wiredPage, vpn: vpnPage, bt: btPage, mon: monPage,
                                 night: nightPage, power: powerPage})[root.page]
                             onLoaded: body.contentY = 0
@@ -272,6 +272,7 @@ Scope {
     Component { id: inpPage; SettingsSound { kind: "inp" } }
     Component { id: mixPage; SettingsSound { kind: "mix" } }
     Component { id: appsPage; SettingsApps {} }
+    Component { id: typesPage; SettingsApps { fileTypes: true } }
     Component { id: aboutPage; SettingsAbout {} }
     Component { id: barPage; SettingsBar {} }
     Component { id: panelsPage; SettingsPanels {} }
