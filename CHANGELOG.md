@@ -9,6 +9,13 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- Discord (Vesktop): the selected resolution, frame rate and content type in the Go Live dialog
+  were white text on a light background with some wallpapers; they now use the theme's dark text.
+- `install.sh --personal`: Bluetooth no longer disappears when its own address is set while the
+  adapter is blocked (rfkill). The adapter is unblocked for the change and blocked again after.
+
 ## [1.5.0] - 2026-12-03
 
 ### Added
