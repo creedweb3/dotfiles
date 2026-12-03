@@ -74,13 +74,13 @@ Rectangle {
         }
         Label {
             width: parent.width
-            text: root.player ? root.player.trackTitle || "nothing playing" : "nothing playing"
+            text: Sys.shownTitle || "nothing played yet"
             font.bold: true
             elide: Text.ElideRight
         }
         Label {
             width: parent.width
-            text: root.player ? (root.player.trackTitle ? root.player.trackArtist : (root.player.identity || "player") + " is open") : ""
+            text: Sys.shownArtist
             color: Theme.dim
             elide: Text.ElideRight
         }
