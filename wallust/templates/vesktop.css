@@ -51,6 +51,14 @@
     --scrollbar-auto-track: transparent;
 }
 
+/* Segmented pickers (e.g. Go Live resolution / frame rate) fill the selected
+   option with --brand-500 but hard-code its label to --white, which vanishes
+   when the wallpaper's brand colour is light. Use the same dark-on-brand text
+   as filled brand buttons. */
+[class*="selectorTextSelected_"] {
+    color: var(--button-filled-brand-text) !important;
+}
+
 :root {
     --font-primary: "JetBrainsMono Nerd Font", "JetBrains Mono", sans-serif;
     --font-display: "JetBrainsMono Nerd Font", "JetBrains Mono", sans-serif;
