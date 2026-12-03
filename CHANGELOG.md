@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-03
+
 ### Removed
 
 - `scripts/palette-guard` and `wireplumber/51-disable-unused-audio.conf`: left from the first
