@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-03
+
 ### Fixed
 
 - Discord (Vesktop): the selected resolution, frame rate and content type in the Go Live dialog
