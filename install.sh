@@ -551,6 +551,11 @@ step_personal() {
         personal/brave/brave-default-profile >/dev/null 2>&1 ||
             note "Brave: after restoring your profiles, run $PWD/personal/brave/brave-default-profile so it opens on $(head -n1 personal/brave/default-profile)"
     fi
+    # a launcher entry per Brave profile ("Brave - Creed", "Brave - Deep", ...)
+    if [ -x personal/brave/brave-profile-entries ]; then
+        personal/brave/brave-profile-entries >/dev/null 2>&1 ||
+            note "Brave: after restoring your profiles, run $PWD/personal/brave/brave-profile-entries for a launcher entry per profile"
+    fi
     # openTHX copies its factory profiles on first run only when ~/.config/openthx/profiles does not
     # exist yet: never create it here. Restore into a set-up openTHX, else say how to later.
     if [ -d personal/openthx ]; then

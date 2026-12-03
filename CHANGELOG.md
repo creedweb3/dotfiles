@@ -9,6 +9,12 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- `install.sh --personal` adds a launcher entry per Brave profile ("Brave - Creed", "Brave - Deep",
+  ...) from `personal/brave/brave-profile-entries`. Run it again after adding, renaming or deleting
+  a profile.
+
 ## [1.4.1] - 2026-12-03
 
 ### Fixed
