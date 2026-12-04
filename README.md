@@ -589,7 +589,14 @@ switch.
 
 - `tty-clock -c -C 4 -b` for the big clock, `cava` for the visualiser.
 - `btop` for a monitor in a text console or over SSH, themed like the sysmon.
-- In Vesktop, enable the "wallust" theme once in Settings > Themes.
+- In Vesktop, pick one Discord theme in Settings > Themes (install.sh turns on
+  the first); both follow the wallpaper:
+  - "system24 (rice)": refact0r's tui-style system24 (labelled boxes).
+  - "Themecord (rice)": danihek's Themecord, Discord tinted all over, round
+    server icons.
+
+  Both are pinned copies with every internet load taken out
+  (`scripts/rice-discord-themes`; run it with `--latest` to update them).
 
 ## Layout
 
@@ -619,6 +626,20 @@ switch.
 - `links.conf`, `scripts/rice-links`: where every file of the rice goes; install.sh
   and every update link from it (`rice-links apply`), CI and releases check it
   covers the repo (`rice-links check`)
+- `scripts/rice-contrast`: checks that the apps themed from the wallpaper stay
+  readable. Every template's text / background pairs are measured (WCAG 4.5:1
+  for text, 3:1 for UI) on the current palette, every preset wallpaper and a
+  sweep of every hue palette-pick can produce. Discord's two themes (system24
+  and Themecord) are worked out through midnight's mapping, then laid over
+  Discord's, Vesktop's and Vencord's own CSS to list the parts a theme made
+  unreadable (white text on a light accent, say) and the colours it leaves at
+  Discord's blue. `rice-contrast --live` checks what Discord shows right now;
+  it needs Vesktop started by you with `--remote-debugging-port=9222` and never
+  restarts it
+- `scripts/rice-discord-themes`: puts pinned copies of system24 (+ midnight)
+  and Themecord into `wallust/templates/system24.css` and `themecord.css`,
+  between the rice's header and palette block, with every remote font, image
+  and import taken out (it refuses to write one if anything remote is left)
 - `scripts/rice-mime`: makes an app the default for every format of a kind
   (install.sh and Settings > Default apps / File types use it)
 - `scripts/rice-drive`, `dolphin/servicemenus/`: Dolphin's right-click Drive menu

@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Bring two community Discord themes into the rice, in the wallpaper's colours.
+
+    rice-discord-themes            fetch them at the commits pinned below and write the templates
+    rice-discord-themes --latest   fetch their newest commits instead (and pin those)
+
+  system24    refact0r's tui-style theme, on top of his midnight theme
+              -> wallust/templates/system24.css  -> Vesktop theme "system24 (rice)"
+  Themecord   danihek's wallpaper-tinted theme: its colour roles on today's midnight
+              -> wallust/templates/themecord.css -> Vesktop theme "Themecord (rice)"
+
+Each upstream theme is written between the BEGIN / END lines of its template; the rice's own
+header and palette block around them stay as they are, and `wall` renders the templates to
+~/.config/vesktop/themes/ like the other app colours.
+
+Safety: upstream loads parts of itself from the internet every time Discord starts (midnight
+from refact0r.github.io, fonts from Google, images and a font from GitHub and Wikimedia). This
+copy is pinned, so nothing changes under you, and every remote load is taken out. The script
+refuses to write a template if any remote address is left in a url() or @import (Discord's
+own discord.com assets are the one exception, Discord loads those anyway), or if the CSS holds
+anything a template engine would run. Both projects are MIT; their licences go in the template.
+"""
+import json, os, re, sys, urllib.request
+
+REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+TEMPLATES = os.path.join(REPO, "wallust", "templates")
+PINS = {  # repo -> commit
+    "refact0r/system24": "9ce574cfaf0b1e698251d8878d98ccf1a190e94f",
+    "refact0r/midnight-discord": "e8d9b43c151450219fae8c009af3e82b8f495575",
+    "danihek/Themecord": "2117717f830c4847eafc450319de26ae09ac9277",
+}
+# template -> the pieces that go in it, in order: (repo, path, licence?)
+THEMES = {
+    "system24.css": [
+        ("refact0r/midnight-discord", "build/midnight.css"),
+        ("refact0r/system24", "build/system24.css"),
+    ],
+    "themecord.css": [
+        # Themecord's layout is a copy of midnight from early 2025 whose Discord class names
+        # are all gone (none of its 227 match today), so it is built on today's midnight and
+        # only Themecord's own part, its colour roles, comes from Themecord
+        ("refact0r/midnight-discord", "build/midnight.css"),
+        ("danihek/Themecord", "css/dark_theme.css"),
+    ],
+}
+
+
+def marks(name):
+    return (f"/* ==== {name} upstream (vendored by scripts/rice-discord-themes) ==== */",
+            f"/* ==== end of {name} upstream ==== */")
+
+
+def fetch(repo, ref, path):
+    with urllib.request.urlopen(f"https://raw.githubusercontent.com/{repo}/{ref}/{path}", timeout=30) as r:
+        return r.read().decode()
+
+
+def latest(repo):
+    with urllib.request.urlopen(f"https://api.github.com/repos/{repo}/commits/HEAD", timeout=30) as r:
+        return json.load(r)["sha"]
+
+
+def strip_remote(css, what):
+    css = re.sub(r"^\s*@import\s+url\([^)]*\)\s*;\s*$", "", css, flags=re.M)        # midnight, fonts
+    css = re.sub(r"@font-face\s*\{[^}]*https?://[^}]*\}", "", css)                     # remote fonts
+    css = re.sub(r"url\(\s*['\"]?https?://(?!discord\.com/)[^)'\"]*['\"]?\s*\)", "url('')", css)  # images
+    left = [u for u in re.findall(r"url\(\s*['\"]?(https?://[^)'\"]*)", css) if not u.startswith("https://discord.com/")]
+    if left or re.search(r"@import", css):
+        sys.exit(f"rice-discord-themes: {what} still loads something remote: {left or '@import'}")
+    if re.search(r"\{\{|\{%|\{#", css):
+        sys.exit(f"rice-discord-themes: {what} contains template syntax ({{{{, {{%, {{#); not using it")
+    return css
+
+
+def licence(repo, ref):
+    text = fetch(repo, ref, "LICENSE").strip().replace("*/", "* /")
+    return f"/* {repo} @ {ref[:12]} (MIT)\n\n{text}\n*/\n"
+
+
+def build(template, pieces, pins):
+    begin, end = marks(template.removesuffix(".css"))
+    parts = [begin] + [licence(r, pins[r]) for r in dict.fromkeys(r for r, _ in pieces)]
+    for i, (repo, path) in enumerate(pieces):
+        css = strip_remote(fetch(repo, pins[repo], path), f"{repo}/{path}")
+        parts.append(f"/* ---- {repo}/{path} */\n{css}")
+    parts.append(end)
+    file = os.path.join(TEMPLATES, template)
+    tpl = open(file).read()
+    if begin not in tpl or end not in tpl:
+        sys.exit(f"rice-discord-themes: {file} has no {begin} ... {end} block to fill")
+    head, rest = tpl.split(begin, 1)
+    open(file, "w").write(head + "\n".join(parts) + rest.split(end, 1)[1])
+    print(f"rice-discord-themes: wrote {file}")
+
+
+def main():
+    pins = dict(PINS)
+    if "--latest" in sys.argv[1:]:
+        pins = {repo: latest(repo) for repo in pins}
+    for template, pieces in THEMES.items():
+        build(template, pieces, pins)
+    if pins != PINS:  # --latest: remember the new commits in this script
+        me = os.path.realpath(__file__)
+        src = open(me).read()
+        for repo, sha in pins.items():
+            src = re.sub(rf'("{re.escape(repo)}": ")[0-9a-f]+(")', rf"\g<1>{sha}\g<2>", src)
+        open(me, "w").write(src)
+    print("rice-discord-themes: run `wall --restore` to apply")
+
+
+if __name__ == "__main__":
+    main()

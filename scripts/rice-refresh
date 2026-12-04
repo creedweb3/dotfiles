@@ -117,6 +117,25 @@ fi
 if has '^hypr/xdph\.conf$' && systemctl --user -q is-active xdg-desktop-portal-hyprland.service 2>/dev/null; then
     systemctl --user restart xdg-desktop-portal-hyprland.service && say "screen sharing restarted with its new settings"
 fi
+# Discord: the old "wallust" theme is gone; whoever had it on gets "system24 (rice)" instead
+# (Vesktop rewrites its settings while it runs, so only while it is closed; else say what to do)
+vset="$HOME/.config/vesktop/settings/settings.json"
+if [ -f "$vset" ] && grep -q '"wallust.theme.css"' "$vset"; then
+    if pgrep -x vesktop >/dev/null; then
+        say 'Discord: its "wallust" theme was replaced; turn on "system24 (rice)" (or "Themecord (rice)") in Vencord Settings > Themes'
+    elif python3 -I - "$vset" <<'PY'
+import json, os, sys
+p = sys.argv[1]; s = json.load(open(p))
+t = [x for x in s.get("enabledThemes", []) if x != "wallust.theme.css"]
+if not any(x in t for x in ("system24.theme.css", "themecord.theme.css")):
+    t.append("system24.theme.css")
+s["enabledThemes"] = t
+json.dump(s, open(p + ".rice", "w"), indent=4); os.replace(p + ".rice", p)
+PY
+    then
+        say 'Discord theme switched to "system24 (rice)" (the "wallust" one was replaced; "Themecord (rice)" is the other)'
+    fi
+fi
 # btop: the rice's settings (btop/rice.conf) go into btop.conf key by key, the rest of it kept
 btop="$HOME/.config/btop/btop.conf"
 if has '^btop/rice\.conf$' && [ -f "$btop" ]; then

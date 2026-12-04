@@ -11,6 +11,19 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ### Added
 
+- New Discord themes, in the wallpaper's colours: "system24 (rice)", refact0r's tui-style
+  system24 with its labelled boxes (now the default), and "Themecord (rice)", danihek's Themecord
+  that tints all of Discord, with round server icons. They replace the old "wallust" Discord theme;
+  the update switches you to system24 (or tells you how, if Discord was open). Both are pinned
+  copies with every internet load taken out (fonts, images, the theme fetching itself), so nothing
+  changes under you, and Discord's own Nitro colour themes no longer tint them.
+  `rice-discord-themes --latest` updates them, and refuses if anything remote is left.
+- `rice-contrast` finds hard-to-read colours in the apps themed from the wallpaper before you
+  run into them. It measures each template's text against its background on the current palette,
+  every preset wallpaper and every hue a wallpaper can give. For Discord's themes (system24 and
+  Themecord) it also reads Discord's own styles and lists the spots a theme made unreadable, like
+  white text on a light accent.
+  `rice-contrast --live` checks what Discord shows on screen; you start Vesktop for it yourself.
 - Screen sharing (Discord Go Live, a browser, OBS) opens the rice's own picker in place of the
   stock list of names. It shows a live thumbnail of each monitor, window and workspace, plus a
   region you draw. Click to pick, double click or Enter to share, Esc to cancel. "Remember this
@@ -18,6 +31,10 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ### Fixed
 
+- Discord no longer looks washed out, as if under a faint white sheet, over a bright wallpaper:
+  chat apps (Discord, Telegram) are now fully opaque instead of 95%.
+- KDE apps (Dolphin): red, yellow and green text in a selected row was hard to read on the
+  accent fill. It is now dark, like the rest of the selected row's text.
 - The cursor was hard to find over white web pages and documents, since it is see-through white
   with no border. Every cursor shape now has a thin dark edge. It still looks the same on dark
   backgrounds and keeps the same size and hotspot.

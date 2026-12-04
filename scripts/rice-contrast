@@ -1,0 +1,1297 @@
+#!/usr/bin/env python3
+"""rice-contrast: check that the apps themed from the wallpaper stay readable.
+
+  rice-contrast              every check below that can run without starting anything
+  rice-contrast --current    the current palette only (no presets, no hue sweep)
+  rice-contrast --palettes   only the palette check
+  rice-contrast --gaps       only the Discord coverage check
+  rice-contrast --live [PORT]
+                             what Discord shows right now: every piece of visible text whose
+                             colour is hard to read on what is behind it. Vesktop has to be
+                             started by you with --remote-debugging-port=PORT (default 9222);
+                             this never starts or restarts it (you may be in a call).
+  -v                         also list the pairs that pass
+
+Palette check: every template in APPS is rendered with wallust (into a temporary folder, nothing
+is applied), and each text / background pair it sets is measured with the WCAG contrast ratio:
+4.5:1 for text, 3:1 for icons, borders and other UI. "hint" pairs (disabled or placeholder text)
+are printed but never fail. The palettes are the current one (~/.cache/rice/wallust-scheme.json),
+one per preset and ~/Pictures/wallpapers wallpaper, and a sweep of every hue at each palette
+kind palette-pick can produce, so a colour that only goes wrong on some wallpaper is caught.
+
+Discord: both themes the rice ships (DISCORD_THEMES: system24 and Themecord, each on midnight)
+are read as the browser would: nesting followed, and @container style() blocks kept only when
+the theme's own settings turn them on. Their palette roles (--text-3, --accent-2...) are worked
+out through midnight's mapping to Discord's names (--text-default, --brand-500...).
+
+Coverage check (Discord): reads Discord's CSS from Vesktop's cache, Vesktop's own CSS from its
+app.asar and Vencord's from vencordFiles, lays each theme over it, then lists
+  - rules whose text the theme made unreadable: the theme changed the background but not the
+    text (or the other way round), so a pair that Discord made readable is not any more,
+    summed up by the text colour responsible;
+  - colour variables the app uses that the theme leaves at Discord's blue.
+
+Exits 1 when a pair fails on the current palette, or a coverage finding fails on it.
+Adding an app: an App() entry in APPS with its template, a reader for the rendered file and the
+pairs (foreground, background, level).
+"""
+import base64
+import colorsys
+import glob
+import importlib.machinery
+import importlib.util
+import json
+import math
+import os
+import re
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import urllib.request
+
+HOME = os.path.expanduser("~")
+REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+TEMPLATES = os.path.join(REPO, "wallust", "templates")
+SCHEME = os.path.join(HOME, ".cache/rice/wallust-scheme.json")
+NEED = {"text": 4.5, "ui": 3.0, "hint": 3.0}
+TTY = sys.stdout.isatty()
+
+
+def paint(code, s):
+    return f"\033[{code}m{s}\033[0m" if TTY else s
+
+
+BAD, OK, WARN, DIM = (lambda s: paint("31", s)), (lambda s: paint("32", s)), \
+    (lambda s: paint("33", s)), (lambda s: paint("2", s))
+
+
+# ---- colour maths
+
+def hexc(s):
+    """'#rrggbb', '#rrggbbaa', '#rgb' or bare 'rrggbb' (wallust's strip) -> (r, g, b, a), 0-1."""
+    s = s.strip().lstrip("#")
+    if len(s) in (3, 4):
+        s = "".join(c * 2 for c in s)
+    if len(s) not in (6, 8) or not re.fullmatch(r"[0-9a-fA-F]+", s):
+        return None
+    v = [int(s[i:i + 2], 16) / 255 for i in range(0, len(s), 2)]
+    return (*v[:3], v[3] if len(v) == 4 else 1.0)
+
+
+def over(top, under):
+    """top composited over under (both rgba); the result is opaque if under is."""
+    a = top[3] + under[3] * (1 - top[3])
+    if a == 0:
+        return (0, 0, 0, 0)
+    return (*((t * top[3] + u * under[3] * (1 - top[3])) / a for t, u in zip(top[:3], under[:3])), a)
+
+
+def lum(c):
+    f = lambda x: x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4
+    return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2])
+
+
+def ratio(fg, bg):
+    """WCAG contrast of fg drawn on bg (a see-through fg is blended into bg first)."""
+    fg = over(fg, bg)
+    hi, lo = sorted((lum(fg), lum(bg)), reverse=True)
+    return (hi + .05) / (lo + .05)
+
+
+def show(c):
+    return "#%02X%02X%02X" % tuple(round(x * 255) for x in c[:3]) + \
+        ("" if c[3] >= .999 else "%02X" % round(c[3] * 255))
+
+
+# ---- palettes
+
+def palette_pick():
+    """scripts/palette-pick as a module (it has no .py, so load it by path)."""
+    path = os.path.join(REPO, "scripts", "palette-pick")
+    loader = importlib.machinery.SourceFileLoader("palette_pick", path)
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("palette_pick", loader))
+    loader.exec_module(mod)
+    return mod
+
+
+HUES = [(0, "red"), (30, "orange"), (60, "yellow"), (90, "lime"), (120, "green"), (150, "teal"),
+        (180, "cyan"), (210, "azure"), (240, "blue"), (270, "violet"), (300, "magenta"), (330, "pink")]
+
+
+def palettes(current_only):
+    """[(name, wallust scheme)]: the current palette first, then presets, then the hue sweep."""
+    out = []
+    if os.path.exists(SCHEME):
+        try:
+            kind = json.load(open(os.path.join(HOME, ".cache/rice/palette.json")))["kind"]
+        except (OSError, ValueError, KeyError):
+            kind = "?"
+        out.append((f"current ({kind})", json.load(open(SCHEME))))
+    if current_only:
+        return out
+    pp = palette_pick()
+    seen = {json.dumps(s, sort_keys=True) for _, s in out}
+
+    def add(name, scheme):
+        key = json.dumps(scheme, sort_keys=True)
+        if key not in seen:
+            seen.add(key)
+            out.append((name, scheme))
+
+    walls = sorted(glob.glob(os.path.join(REPO, "presets/*/wallpapers/*")))
+    walls += sorted(glob.glob(os.path.join(HOME, "Pictures/wallpapers/*")))
+    for w in walls:
+        if w.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+            try:
+                rel = os.path.relpath(w, REPO) if w.startswith(REPO) else w.replace(HOME, "~")
+                add(f"wallpaper {rel}", pp.wallust_scheme(pp.pick(w)))
+            except Exception as e:   # an unreadable image is not a contrast problem
+                print(DIM(f"  skipped {w}: {e}"), file=sys.stderr)
+    # palette-pick only looks at (share of vivid pixels, hue, saturation), so faking analyse()
+    # covers every wallpaper it could ever see.
+    real = pp.analyse
+    try:
+        pp.analyse = lambda _: (0, 0, 0)
+        add("sweep mono", pp.wallust_scheme(pp.pick(None)))
+        for share, kind in ((.05, "hint"), (.10, "colourful"), (.30, "very colourful")):
+            for sat in (.55, .85):
+                for deg, hue in HUES:
+                    pp.analyse = lambda _, s=share, h=deg / 360, t=sat: (s, h, t)
+                    add(f"sweep {kind} {hue} sat {sat}", pp.wallust_scheme(pp.pick(None)))
+    finally:
+        pp.analyse = real
+    return out
+
+
+def render(scheme, templates):
+    """{template: rendered text}, rendered by wallust itself into a temporary folder."""
+    with tempfile.TemporaryDirectory(prefix="rice-contrast.") as d:
+        conf = ["[templates]"]
+        for i, t in enumerate(templates):
+            conf.append(f't{i} = {{ template = "{os.path.abspath(os.path.join(TEMPLATES, t))}", target = "{d}/out{i}" }}')
+        open(os.path.join(d, "wallust.toml"), "w").write("\n".join(conf) + "\n")
+        json.dump(scheme, open(os.path.join(d, "scheme.json"), "w"))
+        r = subprocess.run(["wallust", "cs", "-s", "-q", "--no-hooks", "-d", d, "-f", "pywal",
+                            os.path.join(d, "scheme.json")], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(f"wallust failed: {r.stderr.strip() or r.stdout.strip()}")
+        return {t: open(f"{d}/out{i}").read() for i, t in enumerate(templates)}
+
+
+# ---- readers: rendered file -> {name: colour}
+
+class ThemeColours:
+    """A Discord theme's variables, worked out on demand: the palette roles it sets and how
+    midnight maps them onto Discord's names (--text-default: var(--text-3) and so on)."""
+
+    def __init__(self, text):
+        self.env = Env(theme_defs(rules(text, "theme")))
+        self.failed = {}
+
+    def get(self, name):
+        if name not in self.env.defs:
+            return None
+        c = self.env.colour(f"var({name})")
+        if c is None:   # defined, but not a colour this script understands: say so, don't skip
+            self.failed[name] = self.env.subst(self.env.defs[name]) or self.env.defs[name]
+        return c
+
+
+def read_theme(text):
+    return ThemeColours(text)
+
+
+def read_gtk(text):
+    return {m[1]: c for m in re.finditer(r"@define-color\s+(\w+)\s+([^;]+);", text) if (c := hexc(m[2]))}
+
+
+def read_keys(sep):
+    """key<sep>value lines; [Section] headers become 'Section.key'."""
+    def read(text):
+        out, sec = {}, ""
+        for line in text.splitlines():
+            line = line.strip().rstrip(";")
+            if line.startswith("[") and line.endswith("]") and "=" not in line:
+                sec = line[1:-1].replace("Colors:", "") + "."
+                continue
+            m = re.match(r'([\w\[\]-]+)\s*' + sep + r'\s*"?([#\w]+)"?$', line)
+            if m and (c := hexc(m[2])):
+                out[sec + m[1]] = c
+        return out
+    return read
+
+
+QT_ROLES = ("WindowText Button Light Midlight Dark Mid Text BrightText ButtonText Base Window Shadow "
+            "Highlight HighlightedText Link LinkVisited AlternateBase NoRole ToolTipBase ToolTipText "
+            "PlaceholderText").split()
+
+
+def read_qt6ct(text):
+    out = {}
+    for m in re.finditer(r"(\w+)_colors=(.*)", text):
+        for role, v in zip(QT_ROLES, m[2].split(",")):
+            if c := hexc(v):
+                out[f"{m[1]}.{role}"] = c
+    return out
+
+
+def read_json(text):
+    return {k: c for k, v in json.loads(text).items() if isinstance(v, str) and (c := hexc(v))}
+
+
+# ---- the apps and the pairs they draw. A background can be "a over b" (a see-through colour
+# on top of another), read top to bottom.
+
+class App:
+    def __init__(self, name, template, read, pairs=(), auto=None):
+        self.name, self.template, self.read = name, template, read
+        self.pairs, self.auto = list(pairs), auto
+
+    def all_pairs(self, colours):
+        return self.pairs + (list(self.auto(colours)) if self.auto else [])
+
+
+def cross(fgs, bgs, level, what):
+    return [(f, b, level, what) for f in fgs for b in bgs]
+
+
+D_SURFACES = ["--background-base-lowest", "--background-base-lower", "--background-base-low",
+              "--background-surface-high", "--background-surface-higher", "--background-surface-highest",
+              "--background-primary", "--background-secondary", "--background-tertiary",
+              "--background-floating",
+              "--background-modifier-hover over --background-primary",
+              "--background-modifier-selected over --background-secondary",
+              "--background-mod-strong over --background-base-low"]
+D_TEXT = ["--text-default", "--text-strong", "--text-normal", "--header-primary", "--interactive-active"]
+D_SUBTLE = ["--text-subtle", "--text-muted", "--header-secondary", "--interactive-normal",
+            "--channels-default", "--text-link", "--text-brand"]
+D_BRAND = [("--white", "--brand-500", "text", "Discord's white text on accent fills (badges, the new messages bar)"),
+           ("--white", "--background-brand", "text", "Discord's white text on accent fills"),
+           ("--white", "--control-primary-background-default", "text", "Discord's white text on filled buttons")]
+D_BRAND += [(f"--control-{c}-text-{st}", f"--control-{c}-background-{st}", "text", f"Discord's {c.replace('-', ' ')} buttons")
+            for c in ("secondary", "critical-primary") for st in ("default", "hover", "active")]
+D_BRAND += [(f"--control-primary-{k}-{s}", f"--control-primary-background-{s}", lvl, "Discord's newer filled buttons")
+            for k, lvl in (("text", "text"), ("icon", "ui")) for s in ("default", "hover", "active")]
+D_BRAND += [("--brand-500", b, "ui", "brand fills (toggles, selected radios) on the surfaces")
+            for b in ("--background-base-lower", "--background-base-low", "--background-surface-high")]
+D_BRAND += cross(["--channel-icon", "--interactive-normal"], ["--background-base-lower", "--background-base-low"],
+                 "ui", "icons")
+
+
+def gtk_auto(c):
+    """GTK names its pairs: x_fg_color goes on x_bg_color; x_color is text on the window."""
+    for n in c:
+        if n.endswith("_fg_color") and (bg := n[:-9] + "_bg_color") in c:
+            yield n, bg, "text", "GTK " + n[:-9]
+        elif n.endswith("_color") and not n.endswith(("_bg_color", "_fg_color", "_border_color",
+                                                         "_backdrop_color")):
+            for bg in ("window_bg_color", "view_bg_color", "card_bg_color"):
+                yield n, bg, "text", "GTK coloured text (links, error / warning labels)"
+
+
+def kde_auto(c):
+    for sec in sorted({n.split(".")[0] for n in c if "." in n}):
+        for bg in ("BackgroundNormal", "BackgroundAlternate"):
+            if f"{sec}.{bg}" not in c:
+                continue
+            for fg in ("ForegroundNormal", "ForegroundActive", "ForegroundLink", "ForegroundVisited",
+                       "ForegroundNegative", "ForegroundNeutral", "ForegroundPositive"):
+                if f"{sec}.{fg}" in c:
+                    yield f"{sec}.{fg}", f"{sec}.{bg}", "text", f"KDE {sec}"
+            if f"{sec}.ForegroundInactive" in c:
+                yield f"{sec}.ForegroundInactive", f"{sec}.{bg}", "hint", f"KDE {sec}, inactive text"
+
+
+def qt_auto(c):
+    for grp in ("active", "inactive", "disabled"):
+        lvl = "hint" if grp == "disabled" else "text"
+        for fg, bg in (("WindowText", "Window"), ("Text", "Base"), ("Text", "AlternateBase"),
+                       ("ButtonText", "Button"), ("HighlightedText", "Highlight"),
+                       ("ToolTipText", "ToolTipBase"), ("Link", "Base"), ("LinkVisited", "Base")):
+            if f"{grp}.{fg}" in c and f"{grp}.{bg}" in c:
+                yield f"{grp}.{fg}", f"{grp}.{bg}", lvl, f"Qt {grp}"
+        if grp != "disabled" and f"{grp}.PlaceholderText" in c:
+            yield f"{grp}.PlaceholderText", f"{grp}.Base", "hint", f"Qt {grp}, placeholder text"
+
+
+APPS = [
+    *[App(f"discord ({name})", t, read_theme,
+          cross(D_TEXT, D_SURFACES, "text", "text on Discord's surfaces")
+          + cross(D_SUBTLE, D_SURFACES[:10], "text", "muted text and links on Discord's surfaces") + D_BRAND)
+      for name, t in (("system24", "system24.css"), ("themecord", "themecord.css"))],
+    App("gtk", "gtk.css", read_gtk, auto=gtk_auto),
+    App("qt", "qt6ct.conf", read_qt6ct, auto=qt_auto),
+    App("kde", "kdeglobals", read_keys("="), auto=kde_auto),
+    App("kitty", "kitty.conf", read_keys(r"\s"),
+        [("foreground", "background", "text", "terminal text"),
+         ("selection_foreground", "selection_background", "text", "selected text"),
+         ("active_tab_foreground", "active_tab_background", "text", "active tab"),
+         ("inactive_tab_foreground", "inactive_tab_background", "text", "inactive tab"),
+         ("url_color", "background", "text", "links")]
+        + [(f"color{n}", "background", "text", "ANSI colours") for n in (1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15)]
+        + [("color8", "background", "hint", "ANSI bright black (comments, hints)")]),
+    App("rofi", "rofi.rasi", read_keys(":"),
+        [("fg", "bg over terminal", "text", "launcher text"),
+         ("accent", "bg over terminal", "text", "prompt"),
+         ("bg", "accent", "text", "selected entry")]),
+    App("btop", "btop.theme", read_keys("="),
+        [("theme[main_fg]", "terminal", "text", "text"), ("theme[hi_fg]", "terminal", "text", "highlighted keys"),
+         ("theme[selected_fg]", "theme[selected_bg] over terminal", "text", "selected process"),
+         ("theme[inactive_fg]", "terminal", "hint", "inactive text")]),
+    App("spotify", "spicetify.ini", read_keys("="),
+        [("Base.text", f"Base.{b}", "text", "Spotify text") for b in ("main", "main-elevated", "card", "sidebar", "player")]
+        + [("Base.subtext", f"Base.{b}", "text", "Spotify secondary text") for b in ("main", "main-elevated", "card")]
+        + [("Base.main", "Base.button", "ui", "play button icon"),
+           ("Base.button", "Base.main", "ui", "accent buttons and active controls")]),
+    App("openthx", "openthx.json", read_json,
+        [("foreground", "background", "text", "text"), ("accent", "background", "text", "accent text"),
+         ("warn", "background", "text", "warnings")]),
+]
+
+
+def colour_of(expr, colours, scheme):
+    """A pair side: 'name', 'name over name', or a scheme slot ('terminal' is the background)."""
+    out = None
+    for part in reversed(expr.split(" over ")):
+        part = part.strip()
+        if part == "terminal":   # what sits behind: the terminal / desktop background
+            c = hexc(scheme["special"]["background"])
+        else:
+            c = colours.get(part)
+        if c is None:
+            return None
+        out = c if out is None else over(c, out)
+    return out
+
+
+# ---- palette check
+
+def check_palettes(pals, verbose):
+    names = [a.template for a in APPS]
+    results = {}   # (app, fg, bg, level, what) -> [(palette, ratio, fg, bg)]
+    failed, skipped = {}, {}   # app -> {variable: value it could not work out}, {pair}
+    for pname, scheme in pals:
+        out = render(scheme, names)
+        for app in APPS:
+            colours = app.read(out[app.template])
+            for fg, bg, lvl, what in app.all_pairs(colours):
+                f, b = colour_of(fg, colours, scheme), colour_of(bg, colours, scheme)
+                if f is None or b is None:
+                    skipped.setdefault(app.name, set()).add((fg, bg))
+                    continue
+                if b[3] < 1:
+                    b = over(b, hexc(scheme["special"]["background"]))
+                results.setdefault((app.name, fg, bg, lvl, what), []).append((pname, ratio(f, b), f, b))
+            if getattr(colours, "failed", None):
+                failed.setdefault(app.name, {}).update(colours.failed)
+
+    print(f"Palette check: {len(APPS)} apps, {len(pals)} palette{'s' * (len(pals) != 1)}"
+          + (f" (current, {len(pals) - 1} more from the wallpapers and a hue sweep)" if len(pals) > 1 else ""))
+    failed_now = 0
+    for app in APPS:
+        rows = [(k, v) for k, v in results.items() if k[0] == app.name]
+        bad = [(k, v) for k, v in rows if any(r < NEED[k[3]] for _, r, _, _ in v)]
+        npass = len(rows) - len(bad)
+        head = f"  {app.name:19} {app.template:15}"
+        if not bad:
+            print(f"{head} {OK('ok')} {DIM(f'({len(rows)} pairs)')}")
+        else:
+            nb = sum(k[3] != 'hint' for k, _ in bad)
+            print(f"{head} {BAD(f'{nb} failing') if nb else OK('ok')}"
+                  + (WARN(f", {len(bad) - nb} hint") if len(bad) - nb else "") + DIM(f" ({npass} of {len(rows)} pairs pass everywhere)"))
+        # pairs that come out the same on every palette are the same two colours under other
+        # names: one entry for them
+        groups = {}
+        for k, v in bad:
+            groups.setdefault((k[3], tuple(round(x[1], 2) for x in v)), []).append((k, v))
+        for (lvl, _), members in sorted(groups.items(), key=lambda g: (g[0][0] == "hint", min(g[0][1]))):
+            (_, fg, bg, _, what), v = members[0]
+            need = NEED[lvl]
+            fails = [x for x in v if x[1] < need]
+            worst = min(v, key=lambda x: x[1])
+            now = v[0] if v[0][0].startswith("current") else None
+            mark = WARN("~") if lvl == "hint" else BAD("✗")
+            if now and now[1] < need and lvl != "hint":
+                failed_now += len(members)
+            nowtxt = (BAD if now[1] < need else OK)(f"now {now[1]:.1f}:1") if now else ""
+            print(f"    {mark} {fg} on {bg}  {DIM(f'[{lvl} {need}:1]')} {nowtxt}")
+            if len(members) > 1:
+                more = ", ".join(f"{k[1]} on {k[2]}" for k, _ in members[1:])
+                print(DIM(f"        same colours: {more[:300]}{'...' if len(more) > 300 else ''}"))
+            print(DIM(f"        {what}; fails on {len(fails)}/{len(v)} palettes, worst {worst[1]:.2f}:1 "
+                      f"({show(worst[2])} on {show(worst[3])}, {worst[0]})"))
+        if app.name in failed:
+            names_ = sorted(failed[app.name])
+            print(WARN(f"    ? {len(names_)} variable{'s' * (len(names_) != 1)} not understood, so not measured: ")
+                  + DIM(", ".join(f"{n} = {failed[app.name][n][:50]}" for n in names_[:4])
+                        + (f" +{len(names_) - 4} more" if len(names_) > 4 else "")))
+        if verbose and app.name in skipped:
+            print(DIM(f"    {len(skipped[app.name])} pairs skipped: a name the template does not set "
+                      + ", ".join(f"{a} on {b}" for a, b in sorted(skipped[app.name])[:6])))
+        if verbose:
+            badkeys = {k for k, _ in bad}
+            for k, v in rows:
+                if k not in badkeys:
+                    print(DIM(f"    ✓ {k[1]} on {k[2]}  min {min(r for _, r, _, _ in v):.1f}:1"))
+    return failed_now
+
+
+# ---- Discord coverage
+
+CACHE = os.path.join(HOME, ".config/vesktop/sessionData/Cache/Cache_Data")
+ASAR = "/opt/vesktop/resources/app.asar"
+VENCORD = os.path.join(HOME, ".config/vesktop/sessionData/vencordFiles/vencordDesktopRenderer.css")
+EOF_MAGIC = struct.pack("<Q", 0xf4fa6f45970d41d8)   # Chromium simple cache: end of a stream
+
+
+def discord_css():
+    """Discord's stylesheets from Vesktop's HTTP cache: {url: css}. Each entry is a 24-byte
+    header, the URL, the body (brotli, as sent) and an end-of-stream record."""
+    out = {}
+    for n in sorted(os.listdir(CACHE)) if os.path.isdir(CACHE) else []:
+        if not n.endswith("_0"):
+            continue
+        b = open(os.path.join(CACHE, n), "rb").read()
+        if len(b) < 24:
+            continue
+        klen = struct.unpack_from("<I", b, 12)[0]
+        m = re.search(r"https://discord\.com/assets/\S+\.css$", b[24:24 + klen].decode("latin1"))
+        if not m:
+            continue
+        url = m[0]
+        body = b[24 + klen:b.find(EOF_MAGIC, 24 + klen)]
+        r = subprocess.run(["/usr/bin/brotli", "-dc"], input=body, capture_output=True)
+        out[url] = (r.stdout if r.returncode == 0 else body).decode("utf8", "replace")
+    return out
+
+
+def asar_file(path, name):
+    with open(path, "rb") as f:
+        hsize = struct.unpack("<II", f.read(8))[1]
+        hdr = f.read(hsize)
+        node = json.loads(hdr[8:8 + struct.unpack_from("<I", hdr, 4)[0]])
+        for part in name.split("/"):
+            node = node["files"][part]
+        f.seek(8 + hsize + int(node["offset"]))
+        return f.read(node["size"]).decode("utf8", "replace")
+
+
+def split_top(s, sep):
+    """s split on sep outside brackets."""
+    out, depth, cur = [], 0, ""
+    for ch in s:
+        depth += ch == "("
+        depth -= ch == ")"
+        if depth == 0 and (ch == sep or (sep == " " and ch.isspace())):
+            if cur.strip():
+                out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur.strip())
+    return out
+
+
+class Decl(dict):
+    """A rule's declarations; .imp holds the properties marked !important."""
+    imp = frozenset()
+
+
+def parse_css(css):
+    """[(selector, Decl, conditions)] in document order, nesting followed: nested rules (&:hover)
+    get their full selector, @media / @supports count as true, @container style(--x: v) queries
+    are kept as conditions for rules() to check, and @property gives its initial-value."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    out, stack, buf, depth, quote = [], [], "", 0, ""
+
+    def decl_of(items):
+        d, imp = Decl(), set()
+        for item in items:
+            key, _, v = item.partition(":")
+            key = key.strip().lower()
+            if key and v.strip():
+                if "!important" in v:
+                    imp.add(key)
+                d[key] = v.replace("!important", "").strip()
+        d.imp = frozenset(imp)
+        return d
+
+    for ch in css:
+        if quote:
+            quote = "" if ch == quote else quote
+            buf += ch
+            continue
+        if ch in "\"'":
+            quote = ch
+        elif ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+        if depth or ch not in "{};":
+            buf += ch
+            continue
+        parent = stack[-1] if stack else {"sels": None, "conds": []}
+        if ch == "{":
+            head, buf = buf.strip(), ""
+            if head.startswith("@"):
+                conds = re.findall(r"style\(\s*(--[\w-]+)\s*:\s*([^)]*?)\s*\)", head) if head.startswith("@container") else []
+                prop = re.match(r"@property\s+(--[\w-]+)", head)
+                stack.append({"sels": parent["sels"], "conds": parent["conds"] + conds, "items": [],
+                              "prop": prop[1] if prop else None, "slot": None})
+            else:
+                parts = split_top(head, ",")
+                sels = [c.replace("&", p) if "&" in c else f"{p} {c}" for p in parent["sels"] for c in parts] \
+                    if parent["sels"] else parts
+                out.append(None)
+                stack.append({"sels": sels, "conds": parent["conds"], "items": [], "prop": None, "slot": len(out) - 1})
+        elif ch == ";":
+            if stack:
+                stack[-1]["items"].append(buf)
+            buf = ""
+        else:   # }
+            if stack:
+                f = stack.pop()
+                if buf.strip():
+                    f["items"].append(buf)
+                if f["slot"] is not None:
+                    out[f["slot"]] = (", ".join(f["sels"]), decl_of(f["items"]), f["conds"])
+                elif f["prop"]:
+                    init = decl_of(f["items"]).get("initial-value")
+                    if init is not None:
+                        out.append((":root", Decl({f["prop"]: init}), f["conds"]))
+            buf = ""
+    return [r for r in out if r and r[1]]
+
+
+ROOTISH = re.compile(r"^(:root|html|body)$|theme-dark")
+
+
+def rootish(sel):
+    """Selectors whose variables reach the whole app: :root, html, body, .theme-dark..."""
+    return any(ROOTISH.search(p.strip()) and "custom-user-profile-theme)" not in p.replace(":not(.custom-user-profile-theme)", "")
+               for p in sel.split(","))
+
+
+def rules(css, src):
+    """[(selector, Decl, src)]. Rules in an @container style() query are kept only when the
+    stylesheet's own settings (custom properties on :root / body) make the query true, so a
+    theme's switched-off options don't count."""
+    parsed = parse_css(css)
+    settings = {}
+    for sel, decl, conds in parsed:
+        if not conds and any(p.strip() in (":root", "html", "body") for p in sel.split(",")):
+            settings.update({k: v for k, v in decl.items() if k.startswith("--")})
+    return [(sel, decl, src) for sel, decl, conds in parsed
+            if all(settings.get(name, "").strip() == value.strip() for name, value in conds)]
+
+
+def theme_defs(trules):
+    """The variables a theme sets app-wide, in order; !important ones win over later plain ones."""
+    plain, imp = {}, {}
+    for sel, decl, _ in trules:
+        if rootish(sel):
+            for k, v in decl.items():
+                if k.startswith("--"):
+                    (imp if k in decl.imp else plain)[k] = v
+    plain.update(imp)
+    return plain
+
+
+class Env:
+    """Discord's dark theme variables, optionally with the template's on top; var() is
+    substituted as text, like the browser does, then the colour is worked out."""
+
+    def __init__(self, defs, over=None):
+        self.defs = dict(defs)
+        self.defs.update(over or {})
+        self.memo = {}
+
+    def subst(self, s, depth=0):
+        if depth > 30:
+            return None
+        while (i := s.find("var(")) >= 0:
+            j, d = i + 4, 1
+            while j < len(s) and d:
+                d += {"(": 1, ")": -1}.get(s[j], 0)
+                j += 1
+            inner = s[i + 4:j - 1]
+            name, _, fallback = inner.partition(",")
+            v = self.defs.get(name.strip())
+            v = self.subst(v, depth + 1) if v is not None else (self.subst(fallback.strip(), depth + 1) if fallback else None)
+            if v is None:
+                return None
+            s = s[:i] + v + s[j:]
+        return s
+
+    def colour(self, value):
+        if value not in self.memo:
+            s = self.subst(value)
+            self.memo[value] = parse_colour(s) if s else None
+        return self.memo[value]
+
+
+def num(tok, scale=1.0):
+    """'50%', '0.5', 'calc(1*85.5%)', '120deg' -> float; % is divided by 100 / scale."""
+    t = tok.strip().lower().replace("calc", "")
+    pct = "%" in t
+    t = re.sub(r"(deg|%)", "", t)
+    if not re.fullmatch(r"[\d.\s+\-*/()e]+", t):
+        raise ValueError(tok)
+    v = float(eval(t, {"__builtins__": {}}))
+    return v / 100 * scale if pct else v
+
+
+def oklab(c):
+    f = lambda x: x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4
+    r, g, b = (f(x) for x in c[:3])
+    l_ = (.4122214708 * r + .5363325363 * g + .0514459929 * b) ** (1 / 3)
+    m_ = (.2119034982 * r + .6806995451 * g + .1073969566 * b) ** (1 / 3)
+    s_ = (.0883024619 * r + .2817188376 * g + .6299787005 * b) ** (1 / 3)
+    return (.2104542553 * l_ + .7936177850 * m_ - .0040720468 * s_,
+            1.9779984951 * l_ - 2.4285922050 * m_ + .4505937099 * s_,
+            .0259040371 * l_ + .7827717662 * m_ - .8086757660 * s_)
+
+
+def from_oklab(L, A, B):
+    l_, m_, s_ = L + .3963377774 * A + .2158037573 * B, L - .1055613458 * A - .0638541728 * B, \
+        L - .0894841775 * A - 1.2914855480 * B
+    lin = (4.0767416621 * l_ ** 3 - 3.3077115913 * m_ ** 3 + .2309699292 * s_ ** 3,
+           -1.2684380046 * l_ ** 3 + 2.6097574011 * m_ ** 3 - .3413193965 * s_ ** 3,
+           -.0041960863 * l_ ** 3 - .7034186147 * m_ ** 3 + 1.7076147010 * s_ ** 3)
+    g = lambda x: 12.92 * x if x <= .0031308 else 1.055 * max(x, 0) ** (1 / 2.4) - .055
+    return tuple(min(1, max(0, g(x))) for x in lin)
+
+
+def to_oklch(c):
+    L, A, B = oklab(c)
+    C = math.hypot(A, B)
+    return L, C, (math.degrees(math.atan2(B, A)) % 360) if C > 1e-6 else 0.0
+
+
+def parse_modern(fn, args):
+    """oklch() / oklab(), and the relative form of any of them or rgb() / hsl():
+    oklch(from <colour> l 0 h / alpha), where l c h (r g b, h s l, l a b) and alpha are the
+    source colour's channels, usable inside calc()."""
+    fn = fn.rstrip("a") if fn in ("rgba", "hsla") else fn
+    parts = split_top(args.replace(",", " "), "/")
+    main, alpha = parts[0], (parts[1] if len(parts) > 1 else None)
+    toks = split_top(main, " ")
+    chan = {}
+    try:
+        if toks and toks[0] == "from":
+            src = parse_colour(toks[1])
+            if src is None:
+                return None
+            if fn == "oklch":
+                chan = dict(zip("lch", to_oklch(src)))
+            elif fn == "oklab":
+                chan = dict(zip("lab", oklab(src)))
+            elif fn == "rgb":
+                chan = dict(zip("rgb", (x * 255 for x in src[:3])))
+            else:
+                h, li, sat = colorsys.rgb_to_hls(*src[:3])
+                chan = {"h": h * 360, "s": sat * 100, "l": li * 100}
+            chan["alpha"] = src[3]
+            toks = toks[2:]
+            if alpha is None:
+                alpha = "alpha"
+
+        def val(tok, pct=1.0):
+            """A channel: a keyword of the source, a number, a % (of pct) or calc() of those."""
+            t = re.sub(r"\b(alpha|[lchabrgs])\b", lambda m: repr(chan[m[1]]) if m[1] in chan else m[1], tok)
+            return num(t, pct * 100) / 100 if "%" in t else num(t)
+
+        a = val(alpha) if alpha and alpha.strip() else 1.0
+        if fn == "oklch":
+            L, C, H = val(toks[0]), val(toks[1], .4), val(toks[2]) if toks[2] != "none" else 0
+            rgb = from_oklab(L, C * math.cos(math.radians(H)), C * math.sin(math.radians(H)))
+        elif fn == "oklab":
+            rgb = from_oklab(val(toks[0]), val(toks[1], .4), val(toks[2], .4))
+        elif fn == "rgb":
+            rgb = tuple(min(1, max(0, val(t, 255) / 255)) for t in toks[:3])
+        else:
+            rgb = colorsys.hls_to_rgb((val(toks[0]) / 360) % 1, min(1, max(0, val(toks[2], 100) / 100)),
+                                      min(1, max(0, val(toks[1], 100) / 100)))
+        return (*rgb, min(1, max(0, a)))
+    except (ValueError, IndexError, KeyError, ZeroDivisionError, SyntaxError, TypeError):
+        return None
+
+
+def parse_colour(s):
+    """The CSS colours Discord's variables use -> rgba, or None."""
+    s = s.strip().lower()
+    named = {"white": (1, 1, 1, 1), "black": (0, 0, 0, 1), "transparent": (0, 0, 0, 0),
+             # the basic CSS names (midnight fills variables it thinks unused with some of them)
+             "red": (1, 0, 0, 1), "lime": (0, 1, 0, 1), "blue": (0, 0, 1, 1), "yellow": (1, 1, 0, 1),
+             "magenta": (1, 0, 1, 1), "fuchsia": (1, 0, 1, 1), "cyan": (0, 1, 1, 1), "aqua": (0, 1, 1, 1),
+             "green": (0, .502, 0, 1), "gray": (.502, .502, .502, 1), "grey": (.502, .502, .502, 1),
+             "silver": (.753, .753, .753, 1), "maroon": (.502, 0, 0, 1), "navy": (0, 0, .502, 1),
+             "olive": (.502, .502, 0, 1), "purple": (.502, 0, .502, 1), "teal": (0, .502, .502, 1),
+             "orange": (1, .647, 0, 1)}
+    if s in named:
+        return named[s]
+    if s.startswith("#"):
+        return hexc(s)
+    m = re.fullmatch(r"(rgba?|hsla?|color-mix|oklch|oklab)\((.*)\)", s, re.S)
+    if not m:
+        return None
+    fn, args = m[1], m[2]
+    if fn in ("oklch", "oklab") or args.lstrip().startswith("from "):
+        return parse_modern(fn, args)
+    try:
+        if fn == "color-mix":
+            parts = split_top(args, ",")
+            space = parts[0].split()[-1]
+            cols = []
+            for p in parts[1:3]:
+                toks = split_top(p, " ")
+                pct = next((num(t) for t in toks[1:] if "%" in t), None)
+                cols.append((parse_colour(toks[0]), pct))
+            (c1, p1), (c2, p2) = cols
+            if c1 is None or c2 is None:
+                return None
+            p1 = p1 if p1 is not None else (1 - p2 if p2 is not None else .5)
+            p2 = p2 if p2 is not None else 1 - p1
+            total = p1 + p2
+            if total == 0:
+                return None
+            w = p1 / total
+            a = c1[3] * w + c2[3] * (1 - w)
+            if a == 0:
+                return (0, 0, 0, 0)
+            # mixed with premultiplied alpha, as CSS does: x% of a colour and transparent is
+            # that colour at x% opacity, not a darker one
+            w1, w2 = c1[3] * w / a, c2[3] * (1 - w) / a
+            if space == "oklab":
+                o1, o2 = oklab(c1), oklab(c2)
+                rgb = from_oklab(*(x * w1 + y * w2 for x, y in zip(o1, o2)))
+            else:
+                rgb = tuple(x * w1 + y * w2 for x, y in zip(c1[:3], c2[:3]))
+            return (*rgb, a * min(1, total))
+        args = args.replace(",", " ")
+        main, _, alpha = args.partition("/")
+        toks = split_top(main, " ")
+        if len(toks) == 4 and not alpha:
+            toks, alpha = toks[:3], toks[3]
+        a = num(alpha) if alpha.strip() else 1.0
+        if fn.startswith("rgb"):
+            return (*(num(t, 255) / 255 if "%" not in t else num(t) for t in toks), a)
+        h, sat, li = num(toks[0]) / 360, num(toks[1]), num(toks[2])
+        return (*colorsys.hls_to_rgb(h % 1, min(1, max(0, li)), min(1, max(0, sat))), a)
+    except (ValueError, IndexError, ZeroDivisionError, SyntaxError, TypeError):
+        return None
+
+
+THEME_LAYERS = [{":root", "html"}, {".visual-refresh"}, {".theme-dark"},
+                {".visual-refresh.theme-dark", ".visual-refresh .theme-dark"}]
+
+
+def stock_defs(all_rules):
+    """Discord's own variable values for the dark theme, lowest layer first."""
+    defs = {}
+    for layer in THEME_LAYERS:
+        for sel, decl, _ in all_rules:
+            if any(p.strip() in layer for p in sel.split(",")):
+                defs.update({k: v for k, v in decl.items() if k.startswith("--")})
+    return defs
+
+
+def simple_rx(tok):
+    """One simple selector of a template rule -> regex to find in an app's compound selector."""
+    if m := re.fullmatch(r'\[class\*="([^"]+)"\]', tok):          # any class containing x
+        stem = m[1]
+        return (r"\.[\w-]*" if not stem.startswith(" ") else r"\.") + re.escape(stem.strip()) + r"[\w-]*"
+    if m := re.fullmatch(r'\[class\^="([^"]+)"\]', tok):          # a class starting with x
+        return r"\." + re.escape(m[1]) + r"[\w-]*"
+    if m := re.fullmatch(r'\[([\w-]+)="?([^"\]]*)"?\]', tok):
+        return r"\[" + re.escape(m[1]) + r'="?' + re.escape(m[2]) + r'"?\]'
+    return re.escape(tok) + r"(?![\w-])"
+
+
+def compounds(sel):
+    """'.a .b[x="1 2"]:hover' -> [['.a'], ['.b', '[x="1 2"]', ':hover']]"""
+    parts, cur, depth = [], "", 0
+    for ch in sel.strip():
+        depth += ch in "[("
+        depth -= ch in "])"
+        if depth == 0 and (ch.isspace() or ch in ">+~"):
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    return [re.findall(r'\[[^\]]+\]|::?[\w-]+(?:\([^)]*\))?|[.#][\w-]+|\*|[\w-]+', c)
+            for c in parts + [cur] if c]
+
+
+def template_matcher(sel):
+    """A template selector -> test for an app selector naming the same element: every simple
+    selector of the template's last compound is in the app's last compound, and the earlier
+    compounds are found, in order, among the app's earlier ones. Alternatives like
+    [class^="x_"],[class*=" x_"] are separate selectors in the template."""
+    want = [[re.compile(simple_rx(t)) for t in c if t != "*"] for c in compounds(sel)]
+
+    def match(app_sel):
+        have = ["".join(c) for c in compounds(app_sel)]
+        if not have or not all(rx.search(have[-1]) for rx in want[-1]):
+            return False
+        i = 0
+        for c in want[:-1]:
+            while i < len(have) - 1 and not all(rx.search(have[i]) for rx in c):
+                i += 1
+            if i >= len(have) - 1:
+                return False
+            i += 1
+        return True
+    return match
+
+
+# The Discord themes (Vesktop > Themes), both wallust templates: system24 and Themecord, each
+# on refact0r's midnight, which maps the theme's palette roles onto Discord's variables.
+DISCORD_THEMES = ["system24.css", "themecord.css"]
+
+COLOUR_PROPS = ("color", "background", "background-color", "fill", "stroke", "border-color",
+                "border", "outline-color", "box-shadow", "caret-color")
+STATES = {"selected", "active", "checked", "pressed", "open", "highlighted", "current", "disabled",
+          "hover", "focus"}
+# parts that hold no text of their own, so "the text keeps the normal colour" means nothing there
+NO_TEXT = {"checkbox", "switch", "toggle", "dot", "indicator", "track", "knob", "slider",
+           "progress", "bar", "line", "divider", "handle", "thumb", "spinner", "border", "ring", "icon"}
+
+
+# words too common to tie two class names to one element
+GENERIC = {"button", "container", "wrapper", "inner", "outer", "icon", "text", "label", "content", "item",
+           "root", "base", "default", "primary", "secondary", "small", "large", "medium"}
+
+
+def module_of(sel):
+    """Discord's CSS modules end their classes in the same hash (selectorText_xCDvT_);
+    Vesktop / Vencord classes share a prefix (vcd-screen-picker-...)."""
+    m = re.search(r"\.[A-Za-z][A-Za-z0-9]*_([A-Za-z0-9-]{5,6}_?)(?![\w-])", sel)
+    if m:
+        return m[1]
+    m = re.search(r"\.((?:vc|vcd|vencord)-[a-z0-9]+(?:-[a-z0-9]+)?(?:-[a-z0-9]+)?)", sel)
+    return m[1] if m else None
+
+
+def words(sel):
+    """The words of a selector's class names (selectorTextSelected_xCDvT_ -> selector, text,
+    selected) and its states (:hover, [data-checked=true] -> hover, checked)."""
+    out = set()
+    for cls in re.findall(r"\.([A-Za-z][\w-]*)", sel):
+        cls = re.sub(r"_[A-Za-z0-9-]{5,6}_?$", "", cls)
+        out |= {w.lower() for w in re.split(r"[-_]|(?<=[a-z0-9])(?=[A-Z])", cls) if w}
+    out |= set(re.findall(r":(hover|focus|active|disabled|checked)", sel))
+    for attr, _ in re.findall(r"\[(?:data|aria)-(checked|selected|pressed|current|disabled)(=\"?true)?", sel):
+        out.add("checked" if attr == "checked" else attr)
+    return out
+
+
+def variants(sel):
+    """Discord's button-like variants (lookFilled, colorBrand, sizeSmall): text and background
+    of different variants are different elements."""
+    return {m.lower() for m in re.findall(r"\.((?:look|color|size)[A-Z]\w*?)_", sel)}
+
+
+def related(t, b):
+    """Rules of one component that most likely style the same element in the same state."""
+    wt, wb = words(t), words(b)
+    if wt & STATES != wb & STATES or not (wt - STATES - GENERIC) & (wb - STATES - GENERIC):
+        return False
+    vt, vb = variants(t), variants(b)
+    for pre in ("look", "color", "size"):
+        a, c = {v for v in vt if v.startswith(pre)}, {v for v in vb if v.startswith(pre)}
+        if a and c and not a & c:
+            return False
+    return True
+
+
+def bg_value(decl):
+    for k in ("background-color", "background"):
+        if k in decl:
+            v = decl[k]
+            if "gradient" in v or "url(" in v:
+                return None
+            return v if k == "background-color" else split_top(v, " ")[0] if len(split_top(v, " ")) > 1 else v
+    return None
+
+
+def token_of(part):
+    """The longest literal piece of a template selector's last compound, to find the app
+    selectors it could match quickly; None if it has none (*, :hover alone)."""
+    comp = compounds(part)
+    toks = []
+    for t in (comp[-1] if comp else []):
+        m = re.fullmatch(r'\[class[*^]="\s*([^"]+)"\]', t)
+        toks.append(m[1] if m else t[1:] if t[0] in ".#" else None if t[0] in ":[*" else t)
+    toks = [t for t in toks if t]
+    return max(toks, key=len) if toks else None
+
+
+def theme_layers(trules):
+    """A theme's own rules, split for matching against the app's: (rules for the same element,
+    "X *" rules for text inside X), each [(matcher, decl, token)]."""
+    same, inside = [], []
+    for sel, d, _ in trules:
+        if rootish(sel) or not any(k.startswith("--") or k in COLOUR_PROPS for k in d):
+            continue
+        for part in split_top(sel, ","):
+            part = part.strip()
+            if re.search(r"\s\*$", part):
+                inside.append((template_matcher(part[:-1]), d, token_of(part[:-1])))
+            else:
+                same.append((template_matcher(part), d, token_of(part)))
+    return same, inside
+
+
+def check_gaps(pals, verbose):
+    if not os.path.isdir(CACHE):
+        print(f"\nCoverage check: skipped, no Vesktop cache at {CACHE.replace(HOME, '~')}")
+        return 0
+    sources = discord_css()
+    css = [(c, "discord") for c in sources.values()]
+    try:
+        css.append((asar_file(ASAR, "dist/js/renderer.css"), "vesktop"))
+    except (OSError, KeyError, ValueError) as e:
+        print(DIM(f"  no Vesktop CSS ({e})"))
+    if os.path.exists(VENCORD):
+        css.append((open(VENCORD).read(), "vencord"))
+    all_rules = [r for c, src in css for r in rules(c, src)]
+    stock = Env(stock_defs(all_rules))
+    print(f"\nCoverage check (Discord): {len(sources)} cached Discord stylesheets, "
+          f"{'Vesktop' if any(s == 'vesktop' for _, s in css) else 'no Vesktop'} and "
+          f"{'Vencord' if os.path.exists(VENCORD) else 'no Vencord'} CSS, {len(all_rules)} rules")
+
+    # Pairs: (selector, fg value, bg value, kind). "rule": one rule sets both; "module": text and
+    # background set by rules of the same component in the same state; "inherit": a background
+    # with no text colour anywhere in its component, so the text is the normal text colour.
+    pairs, by_mod = [], {}
+    for sel, decl, src in all_rules:
+        if re.search(r"::?(after|before)", sel):   # pseudo-element fills are decoration
+            continue
+        if (mod := module_of(sel)) is not None:
+            by_mod.setdefault((src, mod), []).append((sel, decl))
+        if bg_value(decl) and "color" in decl:
+            pairs.append((src, sel, sel, "rule"))
+    for (src, mod), rs in by_mod.items():
+        texts = [t for t, d in rs if "color" in d and not bg_value(d)]
+        for b, d in rs:
+            if not bg_value(d) or "color" in d or not words(b) & STATES:
+                continue
+            # same state first; else the component's base text rule (a :hover background keeps
+            # the text colour its element has without :hover)
+            base = {re.sub(r":(hover|focus|active)\b", "", p.strip()) for p in b.split(",")}
+            mates = [t for t, d in rs if "color" in d and t != b and base & {p.strip() for p in t.split(",")}] or \
+                [t for t in texts if related(t, b)]
+            if mates:
+                pairs += [(src, t, b, "module") for t in mates]
+            elif not any(t for t in texts if words(t) & STATES == words(b) & STATES) and not words(b) & NO_TEXT:
+                pairs.append((src, None, b, "inherit"))
+    rule_of = {}
+    for sel, decl, src in all_rules:
+        rule_of.setdefault((src, sel), {}).update(decl)
+    uses = {}
+    for sel, decl, src in all_rules:
+        for k, v in decl.items():
+            if k in COLOUR_PROPS:
+                for name in re.findall(r"var\((--[\w-]+)", v):
+                    uses[name] = uses.get(name, 0) + 1
+
+    failed_now = 0
+    for theme in DISCORD_THEMES:
+        failed_now += check_theme(theme, pals, verbose, stock, pairs, rule_of, uses)
+    return failed_now
+
+
+def check_theme(theme, pals, verbose, stock, pairs, rule_of, uses):
+    """One Discord theme (a wallust template) laid over Discord's own CSS."""
+    themed = []
+    for pname, scheme in pals:
+        trules = rules(render(scheme, [theme])[theme], "theme")
+        themed.append((pname, Env(stock.defs, theme_defs(trules)), theme_layers(trules)))
+    print(f"  {theme}:")
+
+    # the template rules for an app selector: same in every palette, so found once, through
+    # the token index (a theme has thousands of selectors)
+    layers = themed[0][2]
+    index = []
+    for rs in layers:
+        idx = {}
+        for i, (_, _, tok) in enumerate(rs):
+            idx.setdefault(tok, []).append(i)
+        index.append(idx)
+    hits = {}
+
+    def effective(sel, decl, extra, kind=0):
+        """The rule's declarations with the theme's rules for the same element on top (kind 1:
+        the theme's "X *" rules, for text inside sel)."""
+        if (sel, kind) not in hits:
+            parts = split_top(sel, ",")
+            cand = sorted({i for tok, ids in index[kind].items() if tok is None or tok in sel for i in ids})
+            hits[(sel, kind)] = [i for i in cand if any(layers[kind][i][0](p) for p in parts)]
+        d = dict(decl)
+        for i in hits[(sel, kind)]:
+            td = extra[kind][i][1]
+            if "background" in td:
+                d.pop("background-color", None)   # the shorthand resets it
+            d.update({k: v for k, v in td.items() if k.startswith("--") or k in COLOUR_PROPS})
+        return d
+
+    findings, unknown = {}, {}
+    page = "var(--background-base-lower)"
+    for src, tsel, bsel, kind in pairs:
+        bdecl = rule_of[(src, bsel)]
+        tdecl = rule_of[(src, tsel)] if tsel else {"color": "var(--text-default)"}
+
+        def measure(env, extra):
+            bd = effective(bsel, bdecl, extra) if extra is not None else bdecl
+            td = effective(tsel, tdecl, extra) if (extra is not None and tsel) else tdecl
+            if tsel is None and extra is not None:
+                td = effective(bsel, td, extra)   # a theme rule may set the text on the background's element
+            if kind != "rule" and extra is not None:
+                td = effective(bsel, td, extra, 1)
+            # variables a theme rule sets on the element (or the background's element, an
+            # ancestor of the text) apply to its colours
+            scoped = {k: v for d in (bd, td) for k, v in d.items() if k.startswith("--")} if extra is not None else {}
+            if scoped:
+                env = Env(env.defs, scoped)
+            f, b, p = env.colour(td.get("color", "")), env.colour(bg_value(bd) or ""), env.colour(page)
+            if f is None or b is None or p is None:
+                if extra is not None:   # Discord's own colours worked, the theme's did not
+                    bad_expr = next(e for c, e in ((f, td.get("color", "")), (b, bg_value(bd) or ""), (p, page))
+                                    if c is None)
+                    unknown[env.subst(bad_expr) or bad_expr] = unknown.get(env.subst(bad_expr) or bad_expr, 0) + 1
+                return None
+            behind = over(b, over(p, (0, 0, 0, 1)))
+            return ratio(f, behind), f, behind, td.get("color", ""), bg_value(bd) or ""
+
+        base = measure(stock, None)
+        if base is None:
+            continue
+        rows = [(pname, *m) for pname, env, extra in themed if (m := measure(env, extra))]
+        # only what the theme broke: Discord's own pair read fine, ours does not
+        bad = [r for r in rows if r[1] < 4.5 and r[1] < base[0] - .5 and base[0] >= 3.0]
+        if bad:
+            key = (src, bsel)
+            if key not in findings or min(r[1] for r in bad) < min(r[1] for r in findings[key][4]):
+                findings[key] = (tsel, kind, base, rows, bad)
+
+    # below 3:1 is close to unreadable (the white-on-light-brand bugs were about 1.2:1); 3 to 4.5
+    # is only worse than Discord's own, listed with -v
+    failed_now = 0
+    worst_of = lambda f: min(r[1] for r in f[4])
+    hard = {k: f for k, f in findings.items() if worst_of(f) < 3.0}
+    low = {k: f for k, f in findings.items() if worst_of(f) >= 3.0}
+    print(f"    Rules the theme made unreadable (under 3:1): {BAD(str(len(hard))) if hard else OK('none')}"
+          + DIM(f" ({len(pairs)} text / background pairs; {len(low)} more only dimmer than Discord's own, -v)"))
+    if unknown:
+        top = sorted(unknown.items(), key=lambda kv: -kv[1])
+        print(WARN(f"    ? {sum(unknown.values())} measurements skipped: a colour this script does not understand, ")
+              + DIM("e.g. " + "; ".join(f"{e[:60]} ({n}x)" for e, n in top[:3])))
+    # most come in families: one text variable on many fills
+    name = lambda e: (re.findall(r"var\((--[\w-]+)", e) or [e.strip() or "?"])[0]
+    causes = {}
+    for f in hard.values():
+        w = min(f[4], key=lambda r: r[1])
+        causes.setdefault(name(w[4]), []).append(name(w[5]))
+    if len(hard) > 3:
+        print(DIM("      by text colour (and the fills it is unreadable on):"))
+        env0 = themed[0][1]
+        for fv, fills in sorted(causes.items(), key=lambda kv: -len(kv[1]))[:8]:
+            c = env0.colour(f"var({fv})") if fv.startswith("--") else parse_colour(fv)
+            top = sorted(set(fills), key=lambda b: -fills.count(b))
+            print(DIM(f"        {len(fills):3}x  {fv} = {show(c) if c else '?'} on "
+                      + ", ".join(top[:5]) + (f" +{len(top) - 5} more" if len(top) > 5 else "")))
+    for (src, bsel), (tsel, kind, base, rows, bad) in sorted(
+            list(hard.items()) + (list(low.items()) if verbose else []), key=lambda kv: worst_of(kv[1])):
+        worst = min(bad, key=lambda r: r[1])
+        now = rows[0] if rows[0][0].startswith("current") else None
+        if now and now[1] < 3.0:
+            failed_now += 1
+        what = {"rule": "text and background in one rule", "module": "text and background rules of one component",
+                "inherit": "background only: the text keeps the normal text colour"}[kind]
+        mark = BAD("✗") if worst[1] < 3.0 else WARN("~")
+        nowtxt = (BAD if now[1] < 3.0 else WARN if now[1] < 4.5 else OK)(f"now {now[1]:.1f}:1") if now else ""
+        print(f"      {mark} {src}: {bsel[:100]}  {nowtxt}")
+        if tsel and tsel != bsel:
+            print(DIM(f"          text: {tsel[:100]}"))
+        print(DIM(f"          {what}; Discord's own {base[0]:.1f}:1, ours under 4.5 on {len(bad)}/{len(rows)} palettes, "
+                  f"worst {worst[1]:.2f}:1 ({show(worst[2])} on {show(worst[3])}, {worst[0]})"))
+
+    # colour variables the app uses that the theme leaves at Discord's own blue
+    env = themed[0][1]
+    blue = []
+    for name, n in uses.items():
+        c = stock.colour(f"var({name})")
+        if c is None or c[3] < .5:
+            continue
+        h, li, sat = colorsys.rgb_to_hls(*c[:3])
+        t = env.colour(f"var({name})")
+        if t is not None and show(t) == show(c) and 215 / 360 <= h <= 255 / 360 and sat > .45 and .3 < li < .8:
+            blue.append((n, name, c))
+    blue.sort(reverse=True)
+    print(f"    Colour variables left at Discord's blue: {WARN(str(len(blue))) if blue else OK('none')}"
+          + DIM(" (used by the app, not set by the theme)"))
+    for n, name, c in blue[:12 if not verbose else None]:
+        print(DIM(f"      {name:52} {show(c)}  used {n}x"))
+    if len(blue) > 12 and not verbose:
+        print(DIM(f"      ... {len(blue) - 12} more (-v lists them all)"))
+    return failed_now
+
+
+# ---- live check (Chrome DevTools protocol over a minimal websocket)
+
+LIVE_JS = r"""
+(() => {
+  const rgba = s => { const m = s.match(/[\d.]+/g); if (!m) return null;
+    return [m[0]/255, m[1]/255, m[2]/255, m.length > 3 ? +m[3] : 1]; };
+  const over = (t, u) => { const a = t[3] + u[3]*(1-t[3]); if (!a) return [0,0,0,0];
+    return [0,1,2].map(i => (t[i]*t[3] + u[i]*u[3]*(1-t[3]))/a).concat([a]); };
+  const lum = c => { const f = x => x <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4;
+    return .2126*f(c[0]) + .7152*f(c[1]) + .0722*f(c[2]); };
+  const hex = c => '#' + c.slice(0,3).map(x => Math.round(x*255).toString(16).padStart(2,'0')).join('');
+  const name = e => e.tagName.toLowerCase() + (e.className && typeof e.className == 'string'
+    ? '.' + e.className.trim().split(/\s+/).slice(0,3).join('.') : '');
+  function behind(e) {        // the colour behind e: its and its ancestors' backgrounds, blended
+    const layers = [];
+    for (let n = e; n && n.nodeType == 1; n = n.parentElement) {
+      const cs = getComputedStyle(n), c = rgba(cs.backgroundColor);
+      if (cs.backgroundImage != 'none' && !c[3]) return {img: name(n)};
+      if (c && c[3]) { layers.push([c, n]); if (c[3] >= 1) break; }
+    }
+    let bg = [0,0,0,1], top = null;
+    for (const [c, n] of layers.reverse()) { bg = over(c, bg); top = n; }
+    return {bg, el: top ? name(top) : 'page'};
+  }
+  const out = [], seen = new Set();
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let t; (t = walk.nextNode());) {
+    const txt = t.textContent.trim(), e = t.parentElement;
+    if (!txt || !e || seen.has(e)) continue;
+    seen.add(e);
+    const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+    if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth
+        || cs.visibility != 'visible' || +cs.opacity < .1) continue;
+    let hidden = false;
+    for (let n = e; n; n = n.parentElement) if (+getComputedStyle(n).opacity < .1) { hidden = true; break; }
+    if (hidden) continue;
+    const b = behind(e); if (b.img) continue;
+    const fg = over(rgba(cs.color), b.bg);
+    const [hi, lo] = [lum(fg), lum(b.bg)].sort((x, y) => y - x);
+    const ratio = (hi + .05) / (lo + .05), px = parseFloat(cs.fontSize);
+    const large = px >= 24 || (px >= 18.66 && +cs.fontWeight >= 700);
+    const need = large ? 3 : 4.5;
+    if (ratio < need) out.push({text: txt.slice(0, 40), el: name(e), bgEl: b.el, fg: hex(fg),
+                                bg: hex(b.bg), ratio: Math.round(ratio*100)/100, need});
+  }
+  return JSON.stringify(out);
+})()
+"""
+
+
+def ws_call(url, method, params):
+    """One DevTools request over a websocket, stdlib only. No Origin header, so Chrome's
+    --remote-allow-origins check does not apply."""
+    m = re.match(r"ws://([^:/]+):(\d+)(/.*)", url)
+    s = socket.create_connection((m[1], int(m[2])), timeout=15)
+    key = base64.b64encode(os.urandom(16)).decode()
+    s.sendall((f"GET {m[3]} HTTP/1.1\r\nHost: {m[1]}:{m[2]}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+               f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+    head = b""
+    while b"\r\n\r\n" not in head:
+        chunk = s.recv(4096)
+        if not chunk:
+            raise OSError("websocket handshake failed")
+        head += chunk
+    if b" 101 " not in head.split(b"\r\n")[0]:
+        raise OSError(head.split(b"\r\n")[0].decode())
+    buf = head.split(b"\r\n\r\n", 1)[1]
+    msg = json.dumps({"id": 1, "method": method, "params": params}).encode()
+    mask = os.urandom(4)
+    n = len(msg)
+    hdr = bytes([0x81]) + (bytes([0x80 | n]) if n < 126 else bytes([0xFE]) + struct.pack(">H", n)
+                           if n < 65536 else bytes([0xFF]) + struct.pack(">Q", n))
+    s.sendall(hdr + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(msg)))
+
+    def need(k):
+        nonlocal buf
+        while len(buf) < k:
+            chunk = s.recv(65536)
+            if not chunk:
+                raise OSError("connection closed")
+            buf += chunk
+        out, buf = buf[:k], buf[k:]
+        return out
+
+    data = b""
+    while True:
+        b0, b1 = need(2)
+        ln = b1 & 0x7F
+        ln = struct.unpack(">H", need(2))[0] if ln == 126 else struct.unpack(">Q", need(8))[0] if ln == 127 else ln
+        payload = need(ln)
+        data += payload
+        if b0 & 0x80:
+            if (b0 & 0x0F) in (1, 0):
+                reply = json.loads(data)
+                if reply.get("id") == 1:
+                    s.close()
+                    return reply
+            data = b""
+
+
+def check_live(port):
+    try:
+        targets = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=3))
+    except OSError:
+        print(f"Live check: nothing is listening on port {port}.\n"
+              f"Quit Vesktop yourself when it suits you (not during a call), then start it with\n"
+              f"  vesktop --remote-debugging-port={port}\n"
+              f"open the screen you want checked (a dialog, a settings page) and run rice-contrast --live again.\n"
+              f"The port lets any local program control Discord, so start Vesktop normally afterwards.")
+        return 1
+    pages = [t for t in targets if t.get("type") == "page" and "discord.com" in t.get("url", "")]
+    if not pages:
+        print("Live check: no Discord page on that port (" + ", ".join(t.get("url", "?") for t in targets) + ")")
+        return 1
+    reply = ws_call(pages[0]["webSocketDebuggerUrl"], "Runtime.evaluate",
+                    {"expression": LIVE_JS, "returnByValue": True})
+    found = json.loads(reply["result"]["result"]["value"])
+    print(f"Live check: {pages[0]['url']}\n  Hard-to-read text on screen now: "
+          + (BAD(str(len(found))) if found else OK("none")))
+    for f in sorted(found, key=lambda f: f["ratio"]):
+        print(f"    {BAD('✗')} {f['ratio']:.2f}:1 (needs {f['need']})  {f['fg']} on {f['bg']}  “{f['text']}”")
+        print(DIM(f"        text {f['el'][:80]}  on  {f['bgEl'][:80]}"))
+    return 1 if found else 0
+
+
+def main():
+    args = sys.argv[1:]
+    if "-h" in args or "--help" in args:
+        sys.exit(__doc__)
+    verbose = "-v" in args
+    if "--live" in args:
+        i = args.index("--live")
+        port = int(args[i + 1]) if i + 1 < len(args) and args[i + 1].isdigit() else 9222
+        sys.exit(check_live(port))
+    only_p, only_g = "--palettes" in args, "--gaps" in args
+    pals = palettes("--current" in args)
+    if not pals:
+        sys.exit(f"No palette: {SCHEME} is missing (run wall first).")
+    failed = 0
+    if not only_g:
+        failed += check_palettes(pals, verbose)
+    if not only_p:
+        # the coverage check measures on fewer palettes: the current one, the presets, and the
+        # mono / one colourful palette per hue band (enough to catch a light or dark accent)
+        keep = [p for p in pals if not p[0].startswith("sweep") or p[0] == "sweep mono"
+                or re.fullmatch(r"sweep colourful (red|yellow|green|cyan|blue|magenta) sat 0.85", p[0])]
+        failed += check_gaps(keep, verbose)
+    print("\n" + (BAD(f"{failed} problem{'s' * (failed != 1)} on the current palette.") if failed
+                  else OK("Nothing unreadable on the current palette.")))
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
