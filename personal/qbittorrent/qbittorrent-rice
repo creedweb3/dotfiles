@@ -1,0 +1,74 @@
+#!/bin/bash
+# qbittorrent-rice: qBittorrent the way it is set up here (install.sh --personal runs it; run it
+# again any time, it only changes what is not already so).
+#
+#   1. Rice Mono, the pitch-black theme from github.com/creedweb3/qbittorrent-theme (pinned to a
+#      release), into ~/.config/qBittorrent/themes/rice and switched on in qBittorrent's settings.
+#      qBittorrent rewrites its settings when it exits, so this part waits until it is closed.
+#   2. A launcher entry that starts qBittorrent with the portal's file picker (KDE's, set up by
+#      hypr/hyprland-portals.conf): folder and file dialogs list drives and pendrives live. Without
+#      it qBittorrent uses Qt's own picker, which lists only "/". The theme brings its own colours,
+#      so losing qt6ct's to the portal does not show.
+#
+# The window rule that keeps it fully opaque is in personal/hypr/rice-personal.lua.
+set -eu
+repo=creedweb3/qbittorrent-theme
+tag=v1.0.0
+conf="$HOME/.config/qBittorrent"
+theme="$conf/themes/rice"
+
+command -v qbittorrent >/dev/null || { echo "qBittorrent is not installed" >&2; exit 1; }
+
+# 2. the launcher entry (a copy of the package's, so it keeps its icons, MIME types and translations)
+src=/usr/share/applications/org.qbittorrent.qBittorrent.desktop
+dst="$HOME/.local/share/applications/org.qbittorrent.qBittorrent.desktop"
+if [ -f "$src" ]; then
+    mkdir -p "$(dirname "$dst")"
+    sed 's|^Exec=qbittorrent|Exec=env QT_QPA_PLATFORMTHEME=xdg-desktop-portal qbittorrent|' "$src" > "$dst.rice"
+    if cmp -s "$dst.rice" "$dst"; then rm -f "$dst.rice"; else mv "$dst.rice" "$dst"; echo "launcher: qBittorrent opens with the portal's file picker"; fi
+fi
+
+# 1. the theme
+if pgrep -x qbittorrent >/dev/null; then
+    echo "qBittorrent is open: quit it (File > Exit) and run $0 again for the Rice Mono theme" >&2
+    exit 1
+fi
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+curl -fsSL "https://github.com/$repo/archive/refs/tags/$tag.tar.gz" | tar -xz -C "$tmp"
+new="$tmp/qbittorrent-theme-${tag#v}/theme"
+[ -f "$new/config.json" ] || { echo "the $tag download has no theme/config.json" >&2; exit 1; }
+if ! diff -rq "$new" "$theme" >/dev/null 2>&1; then
+    [ -e "$theme" ] && mv "$theme" "$theme.backup-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$conf/themes"
+    cp -r "$new" "$theme"
+    echo "theme: Rice Mono $tag in $theme"
+fi
+
+# switch it on: [Preferences] General\UseCustomUITheme / CustomUIThemePath, the rest left as it is
+python3 -I - "$conf/qBittorrent.conf" "$theme/config.json" <<'PY'
+import os, sys
+path, theme = sys.argv[1], sys.argv[2]
+want = {"General\\CustomUIThemePath": theme, "General\\UseCustomUITheme": "true"}
+try:
+    lines = open(path, encoding="utf-8").read().splitlines()
+except FileNotFoundError:
+    lines = []
+before = list(lines)
+if "[Preferences]" not in lines:
+    lines += ([""] if lines else []) + ["[Preferences]"]
+start = lines.index("[Preferences]")
+end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
+for key, value in want.items():
+    hit = next((i for i in range(start + 1, end) if lines[i].split("=", 1)[0] == key), None)
+    if hit is None:
+        lines.insert(start + 1, f"{key}={value}")
+        end += 1
+    else:
+        lines[hit] = f"{key}={value}"
+if lines != before:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".rice", "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    os.replace(path + ".rice", path)
+    print("settings: Rice Mono switched on")
+PY

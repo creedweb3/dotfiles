@@ -264,7 +264,13 @@ SUPER+B), with no profile picker, and each profile gets its own launcher entry
 ("Brave - Creed", "Brave - Deep", ...; after adding, renaming or deleting a
 profile, run `personal/brave/brave-profile-entries` again). Restore the profiles first; if they are not
 there yet, the install summary says to run `personal/brave/brave-default-profile`
-afterwards. openTHX is installed separately (its own repo): after
+afterwards. If `personal/qbittorrent/` is there (kept by hand) and qBittorrent is
+installed, it gets the pitch-black Rice Mono theme (from
+[qbittorrent-theme](https://github.com/creedweb3/qbittorrent-theme), pinned to a
+release), a launcher that gives it the portal's file picker with live drives, and a
+fully opaque window (`personal/hypr/rice-personal.lua`); if qBittorrent was open,
+the install summary says to quit it and run `personal/qbittorrent/qbittorrent-rice`.
+openTHX is installed separately (its own repo): after
 installing and opening it once, the install summary gives the one line that
 restores its EQ profiles and app modes.
 
