@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""rice-heard: say when an app's sound starts and stops (for the shell's music box and pop-ups).
+"""rice-heard: say when an app's sound is heard, and when it stops (for the shell's music box and
+pop-ups).
 
   rice-heard <hint>...     hints name the app: its player's name, desktop entry, D-Bus name
                            ("Tidal Hi-Fi", "tidal-hifi", ...); matched loosely against the app's
@@ -7,28 +8,40 @@
                            the other)
 
 Prints one line per change, at once:
-  delay N  the sound is heard about N ms after it leaves the app: what PipeWire reports for
-           the outputs behind the app's stream (a Bluetooth speaker: 150-250 ms; wired: next to
-           nothing). Said before anything else each time the app's stream is found, and again
+  delay N  the output device plays a sound about N ms after it is handed it: what PipeWire
+           reports for the device (a Bluetooth speaker or headphones: about 200 ms; wired: next
+           to nothing). Said before anything else each time the app's stream is found, and again
            when it changes (looked at every 15 s: another output was picked).
-  on       sound is coming out of the app's stream
-  off      it is silent (60 ms with nothing), or its stream is gone
+  on       the app's sound is on its way out of the output device
+  off      it is not (the app is silent, or its stream is gone)
   none     no playback stream of the app was found (looked for again: at first 10 times a
            second, a player may open a new stream for each song, then every 5 s)
 
 Why: a music player names its next song a moment before or after that song is heard (tidal-hifi on
-a skip: 0.3 to 1.4 s before; at the end of a song: 0.5 s after). The shell shows a new song when
+a skip: up to 1.4 s before; at the end of a song: up to 0.6 s after). The shell shows a new song when
 it is heard, so it listens here (common/Sys.qml). A program of its own, started by the shell only
 while music plays: whatever happens to it, the shell carries on (it then shows a song when its
 cover is in).
 
-How: `pw-record` taps the app's own stream (not the speakers: other sounds don't count, and it is
-taken before the volume, so a low volume still reads), 8 kHz mono, with its file header (on a
-pipe: Sun AU, big-endian samples): that way it hands on every 5-10 ms piece as it comes (its
---raw output goes through a 4096-byte buffer: a quarter of a second at this rate, so sound and
-silence were seen up to that late, and a short silence not at all). It never falls back to another source (the microphone) and never plays or keeps
-anything: each piece is looked at for its loudest sample and dropped. It ends with the shell
-(and `pw-record` with it).
+How: two taps with `pw-record`, 8 kHz mono, each piece looked at for its loudest sample and
+dropped; nothing is kept or played, and neither tap ever falls back to another source (the
+microphone).
+  the app's own stream   so that it is this app's sound and no other's, and taken before the
+                         volume, so a low volume still reads.
+  the output device      (its monitor: what it is handed to play), found by following the app's
+                         links, so that what stands between the two is counted: openTHX holds a
+                         sound for 0.1-0.2 s, and listening to the app alone said "on" that much
+                         before it left the PC.
+"on" is both at once: the app is playing, and the device has sound that started with the app's
+or after it (a sound already there when the app starts is the last song's tail still coming
+through, and ends in a moment). Where the device cannot tell, the app's stream decides, as it
+did before: no device to tap (none linked); a device silent 0.6 s into the app's sound (muted);
+a device whose sound was there before the app's and is still there 0.4 s into it (another
+app's, or one song running into the next).
+
+`pw-record` writes its file header first (on a pipe: Sun AU, big-endian samples) and then hands on
+every 5-10 ms piece as it comes; its --raw output goes through a 4096-byte buffer instead, a
+quarter of a second at this rate. It ends with the shell (and both taps with it).
 """
 import ctypes
 import json
@@ -41,16 +54,17 @@ import sys
 import threading
 import time
 
-LOUD = 24          # of 32768: about -63 dB; digital silence is 0, the quietest fade-in a few dozen
-QUIET_FOR = 0.06   # s without a loud sample before it counts as off (not a gap between two beats)
+LOUD = 24          # of 32768: about -63 dB; digital silence is 0, openTHX's idle floor a few units
+QUIET_FOR = 0.06   # s without a loud sample before a tap counts as off (not a gap between beats)
+DEAF_AFTER = 0.6   # s of the app's sound with none on the device: the device is not telling
+SAME_SOUND = 0.4   # s of the app's sound under a device sound that was there first: not a tail
 PARENT = os.getppid()
+DEVICES = ("bluez_output", "alsa_output")   # real outputs, by the start of their node names
+SAYING = threading.Lock()
 
 
 def key(s):
     return re.sub(r"[^a-z0-9]", "", str(s or "").lower())
-
-
-SAYING = threading.Lock()
 
 
 def say(word):
@@ -60,15 +74,6 @@ def say(word):
             sys.stdout.flush()
     except (BrokenPipeError, OSError):   # the shell is gone
         os._exit(0)
-
-
-def watch_delay(serial, said, done):
-    """Beside listen(): say the delay again when it changes (another output was picked)."""
-    while not done.wait(15):
-        now = output_delay(graph(), serial)
-        if now != said:
-            said = now
-            say("delay %d" % now)
 
 
 def die_with_parent():
@@ -86,13 +91,14 @@ def graph():
         return []
 
 
+def nodes_of(dump):
+    return {o.get("id"): (o.get("info") or {}) for o in dump if o.get("type") == "PipeWire:Interface:Node"}
+
+
 def find_stream(dump, hints):
     """The serial of the app's playback stream (a running one first), or None."""
     best = None
-    for o in dump:
-        if o.get("type") != "PipeWire:Interface:Node":
-            continue
-        info = o.get("info") or {}
+    for info in nodes_of(dump).values():
         props = info.get("props") or {}
         if props.get("media.class") != "Stream/Output/Audio":
             continue
@@ -108,29 +114,56 @@ def find_stream(dump, hints):
     return best
 
 
-def output_delay(dump, serial):
-    """ms from the app's stream to the ear: the largest latency PipeWire reports, towards the
-    outputs, on the stream's own ports (what it has gathered from everything behind them: not
-    always filled in, with openTHX in between) and on the ports of the output devices that are
-    playing (a Bluetooth speaker's codec and radio: about 200 ms). 0 when it says nothing."""
-    nodes = set()
+def output_device(dump, serial):
+    """(node id, node name) of the output device the app's sound ends up at: the first one
+    reached by following links from the app's stream (through openTHX's engine, say), or
+    (None, None)."""
+    nodes = nodes_of(dump)
+    start = next((i for i, info in nodes.items() if str((info.get("props") or {}).get("object.serial")) == serial), None)
+    if start is None:
+        return None, None
+    onward = {}
     for o in dump:
-        if o.get("type") != "PipeWire:Interface:Node":
-            continue
-        info = o.get("info") or {}
-        props = info.get("props") or {}
-        name = str(props.get("node.name") or "")
-        if str(props.get("object.serial")) == serial:
-            nodes.add(o.get("id"))
-        elif (props.get("media.class") == "Audio/Sink" and info.get("state") == "running"
-              and name.startswith(("bluez_output", "alsa_output"))):
-            nodes.add(o.get("id"))
+        if o.get("type") == "PipeWire:Interface:Link":
+            info = o.get("info") or {}
+            onward.setdefault(info.get("output-node-id"), set()).add(info.get("input-node-id"))
+    seen, at = {start}, [start]
+    for _ in range(5):   # a few steps at most: app -> filter -> device
+        step = []
+        for n in at:
+            for m in sorted(x for x in onward.get(n, ()) if x not in seen):
+                seen.add(m)
+                props = (nodes.get(m) or {}).get("props") or {}
+                name = str(props.get("node.name") or "")
+                if props.get("media.class") == "Audio/Sink" and name.startswith(DEVICES):
+                    return m, name
+                step.append(m)
+        at = step
+    return None, None
+
+
+def output_delay(dump, serial):
+    """ms the output device takes to play what it is handed: the latency PipeWire reports,
+    towards the outputs, on that device's ports (a Bluetooth device's codec and radio: about
+    200 ms) and on the stream's own. No device linked: any that is playing. 0 when it says
+    nothing."""
+    nodes = nodes_of(dump)
+    wanted = {i for i, info in nodes.items() if str((info.get("props") or {}).get("object.serial")) == serial}
+    device, _ = output_device(dump, serial)
+    if device is not None:
+        wanted.add(device)
+    else:
+        for i, info in nodes.items():
+            props = info.get("props") or {}
+            if (props.get("media.class") == "Audio/Sink" and info.get("state") == "running"
+                    and str(props.get("node.name") or "").startswith(DEVICES)):
+                wanted.add(i)
     worst = 0
     for o in dump:
         if o.get("type") != "PipeWire:Interface:Port":
             continue
         info = o.get("info") or {}
-        if (info.get("props") or {}).get("node.id") not in nodes:
+        if (info.get("props") or {}).get("node.id") not in wanted:
             continue
         for lat in (info.get("params") or {}).get("Latency") or []:
             if str(lat.get("direction")).lower() == "input":   # towards the outputs
@@ -155,17 +188,20 @@ def samples_start(head):
     return None
 
 
-def listen(serial):
-    """Tap the stream until it goes away. Says on / off as it changes; leaves it off."""
-    rec = subprocess.Popen(
-        ["pw-record", "--target", serial, "--format", "s16", "--rate", "8000", "--channels", "1",
-         "--latency", "10ms",
-         # only this stream, ever: no other source when it goes (the microphone), gone when it is gone
+def record(target, extra=""):
+    return subprocess.Popen(
+        ["pw-record", "--target", target, "--format", "s16", "--rate", "8000", "--channels", "1", "--latency", "10ms",
+         # only this node, ever: no other source when it goes (the microphone), gone when it is gone
          "-P", '{ node.name = "rice-heard" media.name = "rice-heard" node.dont-fallback = true '
-               'node.dont-reconnect = true }',
+               'node.dont-reconnect = true %s}' % extra,
          "-"],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, preexec_fn=die_with_parent)
-    on, quiet_since, pieces = None, None, 0
+
+
+def listen(rec, changed, each=None):
+    """Read a tap until it ends: changed(True / False) as its sound starts and stops (False first
+    when it starts silent), each() after every piece."""
+    on, quiet_since = None, None
     head, odd, order = b"", b"", ">"   # the file header so far; half a sample left over; byte order
     try:
         while True:
@@ -190,20 +226,113 @@ def listen(serial):
                 quiet_since = None
                 if on is not True:
                     on = True
-                    say("on")
+                    changed(True)
             else:
                 quiet_since = quiet_since or now
-                if on is not False and now - quiet_since > QUIET_FOR:   # also the first word: silent
+                if on is not False and now - quiet_since > QUIET_FOR:
                     on = False
-                    say("off")
-            pieces += 1
-            if pieces % 200 == 0 and os.getppid() != PARENT:   # about once a second: the shell is gone
-                sys.exit(0)
+                    changed(False)
+            if each:
+                each()
     finally:
         rec.kill()
         rec.wait()
-    if on:
-        say("off")
+    return on is not None   # False: it ended before anything could be told from it
+
+
+class Heard:
+    """The two taps put together: what is said, and when."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.app_on = False      # the app's stream has sound
+        self.app_since = 0.0     # ...since (monotonic)
+        self.out_alive = False   # the device is being listened to
+        self.out_on = False      # ...and has sound
+        self.out_since = 0.0     # ...since
+        self.deaf = False        # the device stayed silent under the app's sound: not telling
+        self.said = None
+
+    def tell(self):
+        with self.lock:
+            now = time.monotonic()
+            if self.out_on:
+                self.deaf = False
+            if not self.app_on:
+                heard = False
+            elif not self.out_alive or self.deaf:
+                heard = True
+            elif self.out_on:
+                # its sound started with the app's (30 ms for the two taps' own timing), or
+                # was there first and has outlasted any tail
+                heard = self.out_since >= self.app_since - 0.03 or now - self.app_since > SAME_SOUND
+            elif now - self.app_since > DEAF_AFTER:
+                self.deaf = heard = True
+            else:
+                heard = False   # the app plays, the sound is still on its way through
+            if heard == self.said:
+                return
+            self.said = heard
+        say("on" if heard else "off")
+
+    def app(self, on):
+        with self.lock:
+            self.app_on = on
+            if on:
+                self.app_since = time.monotonic()
+        self.tell()
+
+    def out(self, on, alive=True):
+        with self.lock:
+            if on and not self.out_on:
+                self.out_since = time.monotonic()
+            self.out_on, self.out_alive = on, alive
+        self.tell()
+
+
+class OutTap(threading.Thread):
+    """Listens to the output device beside the app's stream; follows it to another device."""
+
+    def __init__(self, heard, target):
+        super().__init__(daemon=True)
+        # `target`, not `name`: a Thread has a name of its own, and turns None into "None"
+        self.heard, self.target, self.rec, self.done = heard, target, None, threading.Event()
+
+    def run(self):
+        while not self.done.is_set():
+            target = self.target
+            if not target:
+                self.done.wait(1)
+                continue
+            self.rec = record(target, "stream.capture.sink = true ")
+            listen(self.rec, lambda on: self.heard.out(on))
+            self.heard.out(False, alive=False)
+            self.done.wait(1)
+
+    def retarget(self, target):
+        if target != self.target:
+            self.target = target
+            if self.rec:
+                self.rec.kill()
+
+    def stop(self):
+        self.done.set()
+        if self.rec:
+            self.rec.kill()
+
+
+def watch(serial, said, tap, done):
+    """Beside the taps: say the delay again when it changes, and follow the app to another
+    output device (looked at every 15 s)."""
+    while not done.wait(15):
+        dump = graph()
+        if not dump:
+            continue
+        now = output_delay(dump, serial)
+        if now != said:
+            said = now
+            say("delay %d" % now)
+        tap.retarget(output_device(dump, serial)[1])
 
 
 def main():
@@ -226,17 +355,22 @@ def main():
         missing = 0
         delay = output_delay(dump, serial)
         say("delay %d" % delay)
-        began = time.monotonic()
+        heard = Heard()
+        tap = OutTap(heard, output_device(dump, serial)[1])
         done = threading.Event()
-        threading.Thread(target=watch_delay, args=(serial, delay, done), daemon=True).start()
+        tap.start()
+        threading.Thread(target=watch, args=(serial, delay, tap, done), daemon=True).start()
+        began = time.monotonic()
         try:
-            listen(serial)
+            told = listen(record(serial), heard.app, heard.tell)
         finally:
             done.set()
+            tap.stop()
+        heard.app(False)
         # The tap ended at once, three times running: it can't be listened to (pw-record failing,
         # or writing something this can't read). Say so, and try only now and then, rather than
         # tell the shell "off" several times a second.
-        short = short + 1 if time.monotonic() - began < 1 else 0
+        short = short + 1 if (not told or time.monotonic() - began < 1) else 0
         if short >= 3:
             say("none")
             time.sleep(5)
