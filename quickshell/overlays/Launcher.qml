@@ -341,9 +341,11 @@ Scope {
         target: "launcher"
         function toggle(): void { root.toggle() }
         // open straight in one mode (apps, run, calc, emoji, clip, power), as the demo's deck and power button do
+        // pressed again while it shows that mode (SUPER+V twice), it closes, as toggle does
         function open(mode: string): void {
             const m = root.modes.find(x => x[0] === mode)
-            root.show(m ? m[1] : "")
+            if (win.open && m && root.mode[0] === m[0]) root.hide()
+            else root.show(m ? m[1] : "")
         }
     }
 
@@ -508,18 +510,18 @@ Scope {
                     // and the note on what the last action did
                     Text {
                         id: clipTool
-                        visible: root.mode[0] === "clip"
+                        // with nothing to clear only a note shows (the "done" after clearing)
+                        visible: root.mode[0] === "clip" && (clips.clips.length > 0 || clips.note !== "")
                         anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
                         text: clips.armed ? "sure?"
                             : clips.note || "clear all"
                         font { family: Theme.fontFamily; pixelSize: 11 }
-                        color: clips.armed ? Theme.crit : clips.note ? Theme.dim
-                            : !clips.clips.length ? Ui.alpha(Theme.dim, 0.5) : clearArea.containsMouse ? Theme.fg : Theme.dim
+                        color: clips.armed ? Theme.crit : !clips.note && clearArea.containsMouse ? Theme.fg : Theme.dim
                         MouseArea {
                             id: clearArea
                             anchors { fill: parent; margins: -6 }
                             hoverEnabled: true
-                            cursorShape: clips.clips.length ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            cursorShape: Qt.PointingHandCursor
                             onClicked: clips.clearAll()
                         }
                     }
