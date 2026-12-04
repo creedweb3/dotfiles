@@ -19,6 +19,10 @@
 #   stalling  a stall it came out of that lasted 2 s or more, or 3 stalls of 1-2 s within 2
 #             minutes. The shell measures its stalls itself (a heartbeat that came late, exact
 #             however short), so none is missed between two looks; each goes in the history
+#   lagging   responding, but in fits: 8 hitches (beats 0.25 s or more late, the stutter you see
+#             typing in the launcher or in a disc that stops and starts) within a minute, together
+#             stuck 3 s or more. The shell measures these itself, like its stalls; a minute's count
+#             goes in the history line ("lag 3/1.2s")
 #   busy      responding, but working with nothing happening: over 12% of a core for a whole
 #             minute with nothing playing (30% while music or a video plays: the music box's
 #             equaliser and scrolling title use some), or over 1500 MB of memory (a fresh shell
@@ -37,7 +41,8 @@
 # are kept in ~/.cache/rice/barwatch/ (the newest 5), so the bug behind it can be found; history
 # there has one line a minute plus one per stall.
 #
-# Test knobs (environment): RICE_BARWATCH_BIG (ms, 2000), RICE_BARWATCH_STALLS (3), RICE_BARWATCH_STALL_WINDOW (s, 120), RICE_BARWATCH_CPU (12),
+# Test knobs (environment): RICE_BARWATCH_BIG (ms, 2000), RICE_BARWATCH_STALLS (3), RICE_BARWATCH_STALL_WINDOW (s, 120),
+# RICE_BARWATCH_LAG_HITCHES (8), RICE_BARWATCH_LAG_MS (3000), RICE_BARWATCH_LAG_WINDOW (s, 60), RICE_BARWATCH_CPU (12),
 # RICE_BARWATCH_CPU_PLAYING (30), RICE_BARWATCH_MEM (MB, 1500), RICE_BARWATCH_MINUTES (5),
 # RICE_BARWATCH_MINUTE (s, 60).
 set -u
@@ -62,6 +67,9 @@ snooze() { read -rt "$1" -u 8 _ 2>/dev/null; true; }
 big_ms=${RICE_BARWATCH_BIG:-2000}   # no response for this long: replaced at once
 stalls_max=${RICE_BARWATCH_STALLS:-3}
 stall_window=${RICE_BARWATCH_STALL_WINDOW:-120}
+lag_hitches=${RICE_BARWATCH_LAG_HITCHES:-8}
+lag_ms=${RICE_BARWATCH_LAG_MS:-3000}
+lag_window=${RICE_BARWATCH_LAG_WINDOW:-60}
 cpu_idle=${RICE_BARWATCH_CPU:-12}
 cpu_playing=${RICE_BARWATCH_CPU_PLAYING:-30}
 mem_max=${RICE_BARWATCH_MEM:-1500}
@@ -72,6 +80,7 @@ beat_every=500   # ms, shell.qml's heartbeat timer
 
 notify() { notify-send -a rice "$@" 2>/dev/null || true; }
 now() { printf '%(%F %T)T' -1; }
+secs() { printf '%d.%d' $(($1 / 1000)) $(( ($1 % 1000) / 100 )); }   # ms -> "1.2"
 note() { printf '%s  %s\n' "$(now)" "$1" >> "$hist"; }
 tick_ms() { local t=${EPOCHREALTIME//[!0-9]/}; ms=$(( t / 1000 )); }   # sets $ms (any locale), no subshell
 bar_pid() { pgrep -xf 'qs -c rice( --no-duplicate)?' | head -1; }   # the shell, not a passing `qs ipc call`
@@ -134,6 +143,8 @@ restart() {  # restart <why> [start]: rice-shell, unless it has been restarted t
     fi
 }
 
+# lagev: one "<time> <hitches> <ms>" per look that found new hitches, the last lag_window seconds
+lagev=() prev_hit=0 prev_lag=0 min_hit=0 min_lag=0 adopt=0
 pid="" grace=0 stalls=() prev_cnt=0 pc_busy=0 busy=0 st=0 last_st=0 next_min=0 last_loop=$EPOCHSECONDS
 sys_load
 while :; do
@@ -160,12 +171,18 @@ while :; do
         shell_ticks; last_st=$st
         continue
     fi
-    # the heartbeat: "<time ms> <stalls so far> <last stall, ms>" (shell.qml)
-    hb=0 cnt=0 lst=0; read -r hb cnt lst < "$beat" 2>/dev/null
-    case "$hb$cnt$lst" in *[!0-9]*|'') hb=0 cnt=0 lst=0 ;; esac
-    # while loading (or waking): take its stall count as it is, so loading never counts
-    if [ "$grace" -gt 0 ]; then grace=$((grace - 1)); prev_cnt=$cnt; continue; fi
-    [ "$cnt" -lt "$prev_cnt" ] && prev_cnt=$cnt   # a shell that started over
+    # the heartbeat: "<time ms> <stalls so far> <last stall, ms> <hitches so far> <hitch time, ms>"
+    # (shell.qml; a shell from before hitches were counted writes only the first three)
+    hb=0 cnt=0 lst=0 hit="" lag=""; read -r hb cnt lst hit lag _ < "$beat" 2>/dev/null
+    if [ -z "$hit" ]; then hit=$prev_hit lag=$prev_lag; [ -n "$lst" ] && adopt=1   # none counted: nothing new
+    elif [ "$adopt" = 1 ]; then prev_hit=$hit prev_lag=$lag adopt=0   # now there are: start from them
+    fi
+    # caught mid-write (empty) or garbled: no beat this second, counts unchanged
+    case "$hb.$cnt.$lst.$hit.$lag" in *[!0-9.]*|.*|*..*|*.) hb=0 cnt=$prev_cnt lst=0 hit=$prev_hit lag=$prev_lag ;; esac
+    # while loading (or waking): take its counts as they are, so loading never counts
+    if [ "$grace" -gt 0 ]; then grace=$((grace - 1)); prev_cnt=$cnt prev_hit=$hit prev_lag=$lag lagev=(); continue; fi
+    [ "$cnt" -lt "$prev_cnt" ] && prev_cnt=$cnt   # a shell that started over (or reloaded its config)
+    [ "$hit" -lt "$prev_hit" ] && prev_hit=$hit prev_lag=$lag
     [ "$loaded" -ge 85 ] && pc_busy=3             # the PC was loaded within the last 3 s
     tick_ms
     late=$(( ms - hb - beat_every ))
@@ -193,6 +210,24 @@ while :; do
             fi
         fi
     fi
+    # ---- lagging: many short hitches, none long enough to count as a stall
+    if [ "$hit" -gt "$prev_hit" ]; then
+        dh=$((hit - prev_hit)) dl=$((lag - prev_lag)); prev_hit=$hit prev_lag=$lag
+        min_hit=$((min_hit + dh)) min_lag=$((min_lag + dl))
+        if [ "$pc_busy" = 0 ]; then
+            keep=() h=$dh l=$dl
+            for e in "${lagev[@]}"; do
+                r=${e#* }
+                [ $((EPOCHSECONDS - ${e%% *})) -lt "$lag_window" ] && { keep+=("$e"); h=$((h + ${r%% *})) l=$((l + ${r#* })); }
+            done
+            lagev=("${keep[@]}" "$EPOCHSECONDS $dh $dl")
+            if [ "$h" -ge "$lag_hitches" ] && [ "$l" -ge "$lag_ms" ]; then
+                lagev=()
+                note "lagging: $h hitches in $lag_window s, stuck $(secs "$l") s in all"
+                restart "lagging ($h hitches in a minute, stuck $(secs "$l") s in all)" && { pid=""; continue; }
+            fi
+        fi
+    fi
     [ "$pc_busy" -gt 0 ] && pc_busy=$((pc_busy - 1))
 
     # ---- once a minute: busy with nothing happening, or too much memory
@@ -216,8 +251,9 @@ while :; do
     else
         busy=0; state="ok"
     fi
-    printf '%s  cpu %3s%%  mem %4s MB  PC %3s%%  %-10s players [%s] pop-ups [%s]\n' \
-        "$(now)" "$cpu" "$mem" "$loaded" "$state" "$players" "$popups" >> "$hist"
+    printf '%s  cpu %3s%%  mem %4s MB  PC %3s%%  lag %8s  %-10s players [%s] pop-ups [%s]\n' \
+        "$(now)" "$cpu" "$mem" "$loaded" "$min_hit/$(secs "$min_lag")s" "$state" "$players" "$popups" >> "$hist"
+    min_hit=0 min_lag=0
     if [ "$(wc -l < "$hist")" -gt 2500 ]; then   # about the last day
         tail -n 1800 "$hist" > "$hist.tmp" && mv -f "$hist.tmp" "$hist"
     fi
