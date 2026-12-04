@@ -10,8 +10,9 @@
 #   palette-pick changed               the apps that read them reload
 #   root-owned parts or package lists  what to run is printed (they need sudo, so nothing is done
 #   changed                            behind your back)
-#   kitty/, hypridle.conf, udiskie/,   kitty reloads, the idle timers / automount restart, btop's
-#   btop/, presets' wallpapers,        settings merge, new wallpapers are copied, an unedited
+#   kitty/, hypridle.conf, udiskie/,   kitty reloads, the idle timers / automount / screen sharing
+#   xdph.conf, btop/, presets'         restart, btop's settings merge, new wallpapers are copied, an
+#   wallpapers,                        unedited
 #   rice/deck.conf, packages dropped   deck.conf follows the rice, dropped packages are named
 #   every pull                         every link in links.conf is checked and made (the same
 #                                      list install.sh links: all configs and commands, new ones
@@ -111,6 +112,10 @@ fi
 # automount picks up a changed config only when it restarts
 if has '^udiskie/config\.yml$' && systemctl --user -q is-active udiskie.service 2>/dev/null; then
     systemctl --user restart udiskie.service && say "pendrive automount restarted with its new settings"
+fi
+# screen sharing reads xdph.conf only when the portal starts (a share in progress stops)
+if has '^hypr/xdph\.conf$' && systemctl --user -q is-active xdg-desktop-portal-hyprland.service 2>/dev/null; then
+    systemctl --user restart xdg-desktop-portal-hyprland.service && say "screen sharing restarted with its new settings"
 fi
 # btop: the rice's settings (btop/rice.conf) go into btop.conf key by key, the rest of it kept
 btop="$HOME/.config/btop/btop.conf"

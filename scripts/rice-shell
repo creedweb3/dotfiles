@@ -5,9 +5,29 @@
 #         up to 900 -> 100%, 1200 (1080p) -> 125%, 1600 (1440p) -> 150%, above -> 175%
 # Usage: rice-shell            start it (Hyprland runs this at login)
 #        rice-shell --restart  stop the running shell first (the settings page runs this)
+#        rice-shell --scale    print the scale and exit (the screen-share picker, rice-sharepick,
+#                              opens at the same size)
 set -u
 
 prefs="$HOME/.config/rice/prefs.json"
+
+ui_scale() {
+    local pick h
+    pick=$(jq -r '.uiscale // "auto"' "$prefs" 2>/dev/null)
+    case "$pick" in
+        100 | 125 | 150 | 175 | 200) awk -v p="$pick" 'BEGIN { print p / 100 }' ;;
+        *)
+            # logical height = pixels / monitor scale (a HiDPI screen Hyprland already scales stays at 100%)
+            h=$(hyprctl monitors -j 2>/dev/null | jq -r '[.[] | select(.focused)][0] // .[0] | .height / .scale' 2>/dev/null)
+            awk -v h="${h:-1080}" 'BEGIN { print (h <= 900 ? 1 : h <= 1200 ? 1.25 : h <= 1600 ? 1.5 : 1.75) }'
+            ;;
+    esac
+}
+
+if [ "${1:-}" = --scale ]; then
+    ui_scale
+    exit 0
+fi
 
 if [ "${1:-}" = --restart ]; then
     # tells rice-barwatch this exit is a restart, not a crash: it waits for the new shell
@@ -30,15 +50,7 @@ for _ in $(seq 100); do
     sleep 0.1
 done
 
-pick=$(jq -r '.uiscale // "auto"' "$prefs" 2>/dev/null)
-case "$pick" in
-    100 | 125 | 150 | 175 | 200) scale=$(awk -v p="$pick" 'BEGIN { print p / 100 }') ;;
-    *)
-        # logical height = pixels / monitor scale (a HiDPI screen Hyprland already scales stays at 100%)
-        h=$(hyprctl monitors -j 2>/dev/null | jq -r '[.[] | select(.focused)][0] // .[0] | .height / .scale' 2>/dev/null)
-        scale=$(awk -v h="${h:-1080}" 'BEGIN { print (h <= 900 ? 1 : h <= 1200 ? 1.25 : h <= 1600 ? 1.5 : 1.75) }')
-        ;;
-esac
+scale=$(ui_scale)
 
 # --no-duplicate: a second start (the watchdog and a restart at the same moment) quits at once
 QT_SCALE_FACTOR="$scale" exec setsid -f qs -c rice --no-duplicate >/dev/null 2>&1

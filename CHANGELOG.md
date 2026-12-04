@@ -9,6 +9,13 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- Screen sharing (Discord Go Live, a browser, OBS) opens the rice's own picker in place of the
+  stock list of names. It shows a live thumbnail of each monitor, window and workspace, plus a
+  region you draw. Click to pick, double click or Enter to share, Esc to cancel. "Remember this
+  choice" starts ticked, so Discord's second ask for the same Go Live doesn't open it again.
+
 ### Fixed
 
 - The cursor was hard to find over white web pages and documents, since it is see-through white
