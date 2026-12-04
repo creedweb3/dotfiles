@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""rice-heard: say when an app's sound starts and stops (for the shell's music box and pop-ups).
+
+  rice-heard <hint>...     hints name the app: its player's name, desktop entry, D-Bus name
+                           ("Tidal Hi-Fi", "tidal-hifi", ...); matched loosely against the app's
+                           PipeWire playback stream (letters and digits only, either containing
+                           the other)
+
+Prints one line per change, at once:
+  delay N  the sound is heard about N ms after it leaves the app: what PipeWire reports for
+           the outputs behind the app's stream (a Bluetooth speaker: 150-250 ms; wired: next to
+           nothing). Said before anything else each time the app's stream is found, and again
+           when it changes (looked at every 15 s: another output was picked).
+  on       sound is coming out of the app's stream
+  off      it is silent (60 ms with nothing), or its stream is gone
+  none     no playback stream of the app was found (looked for again: at first 10 times a
+           second, a player may open a new stream for each song, then every 5 s)
+
+Why: a music player names its next song a moment before or after that song is heard (tidal-hifi on
+a skip: 0.3 to 1.4 s before; at the end of a song: 0.5 s after). The shell shows a new song when
+it is heard, so it listens here (common/Sys.qml). A program of its own, started by the shell only
+while music plays: whatever happens to it, the shell carries on (it then shows a song when its
+cover is in).
+
+How: `pw-record` taps the app's own stream (not the speakers: other sounds don't count, and it is
+taken before the volume, so a low volume still reads), 8 kHz mono, with its file header (on a
+pipe: Sun AU, big-endian samples): that way it hands on every 5-10 ms piece as it comes (its
+--raw output goes through a 4096-byte buffer: a quarter of a second at this rate, so sound and
+silence were seen up to that late, and a short silence not at all). It never falls back to another source (the microphone) and never plays or keeps
+anything: each piece is looked at for its loudest sample and dropped. It ends with the shell
+(and `pw-record` with it).
+"""
+import ctypes
+import json
+import os
+import re
+import signal
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+LOUD = 24          # of 32768: about -63 dB; digital silence is 0, the quietest fade-in a few dozen
+QUIET_FOR = 0.06   # s without a loud sample before it counts as off (not a gap between two beats)
+PARENT = os.getppid()
+
+
+def key(s):
+    return re.sub(r"[^a-z0-9]", "", str(s or "").lower())
+
+
+SAYING = threading.Lock()
+
+
+def say(word):
+    try:
+        with SAYING:
+            sys.stdout.write(word + "\n")
+            sys.stdout.flush()
+    except (BrokenPipeError, OSError):   # the shell is gone
+        os._exit(0)
+
+
+def watch_delay(serial, said, done):
+    """Beside listen(): say the delay again when it changes (another output was picked)."""
+    while not done.wait(15):
+        now = output_delay(graph(), serial)
+        if now != said:
+            said = now
+            say("delay %d" % now)
+
+
+def die_with_parent():
+    """In the child (pw-record): end when this program does, however it ends."""
+    try:
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGTERM)   # PR_SET_PDEATHSIG
+    except OSError:
+        pass
+
+
+def graph():
+    try:
+        return json.loads(subprocess.run(["pw-dump"], capture_output=True, timeout=5).stdout or b"[]")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+
+
+def find_stream(dump, hints):
+    """The serial of the app's playback stream (a running one first), or None."""
+    best = None
+    for o in dump:
+        if o.get("type") != "PipeWire:Interface:Node":
+            continue
+        info = o.get("info") or {}
+        props = info.get("props") or {}
+        if props.get("media.class") != "Stream/Output/Audio":
+            continue
+        names = [key(props.get(k)) for k in ("application.name", "application.process.binary", "node.name")]
+        if not any(len(n) >= 3 and (n in h or h in n) for n in names for h in hints):
+            continue
+        serial = props.get("object.serial")
+        if serial is None:
+            continue
+        if info.get("state") == "running":
+            return str(serial)
+        best = best or str(serial)
+    return best
+
+
+def output_delay(dump, serial):
+    """ms from the app's stream to the ear: the largest latency PipeWire reports, towards the
+    outputs, on the stream's own ports (what it has gathered from everything behind them: not
+    always filled in, with openTHX in between) and on the ports of the output devices that are
+    playing (a Bluetooth speaker's codec and radio: about 200 ms). 0 when it says nothing."""
+    nodes = set()
+    for o in dump:
+        if o.get("type") != "PipeWire:Interface:Node":
+            continue
+        info = o.get("info") or {}
+        props = info.get("props") or {}
+        name = str(props.get("node.name") or "")
+        if str(props.get("object.serial")) == serial:
+            nodes.add(o.get("id"))
+        elif (props.get("media.class") == "Audio/Sink" and info.get("state") == "running"
+              and name.startswith(("bluez_output", "alsa_output"))):
+            nodes.add(o.get("id"))
+    worst = 0
+    for o in dump:
+        if o.get("type") != "PipeWire:Interface:Port":
+            continue
+        info = o.get("info") or {}
+        if (info.get("props") or {}).get("node.id") not in nodes:
+            continue
+        for lat in (info.get("params") or {}).get("Latency") or []:
+            if str(lat.get("direction")).lower() == "input":   # towards the outputs
+                try:
+                    worst = max(worst, int(lat.get("maxNs") or 0))
+                except (TypeError, ValueError):
+                    pass
+    return min(600, worst // 1000000)
+
+
+def samples_start(head):
+    """Where the samples begin in a file header (AU, as pw-record writes to a pipe, or WAV), or
+    None while too little of it has come (or it is neither)."""
+    if head[:4] == b".snd":
+        if len(head) < 8:
+            return None
+        size = int.from_bytes(head[4:8], "big")   # the header's own length
+        return size if 24 <= size <= len(head) else None
+    if head[:4] == b"RIFF":
+        at = head.find(b"data")
+        return at + 8 if at >= 0 and len(head) >= at + 8 else None
+    return None
+
+
+def listen(serial):
+    """Tap the stream until it goes away. Says on / off as it changes; leaves it off."""
+    rec = subprocess.Popen(
+        ["pw-record", "--target", serial, "--format", "s16", "--rate", "8000", "--channels", "1",
+         "--latency", "10ms",
+         # only this stream, ever: no other source when it goes (the microphone), gone when it is gone
+         "-P", '{ node.name = "rice-heard" media.name = "rice-heard" node.dont-fallback = true '
+               'node.dont-reconnect = true }',
+         "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, preexec_fn=die_with_parent)
+    on, quiet_since, pieces = None, None, 0
+    head, odd, order = b"", b"", ">"   # the file header so far; half a sample left over; byte order
+    try:
+        while True:
+            piece = rec.stdout.read1(4096)
+            if not piece:
+                break
+            if head is not None:   # the header first: where the samples start, and their byte order
+                head += piece
+                start = samples_start(head)
+                if start is None:
+                    if len(head) > 4096:
+                        break      # neither AU nor WAV
+                    continue
+                order = ">" if head[:4] == b".snd" else "<"
+                piece, head = head[start:], None
+            piece = odd + piece
+            n = len(piece) // 2
+            odd = piece[n * 2:]
+            loud = n and max(map(abs, struct.unpack("%s%dh" % (order, n), piece[:n * 2]))) > LOUD
+            now = time.monotonic()
+            if loud:
+                quiet_since = None
+                if on is not True:
+                    on = True
+                    say("on")
+            else:
+                quiet_since = quiet_since or now
+                if on is not False and now - quiet_since > QUIET_FOR:   # also the first word: silent
+                    on = False
+                    say("off")
+            pieces += 1
+            if pieces % 200 == 0 and os.getppid() != PARENT:   # about once a second: the shell is gone
+                sys.exit(0)
+    finally:
+        rec.kill()
+        rec.wait()
+    if on:
+        say("off")
+
+
+def main():
+    hints = [k for k in (key(a) for a in sys.argv[1:]) if len(k) >= 3]
+    if not hints:
+        sys.exit("usage: rice-heard <app name>...")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # stopped by the shell: tidy up (pw-record)
+    missing = short = 0
+    while True:
+        if os.getppid() != PARENT:
+            sys.exit(0)
+        dump = graph()
+        serial = find_stream(dump, hints)
+        if serial is None:
+            if missing == 0:
+                say("none")
+            missing += 1
+            time.sleep(0.1 if missing <= 20 else 5)   # a new song's stream comes within a second or two
+            continue
+        missing = 0
+        delay = output_delay(dump, serial)
+        say("delay %d" % delay)
+        began = time.monotonic()
+        done = threading.Event()
+        threading.Thread(target=watch_delay, args=(serial, delay, done), daemon=True).start()
+        try:
+            listen(serial)
+        finally:
+            done.set()
+        # The tap ended at once, three times running: it can't be listened to (pw-record failing,
+        # or writing something this can't read). Say so, and try only now and then, rather than
+        # tell the shell "off" several times a second.
+        short = short + 1 if time.monotonic() - began < 1 else 0
+        if short >= 3:
+            say("none")
+            time.sleep(5)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

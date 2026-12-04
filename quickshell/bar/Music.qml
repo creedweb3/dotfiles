@@ -11,22 +11,28 @@ Box {
 
     readonly property var player: Sys.player
     readonly property bool playing: player !== null && player.isPlaying
-    readonly property bool idle: Sys.idle || Sys.title === ""
-    readonly property string liveTitle: player ? [Sys.title, player.trackArtist].filter(s => s).join(" - ") || player.identity : ""
-    readonly property string lastTitle: [Sys.lastTitle, Sys.lastArtist].filter(s => s).join(" - ")
-    readonly property string title: Sys.starting ? "Starting " + Sys.musicName + "…" : idle ? lastTitle || "nothing played yet" : settledTitle
-
-    // Players send a new track's artist and title as separate updates (tidal-hifi sets the artist
-    // a moment before the title), so for a split second the bar read "old title - new artist".
-    // The shown title follows liveTitle only once it has stopped changing for a short while.
-    property string settledTitle: ""
-    Component.onCompleted: settledTitle = liveTitle
-    onLiveTitleChanged: settle.restart()
-    Timer {
-        id: settle
-        interval: 250
-        onTriggered: root.settledTitle = root.liveTitle
+    // for the scrolling title: a pause shorter than 2 s (a skip loading the next song) keeps it
+    // going, or it snapped back to the old title's start for a moment, a second change
+    property bool scrolling: playing
+    onPlayingChanged: {
+        if (playing) {
+            stillTimer.stop();
+            scrolling = true;
+        } else {
+            stillTimer.restart();
+        }
     }
+    Timer {
+        id: stillTimer
+        interval: 2000
+        onTriggered: root.scrolling = root.playing
+    }
+    // the track as Sys holds it (heldTitle...): a new track's title and artist change together,
+    // with its cover in the pop-ups, once all of them have arrived
+    readonly property bool idle: Sys.idle || Sys.heldTitle === ""
+    readonly property string liveTitle: player ? [Sys.heldTitle, Sys.heldArtist].filter(s => s).join(" - ") || player.identity : ""
+    readonly property string lastTitle: [Sys.lastTitle, Sys.lastArtist].filter(s => s).join(" - ")
+    readonly property string title: Sys.starting ? "Starting " + Sys.musicName + "…" : idle ? lastTitle || "nothing played yet" : liveTitle
 
     // false while the bar is slid away (auto-hide, Bar.qml): nothing moves where no one sees it
     property bool shown: true
@@ -58,7 +64,7 @@ Box {
         readonly property real titleWidth: probe.implicitWidth
         // scrolls only while music plays: each step redraws the bar (about 1.5% of a core), so a
         // paused or last-played title stays still, cut off with "…"
-        readonly property bool loop: titleWidth > width && root.playing
+        readonly property bool loop: titleWidth > width && root.scrolling
         readonly property real gap: Theme.snap(2.5 * Theme.fontSize)
         readonly property real fadeL: loop ? 16 : 0
         readonly property real fadeR: loop ? 20 : 0
@@ -72,6 +78,13 @@ Box {
             return Math.round((fx + offset) * s) / s - fx
         }
         onLoopChanged: offset = 0
+        // a new song's title starts from its first letter, not where the last one had scrolled to
+        Connections {
+            target: root
+            function onTitleChanged() {
+                view.offset = 0;
+            }
+        }
 
         Label {
             id: probe
@@ -226,9 +239,49 @@ Box {
             Sys.playPause();
             return;
         }
-        // the mini player opens under this box, exactly as wide and in line with it
-        Popup.playerX = root.mapToItem(null, 0, 0).x + Theme.barSide;
-        Popup.playerWidth = root.width;
+        togglePlayer();
+    }
+    function togglePlayer() {
+        placePlayer();
         Popup.toggle("player");
+        placing = Popup.mode === "player";
+    }
+    // The mini player opens under this box, exactly as wide and in line with it, and stays so
+    // while it is open: the box moves and resizes when a box beside it does (the clock widens by
+    // its unread badge when a notification comes, a song's included) or the gaps change, and a
+    // mini player placed once, on the click, was left wider than the box and out of line with it.
+    property bool placing: false   // this bar's box opened it
+    function placePlayer() {
+        // Where the bar's window starts on the screen: its margin is a whole number of logical
+        // pixels (Bar.qml: floor(barSide)), which lands on a whole screen pixel only rounded
+        // down. Adding barSide itself put the mini player 1px right of the box at 125%.
+        const barLeft = Math.floor(Math.floor(Theme.barSide) * Theme.uiScale) / Theme.uiScale;
+        Popup.playerX = root.mapToItem(null, 0, 0).x + barLeft;
+        Popup.playerWidth = root.width;
+    }
+    onXChanged: if (placing) placePlayer()
+    onWidthChanged: if (placing) placePlayer()
+    // The box also moves on the screen with nothing of its own changing: the outer gap moves the
+    // bar's whole window (Settings > Windows), and x here is the place within that window.
+    Connections {
+        target: Theme
+        function onBarSideChanged() {
+            if (root.placing)
+                Qt.callLater(root.placePlayer);
+        }
+    }
+    // ...and for whatever else moves it: looked at 4 times a second while the mini player is open
+    Timer {
+        running: root.placing
+        interval: 250
+        repeat: true
+        onTriggered: root.placePlayer()
+    }
+    Connections {
+        target: Popup
+        function onModeChanged() {
+            if (Popup.mode !== "player")
+                root.placing = false;
+        }
     }
 }

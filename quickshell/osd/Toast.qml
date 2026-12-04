@@ -86,6 +86,7 @@ Rectangle {
             width: 44
             height: 44
             source: root.music ? root.pic : ""
+            instant: true   // the picture with the title, not after it
             vinyl: Prefs.mstyle === "vinyl"
             spinning: root.music && Sys.player !== null && Sys.player.isPlaying
         }

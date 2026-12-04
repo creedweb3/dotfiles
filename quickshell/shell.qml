@@ -12,7 +12,7 @@ import "sysmon"
 // The rice's desktop shell (Quickshell). Installed to ~/.config/quickshell/rice and
 // started by Hyprland with `qs -c rice`.
 //   bar/       top bar, one per screen
-//   panel/     quick panel and mini player       ipc: panel toggle
+//   panel/     quick panel and mini player       ipc: panel toggle|player|media|thx|close
 //              notification centre, sound / Bluetooth / Wi-Fi pop-ups (SideHost)
 //   osd/       volume / mic / brightness pill, notification toasts
 //              (the notification daemon is common/Notifs.qml)  ipc: notifs toggleDnd|clear

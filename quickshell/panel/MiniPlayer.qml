@@ -10,7 +10,7 @@ Rectangle {
     id: root
 
     readonly property var player: Sys.player
-    readonly property real length: player && player.lengthSupported ? player.length : 0
+    readonly property real length: Sys.shownLength   // steady around a new track (Sys)
     readonly property bool poster: Prefs.mstyle === "poster"
 
     width: Popup.playerWidth   // as wide as the bar's music box it opens under
@@ -89,9 +89,9 @@ Rectangle {
             visible: root.length > 0
             from: 0
             to: root.length
-            value: root.player ? root.player.position : 0
+            value: Sys.shownPosition   // with the shown track (Sys)
             enabled: root.player !== null && root.player.canSeek
-            onMoved: v => root.player.position = v
+            onMoved: v => Sys.seek(v)
         }
         MediaControls {
             anchors.horizontalCenter: parent.horizontalCenter

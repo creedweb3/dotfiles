@@ -14,7 +14,7 @@ Column {
     id: root
 
     readonly property var player: Sys.player
-    readonly property real length: player && player.lengthSupported ? player.length : 0
+    readonly property real length: Sys.shownLength   // steady around a new track (Sys)
     readonly property string style: Prefs.mstyle
 
     spacing: Theme.cardGap   // global spacing (Theme)
@@ -78,7 +78,7 @@ Column {
             Label {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: Sys.idle ? Sys.shownArtist || "start music in any player" : Sys.title ? [root.player.trackArtist, root.player.identity].filter(s => s).join("  ·  ") : (root.player.identity || "player") + " is open"
+                text: Sys.idle ? Sys.shownArtist || "start music in any player" : Sys.heldTitle ? [Sys.heldArtist, root.player.identity].filter(s => s).join("  ·  ") : (root.player.identity || "player") + " is open"
                 color: Theme.dim
                 elide: Text.ElideRight
             }
@@ -119,7 +119,7 @@ Column {
                 }
                 Label {
                     width: parent.width
-                    text: Sys.idle ? Sys.shownArtist || "start music in any player" : root.player.trackArtist
+                    text: Sys.idle ? Sys.shownArtist || "start music in any player" : Sys.heldArtist
                     color: Theme.dim
                     elide: Text.ElideRight
                 }
@@ -154,15 +154,15 @@ Column {
                 from: 0
                 to: root.length
                 step: 5
-                value: root.player ? root.player.position : 0
+                value: Sys.shownPosition   // with the shown track (Sys)
                 enabled: root.player !== null && root.player.canSeek
-                onMoved: v => root.player.position = v
+                onMoved: v => Sys.seek(v)
             }
             Item {
                 width: parent.width
                 height: 16
                 Label {
-                    text: Sys.fmtTime(root.player ? root.player.position : 0)
+                    text: Sys.fmtTime(Sys.shownPosition)
                     color: Theme.dim
                     font.pixelSize: Theme.smallSize
                 }
