@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# The screen-share picker: the window that opens when Discord (Vesktop), a browser or OBS asks to
+# share the screen. It shows live thumbnails of each monitor, window and workspace, and can draw a
+# region (slurp). The look is the rice's: quickshell/sharepick.qml.
+#
+# xdg-desktop-portal-hyprland runs it in place of hyprland-share-picker (hypr/xdph.conf:
+# screencopy:custom_picker_binary) and waits for it. What can be shared comes in
+# XDPH_OUTPUT_SHARING_LIST, XDPH_WINDOW_SHARING_LIST and XDPH_WORKSPACE_SHARING_LIST_V3, and
+# --allow-token when allow_token_by_default is on (the "remember this choice" box starts ticked).
+# The choice goes to stdout as xdph reads it, e.g. "[SELECTION]r/screen:DP-1" (r: remember it, so
+# the app's second ask is answered without the picker); nothing and exit 1 when cancelled.
+# Log of the last run: $XDG_RUNTIME_DIR/rice-sharepick.log
+set -u
+
+run="${XDG_RUNTIME_DIR:-/tmp}"
+qml="$HOME/.config/quickshell/rice/sharepick.qml"
+token=0
+for a in "$@"; do
+    [ "$a" = --allow-token ] && token=1
+done
+
+out=$(mktemp "$run/rice-sharepick.XXXXXX") || exit 1
+trap 'rm -f "$out"' EXIT
+
+# the shell's ui size (Settings > Bar), so the picker matches the bar and panels
+scale=$("$HOME/.local/bin/rice-shell" --scale 2>/dev/null)
+case "$scale" in '' | *[!0-9.]*) scale=1 ;; esac
+
+# The app (and the portal) wait for the answer, so a picker that never closes would hang them:
+# after 10 minutes it is cancelled.
+RICE_SHAREPICK_OUT="$out" RICE_SHAREPICK_TOKEN="$token" QT_SCALE_FACTOR="$scale" QT_QPA_PLATFORM=wayland \
+    timeout 600 qs -p "$qml" >"$run/rice-sharepick.log" 2>&1
+
+sel=$(head -n 1 "$out")
+case "$sel" in
+    '[SELECTION]'*/*) printf '%s\n' "$sel" ;;
+    *) exit 1 ;;
+esac
