@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-04
+
 ### Fixed
 
 - After updating to 1.6.0 and installing `xdg-desktop-portal-kde`, file pickers stayed GTK's
