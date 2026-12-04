@@ -17,6 +17,15 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
   sooner. With ufw on, it opens qBittorrent's port (21480) and lets in the router's UPnP replies,
   so qBittorrent opens the port on the router by itself and peers can connect in.
 
+### Fixed
+
+- The media disc and vinyl no longer stop turning whenever the shell is busy for a moment: they
+  turn on the render thread now.
+- The bar's watchdog (`rice-barwatch`) also restarts a shell that lags: 8 hitches of 0.25 s or
+  more within a minute, stuck 3 s in all. Before, only stalls of 1 s or more counted, so a
+  stuttering launcher was left alone. Each minute's hitches go in its history. A heartbeat read
+  while it was being written no longer counts old stalls again.
+
 ## [1.6.1] - 2026-12-04
 
 ### Fixed

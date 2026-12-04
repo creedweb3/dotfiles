@@ -21,10 +21,12 @@ import "sysmon"
 //   common/    theme (palette.json), system state, icons
 ShellRoot {
     // Heartbeat for scripts/rice-barwatch, written twice a second to a file in memory:
-    // "<time ms> <stalls so far> <length of the last stall, ms>". A shell that is frozen can't
-    // write it, so its age is how long the shell (and the launcher typing into it) has been unable
-    // to respond; a stall it came out of shows as a beat that came late, which it measures itself
-    // (exact, however short) and counts: 1 s or more late is a stall. No redraw, ~nothing to run.
+    // "<time ms> <stalls so far> <length of the last stall, ms> <hitches so far> <hitch time so
+    // far, ms>". A shell that is frozen can't write it, so its age is how long the shell (and the
+    // launcher typing into it) has been unable to respond; a stall it came out of shows as a beat
+    // that came late, which it measures itself (exact, however short) and counts: 1 s or more late
+    // is a stall, 0.25 s or more a hitch (lag you see: the launcher stutters; anything the shell
+    // does on purpose takes 44 ms at most). No redraw, ~nothing to run.
     FileView {
         id: heartbeat
         path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/rice-shell.heartbeat"
@@ -38,6 +40,8 @@ ShellRoot {
         property real last: 0
         property int stalls: 0
         property int lastStall: 0
+        property int hitches: 0
+        property real hitchMs: 0
         onTriggered: {
             const now = Date.now()
             const late = last > 0 ? now - last - interval : 0
@@ -45,8 +49,12 @@ ShellRoot {
                 stalls++
                 lastStall = late
             }
+            if (late >= 250) {
+                hitches++
+                hitchMs += late
+            }
             last = now
-            heartbeat.setText(now + " " + stalls + " " + lastStall)
+            heartbeat.setText(now + " " + stalls + " " + lastStall + " " + hitches + " " + Math.round(hitchMs))
         }
     }
 
