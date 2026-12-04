@@ -58,7 +58,10 @@ Rectangle {
         height: d
         anchors.centerIn: parent
 
-        RotationAnimation on rotation {
+        // An Animator: it turns on the render thread, so the disc keeps going when the shell's
+        // main thread is busy for a moment (a RotationAnimation stopped with every such hitch).
+        // Stopped, it writes its angle back, so the next turn starts where this one stopped.
+        RotationAnimator on rotation {
             // only while the panel is on screen, its closing animation included (Popup.panelShown):
             // closed, it is kept faded out with this still "visible", and a turn would redraw the
             // whole panel layer every frame for nothing

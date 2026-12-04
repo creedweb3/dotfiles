@@ -22,7 +22,8 @@ Item {
         height: root.d
         anchors.centerIn: parent
 
-        RotationAnimation on rotation {
+        // on the render thread, so it keeps turning through a busy moment (see Art.qml)
+        RotationAnimator on rotation {
             // only while the panel is on screen, its closing animation included (Popup.panelShown):
             // closed, it is kept faded out but still "visible"
             running: root.spinning && Popup.panelShown
