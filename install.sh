@@ -572,7 +572,8 @@ step_personal() {
             note "Brave backup: could not enable its timer (systemctl --user enable --now brave-mega-backup.timer)"
     fi
     # Brave opens on your default profile (personal/brave/default-profile holds its name): its menu
-    # entry, links from other apps and plain `brave`. The profile has to be restored into Brave first.
+    # entry, links from other apps and plain `brave` (a launcher in ~/.local/bin and a flag in
+    # ~/.config/brave-flags.conf). The profile has to be restored into Brave first.
     if [ -x personal/brave/brave-default-profile ] && [ -s personal/brave/default-profile ]; then
         personal/brave/brave-default-profile >/dev/null 2>&1 ||
             note "Brave: after restoring your profiles, run $PWD/personal/brave/brave-default-profile so it opens on $(head -n1 personal/brave/default-profile)"
