@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-04
+
 ### Added
 
 - A new song shows when you hear it. A music player names its next song before or after that
