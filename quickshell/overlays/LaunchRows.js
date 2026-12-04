@@ -1,6 +1,6 @@
 .pragma library
 // The launcher's "smart input" helpers (demo smartRows): what kind of thing was typed or pasted into the
-// app search (a path, a link, a colour, a shell command) and the clipboard row icons. Pure functions only:
+// app search (a path, a link, a colour, a shell command) and what a clipboard entry is. Pure functions only:
 // nothing here runs anything, Launcher.qml does that with argument lists.
 
 // a path: starts with /, ~ or ./ (../ too)
@@ -61,7 +61,7 @@ function fileIcon(f) {
         : "text-x-generic"
 }
 
-// clipboard rows show what was copied: "swatch" (a colour), "link", "command", "image" or "text"
+// clipboard entries show what was copied (ClipView.qml): "swatch" (a colour), "link", "command", "image" or "text"
 function clipKind(t) {
     if (/^#[0-9a-f]{6}$/i.test(t)) return "swatch"
     if (/^\[\[ binary data/.test(t)) return "image"
@@ -69,7 +69,6 @@ function clipKind(t) {
     if (/^(sudo|git|cd|ls|yay|paru|pacman|npm|python3?|cargo)\b/.test(t)) return "command"
     return "text"
 }
-const CLIP_ICONS = {link: "insert-link", command: "utilities-terminal", image: "image-x-generic", text: "text-x-generic"}
 
 // "now", "2 min ago", "3 h ago", "yesterday", "4 days ago"
 function ago(ms) {
