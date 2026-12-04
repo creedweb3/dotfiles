@@ -2,11 +2,18 @@
 """brave-default-profile [name]: make Brave open on one profile, by its name (default: the name in
 default-profile next to this script).
 
+- ~/.local/bin/brave-default: a launcher that starts Brave in that profile and passes links on.
 - Brave's menu entry and links from other apps (~/.local/share/applications/brave-browser.desktop,
-  made from the installed one) open in that profile.
-- Brave's Local State: that profile is the last used one and the "Who's using Brave?" picker is off,
-  so plain `brave` (SUPER+B) opens it too. Brave rewrites Local State when it quits, so this part
-  only applies while Brave is not running (the menu entry above still does).
+  made from the installed one) run that launcher. The profile flag is not written into the Exec
+  line: a profile folder has a space in its name ("Profile 1"), and xdg-open, which opens links
+  on Hyprland, splits Exec on spaces and ignores quotes, so Brave got --profile-directory="Profile
+  and made a new profile called that.
+- ~/.config/brave-flags.conf: the same flag, read by /usr/bin/brave on every start, so an app that
+  runs `brave <link>` itself lands in that profile too. A --profile-directory given on the command
+  line comes later and wins, so the per-profile entries (brave-profile-entries) still work.
+- Brave's Local State: that profile is the last used one and the "Who's using Brave?" picker is off.
+  Brave rewrites Local State when it quits, so this part only applies while Brave is not running
+  (the rest still does).
 
 The profile is found by name in Local State, so restore the Brave profiles first. Run by
 install.sh --personal; run it again by hand after restoring the profiles.
@@ -14,6 +21,7 @@ install.sh --personal; run it again by hand after restoring the profiles.
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -21,6 +29,8 @@ HOME = os.path.expanduser("~")
 BRAVE = os.path.join(HOME, ".config", "BraveSoftware", "Brave-Browser")
 SYSTEM_DESKTOP = "/usr/share/applications/brave-browser.desktop"
 USER_DESKTOP = os.path.join(HOME, ".local", "share", "applications", "brave-browser.desktop")
+LAUNCHER = os.path.join(HOME, ".local", "bin", "brave-default")
+FLAGS = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "brave-flags.conf")
 
 
 def fail(msg):
@@ -50,17 +60,36 @@ if not dirs:
     fail(f'no Brave profile named "{name}" (have: {", ".join(e.get("name", d) for d, e in cache.items())})')
 profile_dir = dirs[0]
 
-# menu entry and link handler: every Exec=brave... line opens that profile
-flag = f'--profile-directory="{profile_dir}"'
+flag = f"--profile-directory={profile_dir}"
+
+# the launcher: Brave in that profile, links passed on
+os.makedirs(os.path.dirname(LAUNCHER), exist_ok=True)
+with open(LAUNCHER, "w") as f:
+    f.write("#!/bin/sh\n"
+            f"# Brave in the {name} profile. Written by brave-default-profile (dotfiles personal/brave/).\n"
+            f'exec brave {shlex.quote(flag)} "$@"\n')
+os.chmod(LAUNCHER, 0o755)
+
+# menu entry and link handler: every Exec=brave... line runs the launcher. One word, no quotes
+# (xdg-open cannot read them); a home folder with a space in it would need a launcher on PATH instead
 with open(SYSTEM_DESKTOP) as f:
     desktop = f.read()
-desktop = re.sub(r"^Exec=brave(?= |$)", f"Exec=brave {flag}", desktop, flags=re.M)
+desktop = re.sub(r"^Exec=brave(?= |$)", lambda m: f"Exec={LAUNCHER}", desktop, flags=re.M)
 os.makedirs(os.path.dirname(USER_DESKTOP), exist_ok=True)
 with open(USER_DESKTOP, "w") as f:
     f.write(desktop)
 subprocess.run(["update-desktop-database", os.path.dirname(USER_DESKTOP)],
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-print(f'Brave menu entry and links open "{name}" ({profile_dir})')
+
+# brave-flags.conf: one flag per line, taken as it is (no quotes); other lines are kept
+try:
+    with open(FLAGS) as f:
+        lines = [line for line in f.read().splitlines() if not line.strip().startswith("--profile-directory=")]
+except OSError:
+    lines = []
+with open(FLAGS, "w") as f:
+    f.write("\n".join(lines + [flag]) + "\n")
+print(f'Brave menu entry, links and plain `brave` open "{name}" ({profile_dir})')
 
 # Local State: last used profile, no picker (only while Brave is closed, or it overwrites this)
 if subprocess.run(["pgrep", "-x", "brave"], stdout=subprocess.DEVNULL).returncode == 0:
@@ -74,4 +103,4 @@ tmp = state_path + ".tmp"
 with open(tmp, "w") as f:
     json.dump(state, f, separators=(",", ":"))
 os.replace(tmp, state_path)
-print("profile picker off; plain `brave` opens it too")
+print("profile picker off")

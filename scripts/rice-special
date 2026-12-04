@@ -7,6 +7,8 @@
 # opens later (a launch from the launcher, the tray, a splash screen then the main window) is in view.
 #   browser  Brave in its own profile (~/.local/share/rice-browser), so it is a separate process
 #            whose window keeps the rice-browser class; the normal browser (SUPER+B) is untouched.
+#            --profile-directory=Default keeps it on its own profile when ~/.config/brave-flags.conf
+#            names the normal browser's default one (personal/brave/brave-default-profile).
 #   sysmon   the Quickshell system monitor (quickshell/sysmon), a window titled rice-sysmon;
 #            btop stays installed for a text console or SSH
 set -eu
@@ -15,7 +17,7 @@ set -eu
 # a Lua string for the preload below.
 app() {
     case $1 in
-        browser) echo "brave --class=rice-browser --user-data-dir=$HOME/.local/share/rice-browser" ;;
+        browser) echo "brave --class=rice-browser --user-data-dir=$HOME/.local/share/rice-browser --profile-directory=Default" ;;
         music)   # Settings > Default apps > music first (Tidal by default), then whichever is installed
                  pick=$(jq -r '.dmusic // "tidal-hifi"' "$HOME/.config/rice/prefs.json" 2>/dev/null || echo tidal-hifi)
                  case $pick in spotify) pick=spotify-launcher ;; tidal-hifi) ;; *) pick=tidal-hifi ;; esac   # streaming apps only

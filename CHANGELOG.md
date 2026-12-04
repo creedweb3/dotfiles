@@ -9,6 +9,20 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- `--personal`: a link opened from another app (a chat app, a terminal) did not open in your
+  default Brave profile but in a new, empty one. A profile's folder has a space in its name
+  ("Profile 1"), the flag was written with quotes into Brave's menu entry, and `xdg-open`, which
+  opens links on Hyprland, splits that line on spaces and ignores quotes: Brave was told to use
+  a profile called `"Profile` and made it. The menu entry now runs a small launcher
+  (`~/.local/bin/brave-default`) with no space or quote in it, and the flag is also in
+  `~/.config/brave-flags.conf`, so an app that runs `brave <link>` itself lands in your default
+  profile too. The entries per profile ("Brave - Deep", ...) still open their own, and the
+  special workspace's browser (SUPER+SHIFT+B) keeps its own profile. To get the fix, run
+  `personal/brave/brave-default-profile` once (or `./install.sh --personal`); the profile Brave
+  made by mistake can be removed from its profile menu.
+
 ## [1.8.1] - 2026-12-04
 
 ### Fixed
