@@ -5,6 +5,11 @@ import Quickshell
 // Line icons on a 24 x 24 grid, the same paths the demo draws (Tabler-style strokes).
 // Drawn by Icon.qml as one stroked path.
 Singleton {
+    // clipboard (launcher ;): what an entry is, and the pinned band
+    readonly property string link: "M9 15l6-6M11 6l.5-.5a5 5 0 0 1 7 7l-.5.5M13 18l-.4.5a5 5 0 0 1-7.1 0a5 5 0 0 1 0-7l.5-.5"
+    readonly property string term: "M5 7l5 5l-5 5M12 19h7"
+    readonly property string text: "M4 6h16M4 12h10M4 18h14"
+    readonly property string pin: "M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5-1.5l1.5-4l4-4M9 15l-4.5 4.5M14.5 4l5.5 5.5"
     readonly property string vol0: "M4 9h4l5-4v14l-5-4H4z"
     readonly property string vol1: "M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"
     readonly property string vol: "M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"

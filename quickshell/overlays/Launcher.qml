@@ -17,7 +17,8 @@ import "LaunchRows.js" as LR
 //   run   >       rice commands
 //   calc  =       calculator with keypad and recent results
 //   emoji :       every emoji (unicode-emoji's emoji-test.txt), enter copies
-//   clip  ;       clipboard history (cliphist), enter copies the entry again
+//   clip  ;       clipboard history (cliphist): text and images side by side, pins on top,
+//                 enter pastes into the window you were in (ClipView.qml)
 //   power @       lock, sleep, log out, restart, shut down; the last three need enter twice
 // Its look is Settings > Panels > launcher (Prefs.rst, ricon, rsel, rmatch) and behind open
 // panels (Prefs.depth, sdim).
@@ -28,7 +29,6 @@ Scope {
     property int sel: 0
     property var recent: []          // desktop entry ids, newest first
     property string armed: ""        // power action waiting for its second enter
-    property var clips: []           // cliphist lines: "<id>\t<preview>"
     property var emojis: []          // [glyph, name]
     property var calcHistory: []     // [sum, result]
     property bool calcDone: false    // the shown value is a finished result: a digit starts a new sum
@@ -36,7 +36,6 @@ Scope {
     property string preset: ""
     property var acting: null        // the desktop entry whose actions are showing (→ on an app)
     property var fsInfo: ({})        // the last path lookup: {path, kind: dir | file | near | none, entries}
-    property var clipSeen: ({})      // cliphist id -> when the launcher first saw it (ms), for "2 min ago"
     readonly property string home: Quickshell.env("HOME")
 
     readonly property var modes: [["apps", "", "apps"], ["run", ">", "run"], ["calc", "=", "calc"],
@@ -45,8 +44,6 @@ Scope {
     readonly property string raw: query.slice(mode[1].length).trim()   // as typed: paths are case sensitive
     readonly property string q: raw.toLowerCase()
     readonly property var rows: build()
-    readonly property int gridCols: 3   // clipboard grid: columns
-    readonly property int gridRows: 3   //   and rows shown at once
     readonly property var items: rows.filter(r => !r.sec)
 
     readonly property var power: [
@@ -93,7 +90,7 @@ Scope {
         win.show()
         input.text = prefix || ""
         sel = 0
-        clipProc.running = true
+        clips.refresh()
         presetProc.running = true
         Qt.callLater(() => input.forceActiveFocus())
     }
@@ -131,23 +128,6 @@ Scope {
             sec("emoji")
             emojis.filter(e => e[1].indexOf(q) >= 0).slice(0, 80).forEach(e => out.push({
                 t: mark(e[1], q), d: "emoji", glyph: e[0], hk: "⏎ copy", run: () => copy(e[0])}))
-        } else if (m === "clip") {
-            const now = Date.now()
-            clips.filter(c => c.toLowerCase().indexOf(q) >= 0).slice(0, 100).forEach(c => {
-                const id = c.slice(0, c.indexOf("\t")), text = c.slice(c.indexOf("\t") + 1), kind = LR.clipKind(text)
-                // a tile in the clipboard grid: an image shows only the picture (decoded once into
-                // clipDir), anything else its text inside the box
-                const img = kind === "image" ? /binary data [\d.]+ \w+ (\w+) \d+x\d+/.exec(text) : null
-                if (img) {
-                    out.push({tile: true, thumb: "file://" + clipDir + "/" + id + "." + img[1] + "?" + clipRev, run: () => clipCopy(c)})
-                    return
-                }
-                out.push({tile: true, text: text, swatch: kind === "swatch" ? text : "", run: () => clipCopy(c)})
-                return
-                out.push({t: mark(text, q), d: ago,
-                    swatch: kind === "swatch" ? text : "", icon: kind === "swatch" ? "" : icon(LR.CLIP_ICONS[kind]),
-                    hk: "⏎ copy", run: () => clipCopy(c)})
-            })
         } else if (m === "power") {
             sec("power")
             power.filter(p => p[1].indexOf(q) >= 0).forEach(p => {
@@ -280,9 +260,6 @@ Scope {
         if (e.runInTerminal) Quickshell.execDetached({command: ["kitty", "-e"].concat(Array.from(e.command)), workingDirectory: e.workingDirectory || Quickshell.env("HOME")})
         else e.execute()
     }
-    function clipCopy(line) {
-        Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | cliphist decode | wl-copy", "sh", line])
-    }
     function nextPreset() {
         if (!presets.length) return
         const next = presets[(presets.indexOf(preset) + 1) % presets.length]
@@ -336,11 +313,7 @@ Scope {
         else if (e.key === Qt.Key_Escape) hide()
         else if (e.key === Qt.Key_Right && !acting && input.cursorPosition === input.text.length && items[sel] && items[sel].entry) openActs()
         else if (e.key === Qt.Key_Tab && items[sel] && items[sel].fill) complete(items[sel].fill)
-        else if (mode[0] === "clip" && n && (e.key === Qt.Key_Left || e.key === Qt.Key_Right || e.key === Qt.Key_Up || e.key === Qt.Key_Down)) {
-            // the clipboard grid: left / right one tile, up / down one row
-            const step = {[Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -gridCols, [Qt.Key_Down]: gridCols}[e.key]
-            sel = Math.max(0, Math.min(n - 1, sel + step))
-        }
+        else if (mode[0] === "clip" && clips.key(e)) {}   // the clipboard has its own keys
         else if (e.key === Qt.Key_Down) { if (n) sel = Math.min(n - 1, sel + 1) }
         else if (e.key === Qt.Key_Up) { if (n) sel = Math.max(0, sel - 1) }
         else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) {
@@ -387,19 +360,6 @@ Scope {
             }
         }
     }
-    FileView {  // when each clipboard entry was first seen (cliphist keeps no times)
-        id: clipSeenFile
-        path: Quickshell.statePath("clip-seen.json")
-        printErrors: false
-        onLoaded: { try { root.clipSeen = JSON.parse(text()) || {} } catch (e) { root.clipSeen = {} } }
-    }
-    function noteClips(lines) {
-        const now = Date.now(), seen = {}
-        lines.forEach(c => { const id = c.slice(0, c.indexOf("\t")); seen[id] = clipSeen[id] || now })
-        clipSeen = seen
-        clipSeenFile.setText(JSON.stringify(seen))
-    }
-
     FileView {
         id: recentFile
         path: Quickshell.statePath("launcher-recent")
@@ -415,37 +375,6 @@ Scope {
                 if (m) out.push([m[1], m[2].toLowerCase()])
             }
             root.emojis = out
-        }
-    }
-    // Clipboard images, decoded once each into $XDG_RUNTIME_DIR/rice-clip/<id>.<ext> for the thumbnails
-    // (gone at logout). Only the newest 30 images, and only those not decoded yet.
-    readonly property string clipDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/rice-clip"
-    property int clipRev: 0
-    function decodeThumbs(lines) {
-        const args = []
-        for (const l of lines) {
-            const tab = l.indexOf("\t"), m = /binary data [\d.]+ \w+ (\w+) \d+x\d+/.exec(l.slice(tab + 1))
-            if (m && /^\d+$/.test(l.slice(0, tab)) && /^\w+$/.test(m[1])) args.push(l.slice(0, tab) + "." + m[1])
-            if (args.length >= 30) break
-        }
-        if (!args.length) return
-        thumbProc.command = ["sh", "-c", "d=\"$1\"; shift; mkdir -p \"$d\"; for f; do [ -s \"$d/$f\" ] || printf '%s\\t\\n' \"${f%.*}\" | cliphist decode > \"$d/$f\"; done", "sh", clipDir].concat(args)
-        thumbProc.running = true
-    }
-    Process {
-        id: thumbProc
-        onExited: root.clipRev++
-    }
-    Process {
-        id: clipProc
-        command: ["cliphist", "list"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = this.text.split("\n").filter(x => x)
-                root.noteClips(lines)
-                root.clips = lines
-                root.decodeThumbs(lines)
-            }
         }
     }
     Process {
@@ -474,7 +403,7 @@ Scope {
             // window (gaps_out from the screen edges, under the bar). Outlined like the focused window.
             x: root.side ? Theme.barSide : Theme.centre(parent.width, width)
             y: root.side ? Theme.popupTop : Theme.centre(parent.height, height)
-            width: Theme.snapEven(root.side ? 380 : 520)
+            width: Theme.snapEven(root.side ? 380 : root.mode[0] === "clip" ? 660 : 520)
             height: root.side ? parent.height - Theme.popupTop - Theme.barSide : Theme.snapEven(col.implicitHeight + 4)
             color: Theme.glass
             border { color: Theme.edge; width: Theme.border }
@@ -539,35 +468,59 @@ Scope {
                 }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.muted }
 
-                Flow {  // mode chips (they wrap in the narrower side look)
+                Item {  // mode chips (they wrap in the narrower side look); clipboard: "clear all" at the right
                     Layout.fillWidth: true
-                    Layout.margins: 8
-                    Layout.leftMargin: 12
-                    spacing: 4
-                    Repeater {
-                        model: root.modes
-                        Rectangle {
-                            required property var modelData
-                            readonly property bool on: root.mode[0] === modelData[0]
-                            width: chipText.implicitWidth + 18
-                            height: chipText.implicitHeight + 6
-                            color: "transparent"
-                            border.color: on ? Theme.accent : "transparent"
-                            Text {
-                                id: chipText
-                                anchors.centerIn: parent
-                                text: Ui.esc(parent.modelData[2]) + (parent.modelData[1]
-                                    ? " <font color=\"" + Ui.mix(parent.on ? Theme.accent : Theme.dim, Theme.bg, 0.55) + "\">" + Ui.esc(parent.modelData[1]) + "</font>" : "")
-                                textFormat: Text.StyledText
-                                font { family: Theme.fontFamily; pixelSize: 11 }
-                                color: parent.on ? Theme.accent : chipArea.containsMouse ? Theme.fg : Theme.dim
+                    Layout.preferredHeight: chips.implicitHeight + 16
+                    Flow {
+                        id: chips
+                        x: 12
+                        y: 8
+                        width: parent.width - 20 - (clipTool.visible ? clipTool.width + 12 : 0)
+                        spacing: 4
+                        Repeater {
+                            model: root.modes
+                            Rectangle {
+                                required property var modelData
+                                readonly property bool on: root.mode[0] === modelData[0]
+                                width: chipText.implicitWidth + 18
+                                height: chipText.implicitHeight + 6
+                                color: "transparent"
+                                border.color: on ? Theme.accent : "transparent"
+                                Text {
+                                    id: chipText
+                                    anchors.centerIn: parent
+                                    text: Ui.esc(parent.modelData[2]) + (parent.modelData[1]
+                                        ? " <font color=\"" + Ui.mix(parent.on ? Theme.accent : Theme.dim, Theme.bg, 0.55) + "\">" + Ui.esc(parent.modelData[1]) + "</font>" : "")
+                                    textFormat: Text.StyledText
+                                    font { family: Theme.fontFamily; pixelSize: 11 }
+                                    color: parent.on ? Theme.accent : chipArea.containsMouse ? Theme.fg : Theme.dim
+                                }
+                                MouseArea {
+                                    id: chipArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: { input.text = parent.modelData[1]; input.forceActiveFocus() }
+                                }
                             }
-                            MouseArea {
-                                id: chipArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                onClicked: { input.text = parent.modelData[1]; input.forceActiveFocus() }
-                            }
+                        }
+                    }
+                    // clipboard: "clear all" (a click asks, a second within 3 s clears, as ⇧del twice),
+                    // and the note on what the last action did
+                    Text {
+                        id: clipTool
+                        visible: root.mode[0] === "clip"
+                        anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                        text: clips.armed ? "sure?"
+                            : clips.note || "clear all"
+                        font { family: Theme.fontFamily; pixelSize: 11 }
+                        color: clips.armed ? Theme.crit : clips.note ? Theme.dim
+                            : !clips.clips.length ? Ui.alpha(Theme.dim, 0.5) : clearArea.containsMouse ? Theme.fg : Theme.dim
+                        MouseArea {
+                            id: clearArea
+                            anchors { fill: parent; margins: -6 }
+                            hoverEnabled: true
+                            cursorShape: clips.clips.length ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: clips.clearAll()
                         }
                     }
                 }
@@ -649,71 +602,16 @@ Scope {
                     }
                 }
 
-                // clipboard: a grid of tiles, rows by columns (pictures alone, text inside its box)
-                GridView {
-                    id: grid
-                    visible: root.mode[0] === "clip" && root.items.length > 0
+                // clipboard: text and images side by side (stacked in the side look)
+                ClipView {
+                    id: clips
+                    visible: root.mode[0] === "clip"
+                    q: root.mode[0] === "clip" ? root.q : ""
+                    stacked: root.side
                     Layout.fillWidth: true
                     Layout.fillHeight: root.side
-                    // 3 x 3 on screen; more scroll (arrow keys follow the picked tile)
-                    Layout.preferredHeight: root.side ? -1 : Math.min(contentHeight, cellHeight * root.gridRows)
-                    Layout.margins: 6
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    cellWidth: Math.floor(width / root.gridCols)
-                    cellHeight: Math.floor(cellWidth * 0.7)
-                    model: root.mode[0] === "clip" ? root.items : []
-                    snapMode: GridView.SnapToRow   // whole rows, never a cut tile at the top
-                    currentIndex: root.sel
-                    onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, GridView.Contain)
-                    delegate: Item {
-                        id: cell
-                        required property var modelData
-                        required property int index
-                        readonly property bool on: index === root.sel
-                        width: grid.cellWidth
-                        height: grid.cellHeight
-                        Rectangle {
-                            anchors { fill: parent; margins: 4 }
-                            color: cell.on ? Ui.alpha(Theme.accent, 0.12) : Ui.alpha(Theme.fg, 0.03)
-                            border { width: 1; color: cell.on ? Theme.accent : Theme.line }
-                            clip: true
-                            Image {
-                                visible: !!cell.modelData.thumb
-                                anchors { fill: parent; margins: 3 }
-                                source: cell.modelData.thumb || ""
-                                fillMode: Image.PreserveAspectFit
-                                sourceSize { width: 480; height: 340 }
-                                asynchronous: true
-                                cache: false
-                                smooth: true
-                            }
-                            Rectangle {   // a colour: filled with it
-                                visible: !!cell.modelData.swatch
-                                anchors { fill: parent; margins: 3 }
-                                color: cell.modelData.swatch || "transparent"
-                            }
-                            Text {
-                                visible: !cell.modelData.thumb && !cell.modelData.swatch
-                                anchors { fill: parent; margins: 10 }
-                                text: cell.modelData.text || ""
-                                textFormat: Text.PlainText
-                                wrapMode: Text.WrapAnywhere
-                                elide: Text.ElideRight
-                                maximumLineCount: 6
-                                font { family: Theme.fontFamily; pixelSize: 12 }
-                                color: cell.on ? Theme.fg : Ui.alpha(Theme.fg, 0.8)
-                            }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            // only a real mouse move picks a tile: tiles sliding under a resting pointer
-                            // while the grid scrolls would otherwise pick themselves and scroll it on
-                            onPositionChanged: root.sel = cell.index
-                            onClicked: root.activate(cell.index)
-                        }
-                    }
+                    Layout.preferredHeight: root.side ? -1 : 440
+                    onDone: root.hide()
                 }
 
                 ListView {
@@ -852,12 +750,11 @@ Scope {
                     }
                 }
                 Text {
-                    visible: root.mode[0] !== "calc" && root.items.length === 0
+                    visible: root.mode[0] !== "calc" && root.mode[0] !== "clip" && root.items.length === 0
                     Layout.fillWidth: true
                     Layout.margins: 18
                     horizontalAlignment: Text.AlignHCenter
                     text: root.mode[0] === "emoji" && !root.emojis.length ? "emoji list missing: install unicode-emoji"
-                        : root.mode[0] === "clip" && !root.clips.length ? "clipboard history is empty (cliphist)"
                         : "no match"
                     font { family: Theme.fontFamily; pixelSize: 13 }
                     color: Theme.dim
@@ -868,7 +765,8 @@ Scope {
                     Layout.margins: 8
                     Layout.leftMargin: 16
                     textFormat: Text.StyledText
-                    text: (root.acting ? [["↑↓", "move"], ["⏎", "run"], ["← esc", "back"]]
+                    text: (root.mode[0] === "clip" && !root.acting ? [["↑↓←→", "move"], ["⏎", "paste"], ["⇧⏎", "copy"], ["ctrl p", "pin"], ["del", "delete"], ["⇧del", "clear"], ["esc", "close"]]
+                        : root.acting ? [["↑↓", "move"], ["⏎", "run"], ["← esc", "back"]]
                         : [["↑↓", "move"], ["⏎", root.mode[0] === "calc" ? "copy" : "open"]]
                             .concat(root.items[root.sel] && root.items[root.sel].entry ? [["→", "actions"]] : [])
                             .concat([["tab", root.items[root.sel] && root.items[root.sel].fill ? "complete" : "mode"], ["esc", "close"]]))
