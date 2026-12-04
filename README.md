@@ -259,8 +259,8 @@ is there (also kept by hand) it installs a backup of the Brave profiles to
 `~/MEGA/Brave Profiles`: every 3 hours, at logout and on SUPER+SHIFT+M (bound
 in `personal/hypr/rice-personal.lua`); with no `~/MEGA` folder it does nothing.
 If `personal/brave/` is there, Brave opens on the profile named in
-`personal/brave/default-profile` (its menu entry, links from other apps and
-SUPER+B), with no profile picker, and each profile gets its own launcher entry
+`personal/brave/default-profile` (its menu entry, links from other apps,
+plain `brave` and SUPER+B), with no profile picker, and each profile gets its own launcher entry
 ("Brave - Creed", "Brave - Deep", ...; after adding, renaming or deleting a
 profile, run `personal/brave/brave-profile-entries` again). Restore the profiles first; if they are not
 there yet, the install summary says to run `personal/brave/brave-default-profile`
