@@ -9,6 +9,14 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- `install.sh --personal` gives qBittorrent (`personal/qbittorrent/`) settings for the fastest
+  downloads with no seeding: no speed, connection or queue limits, a torrent stops the moment it
+  finishes, every torrent also gets a fresh list of working public trackers, and peers are found
+  sooner. With ufw on, it opens qBittorrent's port (21480) and lets in the router's UPnP replies,
+  so qBittorrent opens the port on the router by itself and peers can connect in.
+
 ## [1.6.1] - 2026-12-04
 
 ### Fixed
