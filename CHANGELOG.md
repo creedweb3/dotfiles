@@ -31,6 +31,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 - Open / Save dialogs (browsers, Electron and GTK apps) are now KDE's, like Dolphin's: a Devices
   list in the sidebar shows pendrives and disks the moment they are plugged in and mounts one with
   a click. It needs the new `xdg-desktop-portal-kde` package; the update prints the `pacman` line.
+- `install.sh --personal` sets up `personal/qbittorrent/` when it is there: the Rice Mono theme,
+  a launcher with the drive-aware file picker, and a fully opaque window.
 
 ### Fixed
 

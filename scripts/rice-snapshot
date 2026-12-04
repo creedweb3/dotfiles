@@ -20,6 +20,7 @@
 #   personal/bluetooth/            Linux's own Bluetooth address, for dual boot with Windows
 #   personal/brave-mega/           Brave profiles backup to MEGA
 #   personal/brave/                the Brave profile Brave opens on, a launcher entry per profile
+#   personal/qbittorrent/          qBittorrent's Rice Mono theme and its file picker launcher
 #   personal/hypr/rice-personal.lua  your own extra binds
 #
 # Nothing secret is saved: no tokens, passwords or network names. Run it again whenever you

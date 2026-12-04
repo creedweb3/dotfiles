@@ -9,4 +9,12 @@ return function(hl, rice)
         f:close()
         hl.bind(rice.mod .. " + SHIFT + M", hl.dsp.exec_cmd(backup .. " --notify"))
     end
+
+    -- qBittorrent wears the pitch-black Rice Mono theme (personal/qbittorrent/): fully opaque, since
+    -- at the rice's 0.91 the blurred wallpaper turned its #000000 into a haze
+    hl.window_rule({
+        name = "qbittorrent-opacity",
+        match = { class = "^(org\\.qbittorrent\\.qBittorrent|qbittorrent)$" },
+        opacity = "1.0 override 1.0 override",
+    })
 end
