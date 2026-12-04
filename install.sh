@@ -490,6 +490,19 @@ step_services() {
         app=${kind#*:}
         "$HOME/.local/bin/rice-mime" "${kind%%:*}" "$app" || note "default app not set: $app (Settings > Default apps)"
     done
+    # File pickers come from KDE's portal (hypr/hyprland-portals.conf), which the portal reads only
+    # when it starts: on a running desktop (a reinstall, or ./install.sh --yes after an update),
+    # restart one that started before KDE's portal was installed or the file was linked.
+    local started f
+    if systemctl --user -q is-active xdg-desktop-portal.service 2>/dev/null; then
+        started=$(date -d "$(systemctl --user show xdg-desktop-portal.service -p ActiveEnterTimestamp --value)" +%s 2>/dev/null || echo 0)
+        for f in /usr/share/xdg-desktop-portal/portals/kde.portal "$HOME/.config/xdg-desktop-portal/hyprland-portals.conf"; do
+            if [ -e "$f" ] && [ "$(stat -c %Z "$f")" -gt "$started" ]; then
+                systemctl --user restart xdg-desktop-portal.service || true
+                break
+            fi
+        done
+    fi
     # Quickshell is the notification daemon now. An installed mako can still be started by D-Bus
     # before Quickshell is up and then keeps the notification service, so ask for it to go.
     if pacman -Qq mako >/dev/null 2>&1; then
