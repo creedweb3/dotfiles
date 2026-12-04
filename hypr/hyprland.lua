@@ -210,7 +210,9 @@ local special = {
 -- Opacity in a rule multiplies with decoration's active/inactive_opacity unless marked override.
 -- Chat overrides it: at 0.96 x 0.91 (about 0.87) Discord washed out over a bright wallpaper or
 -- window and its text got hard to read. Claude (below) the same, where screenshots looked faded.
-local special_opacity = { chat = "0.95 override 0.95 override" }
+-- Even 0.95 let 5% of a bright wallpaper (blurred, so an even haze) through everywhere, which read
+-- as a faint white sheet over Discord's dark themes: chat apps are fully opaque.
+local special_opacity = { chat = "1.0 override 1.0 override" }
 for name, class in pairs(special) do
     hl.window_rule({
         name = "special-" .. name,
