@@ -572,6 +572,10 @@ switch.
 - **Dolphin** (SUPER+E) shows every drive in its sidebar. Pendrives, SD cards
   and external disks mount the moment they are plugged in (udiskie, with a
   notification) and leave when unplugged; internal disks are never touched.
+- **Open / Save dialogs** in apps that ask the system for one (browsers,
+  Electron and GTK apps) are KDE's, the same as Dolphin's: a Devices list in the
+  sidebar follows pendrives and disks as they come and go, and mounts one with a
+  click.
 - **Formatting and partitions:** right-click a drive in Dolphin's sidebar →
   *Reformat or Edit with Partition Manager*, or any file or folder → *Drive* →
   *Manage or format this drive*. Partition Manager only changes a disk when you
@@ -606,6 +610,8 @@ switch.
 - `hypr/xdph.conf`, `scripts/rice-sharepick`, `quickshell/sharepick.qml` (+
   `sharepick/`): screen sharing; the portal runs the picker, a Quickshell of its
   own (`qs -p`), and reads the choice it prints
+- `hypr/hyprland-portals.conf`: which portal answers what; file pickers come
+  from KDE's portal (`xdg-desktop-portal-kde`)
 - `quickshell/`: bar, quick panel, OSD, shortcuts sheet, launcher, wallpaper
   picker, settings, system monitor (`sysmon/`) and password prompt; linked to
   `~/.config/quickshell/rice`, run as `qs -c rice`
