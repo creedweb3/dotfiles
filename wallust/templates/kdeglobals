@@ -59,9 +59,10 @@ ForegroundInactive={{color0}}
 ForegroundActive={{background}}
 ForegroundLink={{background}}
 ForegroundVisited={{background}}
-ForegroundNegative={{color1}}
-ForegroundNeutral={{color3}}
-ForegroundPositive={{color2}}
+# Red / yellow / green text on the accent fill is unreadable on most wallpapers (rice-contrast).
+ForegroundNegative={{background}}
+ForegroundNeutral={{background}}
+ForegroundPositive={{background}}
 DecorationFocus={{color4}}
 DecorationHover={{color4}}
 
