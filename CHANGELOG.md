@@ -9,6 +9,15 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- With openTHX on, a new song showed in the bar and the pop-ups 0.1 to 0.2 s before it was
+  heard: `rice-heard` listened to the player's own stream, and openTHX holds a sound that long
+  before it leaves the PC. It now also listens at the output device the sound ends up at
+  (found by following the player's links), and says a song is heard when it comes out there.
+  Where the device cannot tell (none linked, muted, or another app's sound already on it), the
+  player's stream decides, as before.
+
 ## [1.8.0] - 2026-12-04
 
 ### Added
