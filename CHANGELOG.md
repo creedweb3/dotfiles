@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-04
+
 ### Added
 
 - `install.sh --personal` gives qBittorrent (`personal/qbittorrent/`) settings for the fastest
