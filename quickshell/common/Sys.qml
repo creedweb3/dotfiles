@@ -355,8 +355,9 @@ Singleton {
     //   heard     a player names its next song before or after it is heard (tidal-hifi, measured:
     //             on a skip the old song plays on for a second, the new one is named, and heard
     //             0.3-1.4 s later; at the end of a song it is named 0.5 s after it began). So the
-    //             player's own sound is listened to (scripts/rice-heard, a program of its own that
-    //             runs while music plays), and a named song waits for it (heard()).
+    //             player's sound is listened to, at its own stream and where it leaves the PC
+    //             (scripts/rice-heard, a program of its own that runs while music plays), and a
+    //             named song waits for it (heard()).
     // Covers are loaded here first, at coverSize, as the pop-ups load theirs (CoverImage): the
     // one loaded here is the one they show, from the cache, in the frame the title changes.
     //   the cover  the player's URL for it (heldArtKey) is fetched with curl into a file, and
@@ -533,10 +534,12 @@ Singleton {
         onStatusChanged: root.showIfDue()
     }
 
-    // ---- heard: the player's sound, from scripts/rice-heard ("on" / "off" as it starts and stops,
-    // "delay N" for a Bluetooth output, "none" with no stream of the player's). Run only while
-    // the player plays (and 10 s on, so a pause between songs does not stop it); not running, or
-    // nothing found to listen to, a song is shown when its cover is in. A program of its own on
+    // ---- heard: the player's sound, from scripts/rice-heard: "on" / "off" as it starts and stops
+    // at the output device (so what stands between is counted: openTHX holds a sound 0.1-0.2 s),
+    // "delay N" for what the device itself adds (Bluetooth: about 200 ms), "none" with no stream
+    // of the player's. Run only while the player plays (and 10 s on, so a pause between songs
+    // does not stop it); not running, or nothing found to listen to, a song is shown when its
+    // cover is in. A program of its own on
     // purpose, not Quickshell's PwNodePeakMonitor: turned on and off around a song change that
     // crashed the whole shell (a segfault in pw_stream_queue_buffer, three starts in a row), and
     // it reads no peaks at all from a stream that openTHX has upmixed to 8 channels.
