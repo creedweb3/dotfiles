@@ -28,6 +28,9 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
   stock list of names. It shows a live thumbnail of each monitor, window and workspace, plus a
   region you draw. Click to pick, double click or Enter to share, Esc to cancel. "Remember this
   choice" starts ticked, so Discord's second ask for the same Go Live doesn't open it again.
+- Open / Save dialogs (browsers, Electron and GTK apps) are now KDE's, like Dolphin's: a Devices
+  list in the sidebar shows pendrives and disks the moment they are plugged in and mounts one with
+  a click. It needs the new `xdg-desktop-portal-kde` package; the update prints the `pacman` line.
 
 ### Fixed
 

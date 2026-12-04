@@ -10,9 +10,9 @@
 #   palette-pick changed               the apps that read them reload
 #   root-owned parts or package lists  what to run is printed (they need sudo, so nothing is done
 #   changed                            behind your back)
-#   kitty/, hypridle.conf, udiskie/,   kitty reloads, the idle timers / automount / screen sharing
-#   xdph.conf, btop/, presets'         restart, btop's settings merge, new wallpapers are copied, an
-#   wallpapers,                        unedited
+#   kitty/, hypridle.conf, udiskie/,   kitty reloads, the idle timers / automount / screen sharing /
+#   xdph.conf, hyprland-portals.conf,  file pickers restart, btop's settings merge, new wallpapers
+#   btop/, presets' wallpapers,        are copied, an unedited
 #   rice/deck.conf, packages dropped   deck.conf follows the rice, dropped packages are named
 #   every pull                         every link in links.conf is checked and made (the same
 #                                      list install.sh links: all configs and commands, new ones
@@ -116,6 +116,10 @@ fi
 # screen sharing reads xdph.conf only when the portal starts (a share in progress stops)
 if has '^hypr/xdph\.conf$' && systemctl --user -q is-active xdg-desktop-portal-hyprland.service 2>/dev/null; then
     systemctl --user restart xdg-desktop-portal-hyprland.service && say "screen sharing restarted with its new settings"
+fi
+# which backend answers what (file pickers from KDE) is read only when the portal starts
+if has '^hypr/hyprland-portals\.conf$' && systemctl --user -q is-active xdg-desktop-portal.service 2>/dev/null; then
+    systemctl --user restart xdg-desktop-portal.service && say "file pickers restarted with their new settings"
 fi
 # Discord: the old "wallust" theme is gone; whoever had it on gets "system24 (rice)" instead
 # (Vesktop rewrites its settings while it runs, so only while it is closed; else say what to do)

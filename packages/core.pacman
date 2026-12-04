@@ -34,6 +34,7 @@ archlinux-xdg-menu
 partitionmanager
 udisks2
 udiskie
+xdg-desktop-portal-kde    # file pickers with Dolphin's live Devices list (hypr/hyprland-portals.conf)
 
 # videos: VLC with every plugin, the GStreamer codecs as its fallback, DVDs and Blu-ray, and
 # hardware decoding (VDPAU; install.sh adds the VA-API driver for an NVIDIA or Intel GPU)
