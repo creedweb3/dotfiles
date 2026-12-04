@@ -152,6 +152,10 @@ PanelWindow {
         function thx(): void {
             Popup.thxRequested();
         }
+        // the mini player under the bar's music box (as a click on the box)
+        function player(): void {
+            Popup.playerRequested();
+        }
         // open the quick panel on its media tab
         function media(): void {
             Popup.open("panel", "media");

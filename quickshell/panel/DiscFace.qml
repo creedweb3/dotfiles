@@ -13,6 +13,9 @@ Item {
     property color rim: Theme.accent
     // a vinyl picture disc instead of a CD: no clear hub, a small light centre hole, a dark rim
     property bool vinyl: false
+    // load the cover at once, not in the background: the toast's, an image the notification
+    // brought (in memory), so it shows with the toast's title instead of a moment after it
+    property bool instant: false
 
     readonly property real d: Math.min(width, height)
 
@@ -55,14 +58,14 @@ Item {
         }
 
         // the cover, cut round
-        Image {
+        CoverImage {   // keeps the last cover while the next track's loads
             id: img
             anchors.fill: parent
-            source: root.source
+            want: root.source
+            asynchronous: !root.instant
             fillMode: Image.PreserveAspectCrop
-            asynchronous: true
             smooth: true
-            sourceSize: Qt.size(root.d * 2, root.d * 2)
+            sourceSize: Sys.coverSize   // the size Sys preloads the next cover at
             visible: false
             layer.enabled: true
             layer.smooth: true

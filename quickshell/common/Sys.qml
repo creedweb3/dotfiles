@@ -336,11 +336,331 @@ Singleton {
     // idle: no player, or the music app is still starting up to resume (its player may show up
     // before it has the track loaded): the last track, and "Starting TIDAL…" under it
     readonly property bool idle: player === null || starting
-    readonly property string shownTitle: idle ? lastTitle : title
+    readonly property string shownTitle: idle ? lastTitle : heldTitle
     readonly property string shownArtist: starting ? "Starting " + musicName + "…"
-        : player ? (title ? player.trackArtist || player.identity || "" : (player.identity || "player") + " is open")
+        : player ? (heldTitle ? heldArtist || player.identity || "" : (player.identity || "player") + " is open")
         : lastTitle ? [lastArtist, lastPlayerName].filter(s => s).join("  ·  ") : ""
-    readonly property string shownArt: idle ? lastArt : player.trackArtUrl || ""
+    readonly property string shownArt: idle ? lastArt : heldArt
+
+    // ---- the track on show. Everything about a song changes in one moment, in the bar and every
+    // pop-up, and that moment is when the song is heard:
+    //   together  title, artist, cover, the seek bars' length and position (and the music
+    //             notification, Notifs.showMedia) are held while a new song gathers and set in one
+    //             go (commitTrack). tidal-hifi sends a song's fields in updates up to a second
+    //             apart, often the artist first ("old title - new artist" in the bar, then a
+    //             second change), and its cover (a 1280px JPEG over https) takes 0.1-0.5 s more.
+    //   the title leads  a change that leaves the title as it is waits for the title (fieldWait:
+    //             after it, a correction, shown as it is); a title blanked between songs is not
+    //             shown (blankWait).
+    //   heard     a player names its next song before or after it is heard (tidal-hifi, measured:
+    //             on a skip the old song plays on for a second, the new one is named, and heard
+    //             0.3-1.4 s later; at the end of a song it is named 0.5 s after it began). So the
+    //             player's own sound is listened to (scripts/rice-heard, a program of its own that
+    //             runs while music plays), and a named song waits for it (heard()).
+    // Covers are loaded here first, at coverSize, as the pop-ups load theirs (CoverImage): the
+    // one loaded here is the one they show, from the cache, in the frame the title changes.
+    //   the cover  the player's URL for it (heldArtKey) is fetched with curl into a file, and
+    //             that file is what is loaded (heldArt): 0.2 s, where the Image's own download
+    //             took 0.5 s (coverFetch). Not the file tidal-hifi keeps of it
+    //             (custom:localAlbumArt): it can name a song while that file still holds the
+    //             last song's cover.
+    readonly property size coverSize: Qt.size(512, 512)
+    property string heldTitle: ""
+    property string heldArtist: ""
+    property string heldArt: ""      // what the pop-ups load: the fetched file, or the URL itself
+    property string heldArtKey: ""   // the song's cover as the player names it (its URL)
+    readonly property string liveArtist: player ? player.trackArtist || "" : ""
+    readonly property string liveArt: player ? player.trackArtUrl || "" : ""
+    readonly property string liveKey: [title, liveArtist, liveArt].join("\n")
+    onLiveKeyChanged: {
+        wantCover();   // its cover at once: the fetch is what a new song waits for longest
+        trackSettle.restart();
+    }
+    // another player (or the first one): its track at once, no old track under its name
+    onPlayerChanged: commitTrack()
+    Component.onCompleted: {
+        commitTrack();
+        shownLength = liveLength;
+    }
+
+    // a new song being gathered: when its title came (0: none) and when its first sign did (often
+    // its artist, a second before), to judge its sound against
+    property real pendingSince: 0
+    property string pendingTitle: ""
+    property real changeSince: 0
+    // holding the old track on show (its seek bars too)
+    readonly property bool holding: pendingSince > 0 || trackSettle.running || fieldWait.running || blankWait.running
+
+    // The one moment the shown track changes (cover first, so whatever reads the title finds the
+    // new cover set).
+    function commitTrack() {
+        trackSettle.stop();
+        fieldWait.stop();
+        blankWait.stop();
+        showBy.stop();
+        heardPoll.stop();
+        pendingSince = 0;
+        pendingTitle = "";
+        changeSince = 0;
+        // the cover gathered for this song (its fetched file, or its URL), else its URL
+        const src = coverLoader.want === liveArt && String(coverLoader.source) !== "" ? String(coverLoader.source) : liveArt;
+        heldArt = src;
+        heldArtKey = liveArt;
+        heldArtist = liveArtist;
+        if (liveLength > 0)
+            shownLength = liveLength;
+        shownPosition = player ? player.position : 0;
+        heldTitle = title;
+        coverLoader.want = liveArt;
+        coverLoader.source = src;   // keeps the shown cover loaded (in the cache)
+    }
+
+    Timer {
+        id: trackSettle
+        interval: 25   // gathers the fields one update brings
+        onTriggered: {
+            if (root.title === root.heldTitle && root.liveArtist === root.heldArtist && root.liveArt === root.heldArtKey) {
+                root.commitTrack();   // back to what is on show: nothing is pending any more
+                return;
+            }
+            if (root.changeSince === 0)
+                root.changeSince = Date.now() - interval;
+            if (root.title === "" && root.heldTitle !== "") {
+                if (!blankWait.running)
+                    blankWait.restart();
+            } else if (root.title === root.heldTitle && root.title !== "") {
+                if (!fieldWait.running)
+                    fieldWait.restart();
+            } else {
+                root.gatherTrack();
+            }
+        }
+    }
+    Timer {
+        id: fieldWait   // the artist or the cover changed alone: its title follows within a second or so
+        interval: 3000
+        onTriggered: root.gatherTrack()
+    }
+    Timer {
+        id: blankWait   // no title: between two songs, or (after this) really none
+        interval: 1500
+        onTriggered: root.commitTrack()
+    }
+    // A new title (or a change that outlasted its wait): load its cover, then show it when heard.
+    function gatherTrack() {
+        fieldWait.stop();
+        blankWait.stop();
+        if (pendingSince === 0 || pendingTitle !== title) {
+            pendingSince = Date.now();
+            pendingTitle = title;
+            showBy.restart();
+        }
+        wantCover();
+        showIfDue();
+    }
+    // Load the cover the player names now, if it is not the one on show or on its way.
+    function wantCover() {
+        if (liveArt === heldArtKey || coverLoader.want === liveArt)
+            return;
+        coverLoader.want = liveArt;
+        if (liveArt.startsWith("http")) {
+            coverLoader.source = "";   // fetched first (coverFetch), the URL itself if that fails
+            if (!coverFetch.running)
+                startFetch();
+        } else {
+            coverLoader.source = liveArt;
+        }
+    }
+    function coverIn() {
+        return liveArt === heldArtKey || liveArt === ""
+            || (coverLoader.want === liveArt && String(coverLoader.source) !== "" && coverLoader.status !== Image.Loading);
+    }
+    // A cover on the web is fetched into a file first (curl: 0.2 s; the Image's own download of
+    // the same URL: 0.5 s), into one of six files written over in turn. Failing that, the URL
+    // is loaded as it is.
+    property int coverSlot: 0
+    function startFetch() {
+        coverSlot = (coverSlot + 1) % 6;
+        coverFetch.art = liveArt;
+        const dest = home + "/.cache/rice/covers/slot" + coverSlot;
+        // a slot's file is written over in turn: the "?..." makes each song's a picture of its own
+        coverFetch.shown = "file://" + dest + "?" + Qt.md5(liveArt);
+        coverFetch.command = ["sh", "-c", 'mkdir -p "${2%/*}" && curl -sfL --proto "=http,https" --max-time 4 '
+            + '--max-filesize 20000000 -o "$2.part" -- "$1" && mv -f "$2.part" "$2"', "sh", liveArt, dest];
+        coverFetch.running = true;
+    }
+    Process {
+        id: coverFetch
+        property string art: ""    // the cover (URL) being fetched
+        property string shown: ""  // what is loaded once it is in
+        onExited: code => {
+            if (art !== root.liveArt) {   // a newer song came meanwhile: its cover now
+                if (coverLoader.want === root.liveArt && String(coverLoader.source) === "" && root.liveArt.startsWith("http"))
+                    root.startFetch();
+                return;
+            }
+            if (coverLoader.want === art && String(coverLoader.source) === "")
+                coverLoader.source = code === 0 ? shown : art;
+            root.showIfDue();
+        }
+    }
+    function showIfDue() {
+        if (pendingSince === 0 || !coverIn())
+            return;   // the cover's arrival comes back here
+        if (heard())
+            commitTrack();
+        else
+            heardPoll.start();
+    }
+    Timer {
+        id: heardPoll   // while a named song with its cover in waits to be heard
+        interval: 10
+        repeat: true
+        onTriggered: root.showIfDue()
+    }
+    Timer {
+        id: showBy   // a cover that never loads, a song that opens in silence: shown anyway
+        interval: 5000
+        onTriggered: root.commitTrack()
+    }
+    Image {
+        id: coverLoader
+        property string want: ""
+        visible: false
+        asynchronous: true
+        fillMode: Image.PreserveAspectCrop   // part of the cache key, as sourceSize: as CoverImage's
+        sourceSize: root.coverSize
+        onStatusChanged: root.showIfDue()
+    }
+
+    // ---- heard: the player's sound, from scripts/rice-heard ("on" / "off" as it starts and stops,
+    // "delay N" for a Bluetooth output, "none" with no stream of the player's). Run only while
+    // the player plays (and 10 s on, so a pause between songs does not stop it); not running, or
+    // nothing found to listen to, a song is shown when its cover is in. A program of its own on
+    // purpose, not Quickshell's PwNodePeakMonitor: turned on and off around a song change that
+    // crashed the whole shell (a segfault in pw_stream_queue_buffer, three starts in a row), and
+    // it reads no peaks at all from a stream that openTHX has upmixed to 8 channels.
+    property bool soundKnown: false
+    property bool soundOn: false
+    property real soundOnAt: 0     // Date.now() of the last "on" / "off"
+    property real soundOffAt: 0
+    property int soundDelay: 0     // ms the output adds before the sound is heard
+    // Is the pending song (named at pendingSince) being heard?
+    function heard() {
+        if (!soundKnown || !player)
+            return true;
+        const now = Date.now(), t = pendingSince;
+        if (soundOn) {
+            // The sound came (back) on after the first sign of the song: this is it. A skip:
+            // the old song plays on for up to a second, then silence while the new one loads,
+            // then this; the title comes anywhere from before that silence to 0.5 s into the song.
+            if (soundOnAt >= changeSince)
+                return now - soundOnAt >= soundDelay;
+            // ...or after a silence that ended just before the first sign: the last song ended
+            // by itself, and this one was named into it (0.2-0.65 s, measured).
+            if (soundOffAt > 0 && soundOnAt > soundOffAt && changeSince - soundOnAt <= 1000)
+                return now - soundOnAt >= soundDelay;
+            // Still on from before, and no silence in the 0.3 s since it was named: none is
+            // coming, one song ran into the next.
+            return now - t >= 300;
+        }
+        // Silent: it has not started. Paused all along: skipped while paused, nothing to wait for.
+        return !playingNow && now - t >= 2500;
+    }
+    readonly property bool playingNow: player !== null && player.isPlaying
+    onPlayingNowChanged: if (!playingNow) listenOn.restart()
+    readonly property bool listening: player !== null && (playingNow || listenOn.running)
+    Timer {
+        id: listenOn
+        interval: 10000
+    }
+    // which app to listen to, and on which output: a change starts the listener afresh
+    readonly property string heardKey: !player ? "" : [player.identity, player.desktopEntry, String(player.dbusName || "").split(".").slice(3).join(".").replace(/\.instance\d+$/, ""), btName].join("\n")
+    onHeardKeyChanged: {
+        heardStarts = 0;
+        heardRestart.restart();
+    }
+    Timer {
+        id: heardRestart   // stopped for this long, so the old one is gone before the new one starts
+        interval: 300
+    }
+    property int heardStarts: 0   // it ended by itself this often: after 5 it is left (until the player changes)
+    Process {
+        id: heardProc
+        command: [root.home + "/.local/bin/rice-heard"].concat(root.heardKey.split("\n").slice(0, 3).filter(h => h.length >= 3))
+        running: root.listening && root.heardStarts < 5 && !heardRestart.running
+        stdout: SplitParser {
+            onRead: line => {
+                const now = Date.now();
+                noneWait.stop();
+                if (line === "on") {
+                    root.soundKnown = true;
+                    root.soundOn = true;
+                    root.soundOnAt = now;
+                } else if (line === "off") {
+                    root.soundKnown = true;
+                    root.soundOn = false;
+                    root.soundOffAt = now;
+                } else if (line === "none") {
+                    root.soundOn = false;   // between two streams, or (after noneWait) nothing to listen to
+                    noneWait.restart();
+                } else if (line.startsWith("delay ")) {
+                    root.soundDelay = Math.max(0, Math.min(600, parseInt(line.slice(6)) || 0));
+                }
+                root.showIfDue();
+            }
+        }
+        onRunningChanged: {
+            if (running)
+                return;
+            root.soundKnown = false;
+            root.soundOn = false;
+            if (root.listening && !heardRestart.running)
+                root.heardStarts++;   // it ended by itself (not stopped here): started again, a few times
+            root.showIfDue();
+        }
+    }
+    Timer {
+        id: noneWait
+        interval: 1500
+        onTriggered: {
+            root.soundKnown = false;
+            root.showIfDue();
+        }
+    }
+
+    // The track's length for the seek bars, which show only with one: tidal-hifi reports 0 for a
+    // moment around a new track (and now and then mid-song), and the seek bar went and came back,
+    // the mini player shrinking and growing with it. A drop to 0 is believed after 2 s. A new
+    // track's length shows with its title (commitTrack); looked at once the update that brought
+    // it is all in, so a length that came before the title in it is held too.
+    readonly property real liveLength: player && player.lengthSupported ? player.length : 0
+    property real shownLength: 0
+    onLiveLengthChanged: Qt.callLater(applyLength)
+    function applyLength() {
+        if (holding)
+            return;
+        if (liveLength > 0) {
+            lengthDrop.stop();
+            shownLength = liveLength;
+        } else {
+            lengthDrop.restart();
+        }
+    }
+    Timer {
+        id: lengthDrop
+        interval: 2000
+        onTriggered: root.shownLength = root.liveLength
+    }
+    // the seek bars' position: read once a second while a pop-up shows it, held while a new
+    // track gathers, and the new track's from the moment its title shows (commitTrack)
+    property real shownPosition: 0
+    function seek(v) {
+        if (player) {
+            player.position = v;
+            shownPosition = v;
+        }
+    }
     readonly property bool canPlay: player ? player.canTogglePlaying : lastTitle !== "" || musicApp !== ""
     // the app's name as Settings > Default apps writes it
     readonly property string musicName: ({ "tidal-hifi": "TIDAL", "spotify": "Spotify" })[musicApp] || lastPlayerName || "music app"
@@ -426,7 +746,12 @@ Singleton {
         running: root.player !== null && root.player.isPlaying && Popup.mode !== ""
         interval: 1000
         repeat: true
-        onTriggered: root.player.positionChanged()
+        triggeredOnStart: true
+        onTriggered: {
+            root.player.positionChanged();
+            if (!root.holding)
+                root.shownPosition = root.player.position;
+        }
     }
 
     function fmtTime(s) {

@@ -42,7 +42,7 @@ Box {
     }
 
     Rectangle {
-        visible: Notifs.unread > 0
+        visible: Notifs.unreadShown > 0   // steady through a music app's next-track notification
         anchors.verticalCenter: parent.verticalCenter
         width: Math.max(16, count.implicitWidth + 8)
         height: 16
@@ -51,7 +51,7 @@ Box {
         Text {
             id: count
             anchors.centerIn: parent
-            text: Notifs.unread > 99 ? "99+" : Notifs.unread
+            text: Notifs.unreadShown > 99 ? "99+" : Notifs.unreadShown
             font.family: Theme.fontFamily
             font.pixelSize: 10
             font.bold: true
