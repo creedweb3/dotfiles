@@ -2671,6 +2671,16 @@ body {
 }
 body { --bg-floating: color-mix(in srgb, {{color4}} 6%, var(--n-bg)); }   /* menus and pop-ups stay solid */
 
+/* ...nearly: 10% shows through. The theme only paints them inside its own panel-blur block, and the rice turns that off (Hyprland
+   blurs instead), so menus fell back to Discord's surface colour and showed the list through them. */
+.menu_M3qk4j, .tooltip_3_v8qp, .tooltipLayer_ZDdyhE .tooltip_ZDdyhE,
+.popover_DpHsW6.popover_DpHsW6 /* message hover actions */, .contentWrapper_58b0l2 /* emoji / gif */,
+.root__KoJTP /* modals */, .outer_P1YEjQ.user-profile-popout:not(.custom-theme-background),
+.autocomplete_rg6La1, .container_cbVzxY /* search suggestions */, .messagesPopoutWrap_6bgemo /* inbox */,
+.popout_j5xNzb /* channel hover popout */ {
+    background: color-mix(in srgb, var(--bg-floating) 90%, transparent) !important;   /* 10% see-through */
+}
+
 /* Themecord's round server icons (Discord cuts them into rounded squares now) */
 [class*="guilds_"] foreignObject { mask: none !important; -webkit-mask: none !important; }
 [class*="guilds_"] foreignObject > *,

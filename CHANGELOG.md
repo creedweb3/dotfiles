@@ -9,6 +9,21 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- The selected place in KDE file pickers (and Dolphin's sidebar) is readable when the window isn't
+  focused. KDE draws that row in plain text colour, and on a grey wallpaper the selection fill
+  was the same colour as the text. An unfocused selection is now a dim fill. `rice-contrast`
+  checks this pair too: it missed it before.
+- Discord's right-click menus, tooltips and pop-ups are nearly solid again (10% see-through). Both
+  themes only filled them in when their own blur was on, which the rice turns off (Hyprland
+  blurs instead), so the list behind showed through.
+- Qt and KDE apps' text is bigger (12 pt, was 10). Existing installs get it on the next
+  `install.sh`, or by setting it in qt6ct.
+- File pickers have room to breathe: they open as a large floating window in the middle of the
+  screen (60% x 70%), the Places sidebar keeps its icons at 32 px instead of shrinking them to
+  fit (the disk bars ran over the names), and the sidebar is wide enough for its longest names.
+
 ## [1.7.0] - 2026-12-04
 
 ### Added

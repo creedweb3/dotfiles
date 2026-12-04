@@ -240,6 +240,15 @@ hl.window_rule({
     match = { class = "^(pavucontrol|blueman-manager|nm-connection-editor|openthx|dev\\.openthx\\.openthx)$" },
     float = true,
 })
+-- File pickers (KDE's, through the portal) open as a roomy floating box, centred. As a small dialog
+-- the Places sidebar had no room: its rows squeezed together and the disk bars ran over the names.
+hl.window_rule({
+    name = "file-picker",
+    match = { class = "^(org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde)$" },
+    float = true,
+    size = { "monitor_w * 0.6", "monitor_h * 0.7" },
+    move = { "(monitor_w - window_w) / 2", "(monitor_h - window_h) / 2" },
+})
 
 -- The Quickshell bar and pop-ups sit on blurred glass.
 -- ignore_alpha above 0 keeps the see-through gaps between bar boxes unblurred.

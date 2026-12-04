@@ -302,9 +302,17 @@ standard_dialogs=default
 style=Fusion
 
 [Fonts]
-fixed="JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
-general="JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+fixed="JetBrainsMono Nerd Font,12,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+general="JetBrainsMono Nerd Font,12,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 EOT
+    # File pickers (KDE's, through the portal): Places icons at a fixed 32 px (rows follow the icon
+    # size; left to resize, they shrank to fit a small dialog and the disk bars ran over the names),
+    # and a sidebar wide enough for "Modified Yesterday".
+    if command -v kwriteconfig6 >/dev/null; then
+        kwriteconfig6 --file xdg-desktop-portal-kderc --group "KFileDialog Settings" --key "Places Icons Auto-resize" false
+        kwriteconfig6 --file xdg-desktop-portal-kderc --group "KFileDialog Settings" --key "Places Icons Static Size" 32
+        kwriteconfig6 --file xdg-desktop-portal-kderc --group "KFileDialog Settings" --key "Speedbar Width" 250
+    fi
 
     # GTK apps: adw-gtk3 (so GTK 3 matches libadwaita), dark, JetBrains Mono, Papirus icons.
     # "rice" is adw-gtk3-dark with the wallpaper colours, written by wallust
