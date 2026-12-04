@@ -16,7 +16,8 @@ btop      = { template = "btop.theme",     target = "~/.config/btop/themes/wallu
 cava      = { template = "cava",           target = "~/.config/cava/config" }
 fastfetch = { template = "fastfetch.jsonc", target = "~/.config/fastfetch/config.jsonc" }
 spicetify = { template = "spicetify.ini",  target = "~/.config/spicetify/Themes/wallust/color.ini" }
-vesktop   = { template = "vesktop.css",    target = "~/.config/vesktop/themes/wallust.theme.css" }
+system24  = { template = "system24.css",   target = "~/.config/vesktop/themes/system24.theme.css" }
+themecord = { template = "themecord.css",  target = "~/.config/vesktop/themes/themecord.theme.css" }
 # GTK 3: a theme ("rice"), so running apps recolour live (gtk3-theme.css says why).
 gtk3      = { template = "gtk.css",        target = "~/.local/share/themes/rice/gtk-3.0/colors.css" }
 gtk3theme = { template = "gtk3-theme.css", target = "~/.local/share/themes/rice/gtk-3.0/gtk.css" }
