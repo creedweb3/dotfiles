@@ -429,11 +429,13 @@ EOT
         spicetify config current_theme wallust color_scheme Base >/dev/null || true
     fi
 
-    # Discord (Vesktop): turn the wallust theme on in Vencord's settings, so Discord follows the
-    # wallpaper from the start. Vesktop rewrites that file while it runs, so only while it is closed.
+    # Discord (Vesktop): turn the system24 (rice) theme on in Vencord's settings, so Discord follows
+    # the wallpaper from the start (Themecord (rice) is the other one to pick). The old "wallust"
+    # theme is gone, so it is taken off the list. Vesktop rewrites that file while it runs, so only
+    # while it is closed.
     if command -v vesktop >/dev/null; then
         if pgrep -x vesktop >/dev/null; then
-            note "Discord theme: turn on wallust.theme.css in Vencord Settings > Themes (Vesktop was open)"
+            note "Discord theme: turn on \"system24 (rice)\" in Vencord Settings > Themes (Vesktop was open)"
         else
             python3 -I - "$HOME/.config/vesktop/settings/settings.json" <<'PY' ||
 import json, os, sys
@@ -443,13 +445,16 @@ try:
 except FileNotFoundError:
     s = {}   # never opened yet: Vencord fills in its defaults around this
 themes = s.setdefault("enabledThemes", [])
-if "wallust.theme.css" not in themes:
-    themes.append("wallust.theme.css")
+before = list(themes)
+themes[:] = [t for t in themes if t != "wallust.theme.css"]
+if not any(t in themes for t in ("system24.theme.css", "themecord.theme.css")):
+    themes.append("system24.theme.css")
+if themes != before:
     os.makedirs(os.path.dirname(p), exist_ok=True)
     json.dump(s, open(p + ".rice", "w"), indent=4)
     os.replace(p + ".rice", p)
 PY
-                note "Discord theme: turn on wallust.theme.css in Vencord Settings > Themes"
+                note "Discord theme: turn on \"system24 (rice)\" in Vencord Settings > Themes"
         fi
     fi
 
