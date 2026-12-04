@@ -414,6 +414,12 @@ Quickshell is the notification daemon. If mako is installed, remove it
   has all of it). The line along the bottom is the time left and pauses while
   you point at one. Critical ones stay until dismissed. Settings > Panels >
   notifications picks a wallpaper tint or neutral.
+- **A new song** shows when you hear it: its title, artist, cover, seek bar
+  and notification change together, in the bar and every pop-up, at the moment
+  its sound starts. A player names its next song a little before or after it
+  plays, so the shell listens to the player's own sound (`scripts/rice-heard`,
+  only while music plays). Skipping fast, only the song that ends up playing
+  shows.
 - **Music notifications** (a new track) wait until you stop skipping, then
   only the last one shows, in place of the previous track's, in the pop-ups and
   the centre.
@@ -664,10 +670,17 @@ switch.
   writes a heartbeat twice a second; the watchdog reads it every second (no
   programs started, ~no CPU). A crashed shell is back in about 2 s; one with no
   response for 2 s, or stalling for over 1 s 3 times in 2 minutes, is replaced
-  (the heaviest normal action pauses it 44 ms); so is one busy with nothing
-  happening for 5 minutes. Never
-  while the whole PC is loaded, and at most 3 times in 15 minutes. Every stall,
-  restart and a minute-by-minute history: `~/.cache/rice/barwatch/`
+  (the heaviest normal action pauses it 44 ms); so is one that lags (8 hitches
+  of 0.25 s in a minute), and one busy with nothing happening for 5 minutes.
+  Never while the whole PC is loaded. A shell that keeps failing is not given
+  up on: after 3 restarts in 15 minutes the next tries come 1, 2, 4, then every
+  8 minutes apart, and at once when one of its files changes. The watchdog
+  starts itself again if it stops, and nothing it asks of another program can
+  hold it up. Every stall, restart and a minute-by-minute history:
+  `~/.cache/rice/barwatch/`
+- `scripts/rice-heard`: tells the shell when the music player's sound starts
+  and stops (it taps the player's own stream, never the microphone), so a new
+  song is shown as it is heard
 - `scripts/rice-qs-rebuild`: rebuilds Quickshell for the installed Qt;
   `pacman/rice-quickshell.hook` checks it after Qt updates
 - `sddm/`: the login screen theme
