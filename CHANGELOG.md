@@ -9,6 +9,20 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- A new song shows when you hear it. A music player names its next song before or after that
+  song plays (TIDAL on a skip: up to 1.4 s before; at the end of a song: up to 0.6 s after), so
+  the bar and the pop-ups changed ahead of the music or behind it. The shell now listens to the
+  player's own sound (`scripts/rice-heard`: a small program of its own that runs only while
+  music plays, and taps the player's stream, never the microphone) and shows a named song the
+  moment its sound starts. Skipping fast, only the song that ends up playing shows. The delay
+  of the output is added (what PipeWire reports for it: about 0.2 s for a Bluetooth speaker), so
+  the change comes when you hear the song, not when it leaves the PC. Without the helper, or
+  with nothing to listen to, a song shows when its cover is in, as before.
+- New ipc: `panel player` opens (or closes) the mini player under the music box, as a click on
+  the box does.
+
 ### Fixed
 
 - The selected place in KDE file pickers (and Dolphin's sidebar) is readable when the window isn't
@@ -23,6 +37,32 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 - File pickers have room to breathe: they open as a large floating window in the middle of the
   screen (60% x 70%), the Places sidebar keeps its icons at 32 px instead of shrinking them to
   fit (the disk bars ran over the names), and the sidebar is wide enough for its longest names.
+- At a new song everything changes in one moment, in the bar, every pop-up and the music
+  notification: title, artist, cover, the seek bar's length and position, and the notification.
+  The bar no longer changes twice (TIDAL sends the artist up to a second before the title:
+  "old title - new artist", then the song), the disc no longer goes blank while the cover
+  loads, and the cover is in sooner (fetched in 0.2 s; it took 0.5 s).
+- TIDAL's notification pairing the old title with the new artists is no longer shown, nor the
+  same song's notification twice.
+- The mini player and the Media tab keep their seek bar through a song change, so they no longer
+  shrink and grow; a new title in the bar scrolls from its first letter, and a moment's pause
+  between songs no longer snaps the title back.
+- The mini player stays under the music box, exactly as wide and in line with it: it was placed
+  once, as it opened, so when the box then moved (the clock beside it widens by its unread badge
+  when a notification comes; the outer gap moves the whole bar) it was left wider than the box
+  or out of line with it; and it sat 1px to the right of the box at 125%.
+- The music box no longer jumps left and back at every song: the clock's unread badge went away
+  for a moment as the music app replaced its notification, narrowing the clock beside it.
+- The vinyl's texture is drawn when the panel first opens (it was asked for before its worker
+  had started).
+- The bar's watchdog (`rice-barwatch`) no longer gives up on a shell that keeps crashing: after
+  3 restarts in 15 minutes it left the bar gone until you restarted it by hand (and forgot one
+  was wanted at all). Now the next tries come 1, 2, 4, then every 8 minutes apart, and at once
+  when one of the shell's files changes. It also can no longer be held up by another program
+  (a frozen music app left it waiting for minutes; a notification about a frozen shell waited
+  on that shell), starts itself again if it stops on an error, starts a shell that never came
+  up at login or runs without a heartbeat, and quits with its session, so the next login's
+  watchdog is not kept out.
 
 ## [1.7.0] - 2026-12-04
 
