@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-04
+
 ### Fixed
 
 - `--personal`: a link opened from another app (a chat app, a terminal) did not open in your
