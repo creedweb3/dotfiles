@@ -9,11 +9,21 @@
 #      hypr/hyprland-portals.conf): folder and file dialogs list drives and pendrives live. Without
 #      it qBittorrent uses Qt's own picker, which lists only "/". The theme brings its own colours,
 #      so losing qt6ct's to the portal does not show.
+#   3. Downloads as fast as they go, with no seeding: no speed, connection or queue limits; a torrent
+#      stops the moment it finishes (share ratio limit 0, then Stop); every torrent also gets the
+#      trackers_best list from github.com/ngosang/trackerslist, which qBittorrent fetches itself, so
+#      magnets full of dead trackers still find peers; 100 new connections a second (30 by default)
+#      and every tracker announced to. Set along with the theme, so also only once it is closed.
+#   4. Peers can connect in: the torrent port is fixed at 21480 and, when ufw is on, opened in it,
+#      along with UDP from the router so qBittorrent hears its UPnP replies and can open the port
+#      on the router by itself. Some routers send those replies from a random port, so a rule for
+#      port 1900 alone does not let them in and qBittorrent logs "no router found".
 #
 # The window rule that keeps it fully opaque is in personal/hypr/rice-personal.lua.
 set -eu
 repo=creedweb3/qbittorrent-theme
 tag=v1.0.0
+port=21480
 conf="$HOME/.config/qBittorrent"
 theme="$conf/themes/rice"
 
@@ -28,9 +38,28 @@ if [ -f "$src" ]; then
     if cmp -s "$dst.rice" "$dst"; then rm -f "$dst.rice"; else mv "$dst.rice" "$dst"; echo "launcher: qBittorrent opens with the portal's file picker"; fi
 fi
 
+# 4. the firewall: ufw only, and only when it is on. install.sh has sudo cached; by hand, sudo asks.
+# A rule it could not add makes the script end in failure, so install.sh says to run it again.
+fw_failed=0
+if command -v ufw >/dev/null && systemctl is-active -q ufw; then
+    if [ -t 0 ]; then as_root=(sudo); else as_root=(sudo -n); fi
+    gw=$(ip -4 route show default 2>/dev/null | awk '{print $3; exit}')
+    rules=("$port")
+    [ -n "$gw" ] && rules+=("from $gw proto udp")
+    for rule in "${rules[@]}"; do
+        # shellcheck disable=SC2086 # the rule is words for ufw
+        if out=$("${as_root[@]}" ufw allow $rule 2>&1); then
+            case $out in *"Rule added"*) echo "firewall: ufw allow $rule" ;; esac
+        else
+            echo "firewall: could not run it, do it by hand: sudo ufw allow $rule" >&2
+            fw_failed=1
+        fi
+    done
+fi
+
 # 1. the theme
 if pgrep -x qbittorrent >/dev/null; then
-    echo "qBittorrent is open: quit it (File > Exit) and run $0 again for the Rice Mono theme" >&2
+    echo "qBittorrent is open: quit it (File > Exit) and run $0 again for the Rice Mono theme and download settings" >&2
     exit 1
 fi
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -44,31 +73,67 @@ if ! diff -rq "$new" "$theme" >/dev/null 2>&1; then
     echo "theme: Rice Mono $tag in $theme"
 fi
 
-# switch it on: [Preferences] General\UseCustomUITheme / CustomUIThemePath, the rest left as it is
-python3 -I - "$conf/qBittorrent.conf" "$theme/config.json" <<'PY'
+# 1 and 3 in qBittorrent's settings: only these keys, the rest left as it is
+python3 -I - "$conf/qBittorrent.conf" "$theme/config.json" "$port" <<'PY'
 import os, sys
-path, theme = sys.argv[1], sys.argv[2]
-want = {"General\\CustomUIThemePath": theme, "General\\UseCustomUITheme": "true"}
+path, theme, port = sys.argv[1], sys.argv[2], sys.argv[3]
+want = {
+    "Preferences": {
+        "General\\CustomUIThemePath": theme,
+        "General\\UseCustomUITheme": "true",
+    },
+    "BitTorrent": {
+        # stop the moment a download finishes: ratio limit 0, then Stop (not Remove)
+        "Session\\GlobalMaxRatio": "0",
+        "Session\\ShareLimitAction": "Stop",
+        # no limits: speed (0 = unlimited), connections and upload slots (-1), no queue
+        "Session\\GlobalDLSpeedLimit": "0",
+        "Session\\GlobalUPSpeedLimit": "0",
+        "Session\\UseAlternativeGlobalSpeedLimit": "false",
+        "Session\\BandwidthSchedulerEnabled": "false",
+        "Session\\MaxConnections": "-1",
+        "Session\\MaxConnectionsPerTorrent": "-1",
+        "Session\\MaxUploads": "-1",
+        "Session\\MaxUploadsPerTorrent": "-1",
+        "Session\\QueueingSystemEnabled": "false",
+        "Session\\uTPRateLimited": "false",
+        "Session\\Preallocation": "false",
+        # more peers, sooner
+        "Session\\AddTrackersFromURLEnabled": "true",
+        "Session\\AdditionalTrackersURL": "https://raw.githubusercontent.com/ngosang/trackerslist/master/trackers_best.txt",
+        "Session\\ConnectionSpeed": "100",
+        "Session\\AnnounceToAllTrackers": "true",
+        "Session\\AnnounceToAllTiers": "true",
+        # the port the firewall opens, and UPnP / NAT-PMP to open it on the router
+        "Session\\Port": port,
+    },
+    "Network": {
+        "PortForwardingEnabled": "true",
+    },
+}
 try:
     lines = open(path, encoding="utf-8").read().splitlines()
 except FileNotFoundError:
     lines = []
 before = list(lines)
-if "[Preferences]" not in lines:
-    lines += ([""] if lines else []) + ["[Preferences]"]
-start = lines.index("[Preferences]")
-end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
-for key, value in want.items():
-    hit = next((i for i in range(start + 1, end) if lines[i].split("=", 1)[0] == key), None)
-    if hit is None:
-        lines.insert(start + 1, f"{key}={value}")
-        end += 1
-    else:
-        lines[hit] = f"{key}={value}"
+for section, keys in want.items():
+    head = f"[{section}]"
+    if head not in lines:
+        lines += ([""] if lines else []) + [head]
+    start = lines.index(head)
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
+    for key, value in keys.items():
+        hit = next((i for i in range(start + 1, end) if lines[i].split("=", 1)[0] == key), None)
+        if hit is None:
+            lines.insert(start + 1, f"{key}={value}")
+            end += 1
+        else:
+            lines[hit] = f"{key}={value}"
 if lines != before:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".rice", "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     os.replace(path + ".rice", path)
-    print("settings: Rice Mono switched on")
+    print("settings: Rice Mono theme and download settings")
 PY
+exit "$fw_failed"
