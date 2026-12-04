@@ -561,6 +561,12 @@ step_personal() {
         personal/brave/brave-profile-entries >/dev/null 2>&1 ||
             note "Brave: after restoring your profiles, run $PWD/personal/brave/brave-profile-entries for a launcher entry per profile"
     fi
+    # qBittorrent (personal/qbittorrent/, kept by hand): the Rice Mono theme, switched on, and a
+    # launcher that gives it the portal's file picker. Only once it is installed and closed.
+    if [ -x personal/qbittorrent/qbittorrent-rice ] && command -v qbittorrent >/dev/null; then
+        personal/qbittorrent/qbittorrent-rice >/dev/null 2>&1 ||
+            note "qBittorrent: quit it, then run $PWD/personal/qbittorrent/qbittorrent-rice for the Rice Mono theme"
+    fi
     # openTHX copies its factory profiles on first run only when ~/.config/openthx/profiles does not
     # exist yet: never create it here. Restore into a set-up openTHX, else say how to later.
     if [ -d personal/openthx ]; then

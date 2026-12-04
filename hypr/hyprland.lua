@@ -226,12 +226,6 @@ hl.window_rule({
     match = { class = "^(com\\.anthropic\\.Claude)$" },
     opacity = "0.95 override 0.95 override",
 })
--- qBittorrent runs the pitch-black Rice Mono theme; at 0.91 the blurred wallpaper turned its #000000 into a haze.
-hl.window_rule({
-    name = "qbittorrent-opacity",
-    match = { class = "^(org\\.qbittorrent\\.qBittorrent|qbittorrent)$" },
-    opacity = "1.0 override 1.0 override",
-})
 hl.window_rule({
     name = "special-sysmon-qs",
     match = { title = "^(rice-sysmon)$" },
