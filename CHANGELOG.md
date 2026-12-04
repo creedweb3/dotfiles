@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-04
+
 ### Added
 
 - New Discord themes, in the wallpaper's colours: "system24 (rice)", refact0r's tui-style
