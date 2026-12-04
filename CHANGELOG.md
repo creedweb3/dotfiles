@@ -28,6 +28,11 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
   stock list of names. It shows a live thumbnail of each monitor, window and workspace, plus a
   region you draw. Click to pick, double click or Enter to share, Esc to cancel. "Remember this
   choice" starts ticked, so Discord's second ask for the same Go Live doesn't open it again.
+- The launcher's clipboard (`;`, SUPER+V) is split into text on the left and images on the
+  right. Enter pastes into the window you were in (CTRL+SHIFT+V in terminals), SHIFT+Enter only
+  copies. CTRL+P or the pin button pins an entry to a band on top, kept apart from the history so
+  clearing never loses it. Del deletes an entry; "clear all" (or SHIFT+Del) asks once, then wipes
+  the history. Links copied from Firefox show, paste and pin as the plain link.
 - Open / Save dialogs (browsers, Electron and GTK apps) are now KDE's, like Dolphin's: a Devices
   list in the sidebar shows pendrives and disks the moment they are plugged in and mounts one with
   a click. It needs the new `xdg-desktop-portal-kde` package; the update prints the `pacman` line.
@@ -43,6 +48,14 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 - The cursor was hard to find over white web pages and documents, since it is see-through white
   with no border. Every cursor shape now has a thin dark edge. It still looks the same on dark
   backgrounds and keeps the same size and hotspot.
+- A launcher shortcut (SUPER+V, SUPER+., CTRL+ALT+Delete) pressed while its mode is showing closes
+  the launcher again, as the launcher toggle does. "clear all" only shows with something to clear.
+- The clock's notification badge kept counting up: music track notifications replacing each other,
+  and ones closed by their app, still added to it, so it could show 6 with 1 in the centre. It now
+  counts only the unread notifications still in the centre.
+- The bar's music box briefly showed the old title with the new artist when TIDAL changed track.
+  It now waits until both have arrived.
+- The bar's stats hub disc has the same glass fill as the CPU and memory boxes.
 
 ## [1.5.2] - 2026-12-03
 
