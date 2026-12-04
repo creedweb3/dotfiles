@@ -39,14 +39,13 @@ Rectangle {
     color: style === "poster" ? Theme.panel : "transparent"
     clip: true
 
-    Image {
+    CoverImage {   // keeps the last cover while the next track's loads
         visible: root.style === "poster"
         anchors.fill: parent
-        source: root.style === "poster" ? root.art : ""
+        want: root.style === "poster" ? root.art : ""
         fillMode: Image.PreserveAspectCrop
-        asynchronous: true
         smooth: true
-        sourceSize: Qt.size(root.width * 2, root.height * 2)
+        sourceSize: Sys.coverSize   // the size Sys preloads the next cover at
     }
 
     // disc and vinyl: a round thing that turns while playing
@@ -96,7 +95,7 @@ Rectangle {
                 property string drawnKey: ""
                 property var px: null
                 function want() {
-                    if (wanted && key !== drawnKey) {
+                    if (wanted && key !== drawnKey && worker.ready) {
                         const rgb = c => [c.r, c.g, c.b];
                         worker.sendMessage({ key: key, n: n, texture: root.texture, seed: root.seed % 97,
                             a: rgb(Theme.accent), b: rgb(Theme.accent2), d: rgb(Theme.dim) });
@@ -108,6 +107,7 @@ Rectangle {
                 WorkerScript {
                     id: worker
                     source: "VinylTexture.js"
+                    onReadyChanged: tex.want()   // asked before the worker was up: ask again
                     onMessage: m => {
                         if (m.key !== tex.key)
                             return;   // a newer track is on its way
@@ -174,14 +174,13 @@ Rectangle {
             height: d
             anchors.centerIn: parent
 
-            Image {
+            CoverImage {   // keeps the last cover while the next track's loads
                 id: coverImg
                 anchors.fill: parent
-                source: root.style !== "poster" ? root.art : ""
+                want: root.style !== "poster" ? root.art : ""
                 fillMode: Image.PreserveAspectCrop
-                asynchronous: true
                 smooth: true
-                sourceSize: Qt.size(cover.width * 2, cover.height * 2)
+                sourceSize: Sys.coverSize   // the size Sys preloads the next cover at
                 visible: false
                 layer.enabled: true
                 layer.smooth: true

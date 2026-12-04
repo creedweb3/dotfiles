@@ -319,6 +319,14 @@ PanelWindow {
         // only by the room before the centre row (and under 110 it shrinks to the eq bars).
         maxWidth: Theme.snap(Math.min(centreRow.x - Theme.gap * 2 - (clock.x + clock.width + Theme.gap),
                                       sysRow.width - clock.width - Theme.gap))
+        // `panel player` (ipc): the mini player, from the focused screen's music box
+        Connections {
+            target: Popup
+            function onPlayerRequested() {
+                if (Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === bar.screen.name)
+                    music.togglePlayer();
+            }
+        }
     }
 
     Row {

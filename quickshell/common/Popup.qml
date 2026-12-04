@@ -34,6 +34,9 @@ Singleton {
     // SUPER+A (panel ipc thx): the bar on the focused screen opens the openTHX pop-up from its thx
     // box, measured at that moment exactly as a click does (Bar.qml)
     signal thxRequested()
+    // `panel player` (ipc): the bar on the focused screen opens (or closes) the mini player under
+    // its music box, placed as a click on the box places it (Bar.qml)
+    signal playerRequested()
 
     // One at a time: whatever opened last is in front, and everything else closes. "popup" for the
     // quick panel and the small pop-ups (mode / side), else an overlay's name (OverlayWindow).

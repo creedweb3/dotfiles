@@ -20,6 +20,31 @@ Singleton {
     // closed by its app or expired drops out, so the clock never shows more than the centre has.
     property var unreadList: []
     readonly property int unread: unreadList.length
+    // What the clock's badge shows: unread, but a drop waits a moment. A music app closes its
+    // last song's notification as the next song starts, and the new one counts only once that
+    // song shows (showMedia: it waits for the song to be heard), so the badge went 1, gone, 1:
+    // the clock narrowed and widened, and the music box beside it jumped left and back with
+    // every song. A drop shows after 1.5 s, and not while a music notification is waiting to be
+    // shown. Rises show at once, and opening the centre (markRead) clears it at once.
+    property int unreadShown: 0
+    onUnreadChanged: {
+        if (unread >= unreadShown) {
+            unreadDrop.stop();
+            unreadShown = unread;
+        } else {
+            unreadDrop.restart();
+        }
+    }
+    Timer {
+        id: unreadDrop
+        interval: 1500
+        onTriggered: {
+            if (root.pendingMedia)
+                restart();
+            else
+                root.unreadShown = root.unread;
+        }
+    }
     property bool dnd: false
     property var times: ({})         // notification id -> arrival time (ms)
 
@@ -63,7 +88,7 @@ Singleton {
 
     // ---- music: a media player's "now playing" notification (TIDAL, Spotify... one per track).
     // Skipping through tracks sent one each: a stack of toasts and a centre full of them. Now
-    // each waits until the tracks settle (no new one for 0.6 s) and only the last shows: it
+    // each waits until the tracks settle (no new one for 0.15 s) and only the last shows: it
     // takes the place of that app's previous track notification, in the toasts and in the centre
     // (the older ones are dismissed), and counts once. Other notifications are untouched.
     function key(s) {
@@ -90,20 +115,47 @@ Singleton {
     property var pendingMedia: null
     Timer {
         id: mediaSettle
-        interval: 600
-        onTriggered: {
-            const n = root.pendingMedia;
-            root.pendingMedia = null;
-            if (!n || !n.tracked)
-                return;
-            const old = server.trackedNotifications.values.filter(o => o !== n && root.isMedia(o) && root.key(o.appName) === root.key(n.appName));
-            if (Popup.side !== "nc")
-                root.addUnread(n);
-            if (!root.dnd || root.isCritical(n))
-                root.toasts = [n].concat(root.toasts.filter(x => x !== n && old.indexOf(x) < 0));
-            for (const o of old)
-                o.dismiss();
+        interval: 150   // gathers a skip's burst; the toast also waits for its track (showMedia)
+        onTriggered: root.showMedia(false)
+    }
+    // Shown with the track: the bar and the pop-ups change track only once the song is heard and
+    // its cover is in (Sys.heldTitle), so the toast waits for that too (9 s at most: longer than
+    // Sys waits) instead of naming the new song while they still show the old one.
+    // Nor while a song is still being gathered (Sys.holding): tidal-hifi sends a notification
+    // with each of its updates, and on a skip the first one pairs the old title with the new
+    // artists; the one for the song itself follows and takes its place (pendingMedia).
+    function mediaInStep() {
+        return Sys.idle || (!Sys.holding && (Sys.title === "" || Sys.heldTitle === Sys.title));
+    }
+    Timer {
+        id: mediaWait
+        interval: 9000
+        onTriggered: root.showMedia(true)
+    }
+    Connections {
+        target: Sys
+        function onHeldTitleChanged() {
+            if (mediaWait.running && root.mediaInStep())
+                root.showMedia(true);
         }
+    }
+    function showMedia(force) {
+        if (!force && !mediaInStep()) {
+            mediaWait.restart();
+            return;
+        }
+        mediaWait.stop();
+        const n = root.pendingMedia;
+        root.pendingMedia = null;
+        if (!n || !n.tracked)
+            return;
+        const old = server.trackedNotifications.values.filter(o => o !== n && root.isMedia(o) && root.key(o.appName) === root.key(n.appName));
+        if (Popup.side !== "nc")
+            root.addUnread(n);
+        if (!root.dnd || root.isCritical(n))
+            root.toasts = [n].concat(root.toasts.filter(x => x !== n && old.indexOf(x) < 0));
+        for (const o of old)
+            o.dismiss();
     }
 
     function hideToast(n) {
@@ -146,6 +198,8 @@ Singleton {
     // Opening the centre counts everything as read.
     function markRead() {
         unreadList = [];
+        unreadDrop.stop();
+        unreadShown = 0;
     }
 
     Connections {
@@ -190,9 +244,16 @@ Singleton {
                 root.times = left;
             });
             if (root.isMedia(n) && !root.isCritical(n)) {
+                // the same song said twice (tidal-hifi does now and then): the one showing stays
+                const app = root.key(n.appName);
+                if (root.toasts.some(o => o !== n && root.key(o.appName) === app && o.summary === n.summary && o.body === n.body)) {
+                    n.dismiss();
+                    return;
+                }
                 // a track skipped past before it settled never shows: gone from the centre too
                 const skipped = root.pendingMedia;
                 root.pendingMedia = n;
+                mediaWait.stop();
                 mediaSettle.restart();
                 if (skipped && skipped !== n)
                     skipped.dismiss();
