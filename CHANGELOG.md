@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-04
+
 ### Fixed
 
 - With openTHX on, a new song showed in the bar and the pop-ups 0.1 to 0.2 s before it was
