@@ -117,8 +117,16 @@ fi
 if has '^hypr/xdph\.conf$' && systemctl --user -q is-active xdg-desktop-portal-hyprland.service 2>/dev/null; then
     systemctl --user restart xdg-desktop-portal-hyprland.service && say "screen sharing restarted with its new settings"
 fi
-# which backend answers what (file pickers from KDE) is read only when the portal starts
-if has '^hypr/hyprland-portals\.conf$' && systemctl --user -q is-active xdg-desktop-portal.service 2>/dev/null; then
+# which backend answers what (file pickers from KDE) is read only when the portal starts: restart
+# it when that file changed, or when KDE's portal arrived (or the file was linked) after it started,
+# as when xdg-desktop-portal-kde was installed after the pull that brought it in
+portal_started=$(date -d "$(systemctl --user show xdg-desktop-portal.service -p ActiveEnterTimestamp --value 2>/dev/null)" +%s 2>/dev/null || echo 0)
+portal_newer=0
+for f in /usr/share/xdg-desktop-portal/portals/kde.portal "$HOME/.config/xdg-desktop-portal/hyprland-portals.conf"; do
+    [ -e "$f" ] && [ "$(stat -c %Z "$f")" -gt "$portal_started" ] && portal_newer=1
+done
+if { has '^hypr/hyprland-portals\.conf$' || [ "$portal_newer" = 1 ]; } &&
+    systemctl --user -q is-active xdg-desktop-portal.service 2>/dev/null; then
     systemctl --user restart xdg-desktop-portal.service && say "file pickers restarted with their new settings"
 fi
 # Discord: the old "wallust" theme is gone; whoever had it on gets "system24 (rice)" instead
@@ -221,6 +229,8 @@ extra=$(grep -q 0x10de <<< "$gpu" && echo libva-nvidia-driver; grep -q 0x8086 <<
 missing=$( { sed 's/#.*//' "$repo/packages/core.pacman"; echo "$extra"; } | xargs pacman -T 2>/dev/null)
 if [ -n "$missing" ]; then
     say "new packages to install: sudo pacman -S --needed $(echo "$missing" | paste -sd' ')"
+    grep -qx xdg-desktop-portal-kde <<< "$missing" &&
+        say "  then switch the file pickers to KDE's: systemctl --user restart xdg-desktop-portal"
 fi
 missing=$(sed 's/#.*//' "$repo/packages/core.aur" | xargs pacman -T 2>/dev/null)
 if [ -n "$missing" ]; then

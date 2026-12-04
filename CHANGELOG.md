@@ -9,6 +9,13 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- After updating to 1.6.0 and installing `xdg-desktop-portal-kde`, file pickers stayed GTK's
+  until you logged out, since the portal picks its backends only when it starts. The update now
+  prints the restart line with the `pacman` one, and `./install.sh --yes` and the next pull restart
+  a portal that started before KDE's arrived.
+
 ## [1.6.0] - 2026-12-04
 
 ### Added
