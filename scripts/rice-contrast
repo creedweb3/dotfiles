@@ -312,6 +312,10 @@ def qt_auto(c):
                        ("ToolTipText", "ToolTipBase"), ("Link", "Base"), ("LinkVisited", "Base")):
             if f"{grp}.{fg}" in c and f"{grp}.{bg}" in c:
                 yield f"{grp}.{fg}", f"{grp}.{bg}", lvl, f"Qt {grp}"
+        # KDE's Places sidebar (file pickers, Dolphin) keeps plain Text on a selected row while its
+        # window is unfocused, so the inactive selection fill has to carry Text too.
+        if grp == "inactive" and f"{grp}.Text" in c and f"{grp}.Highlight" in c:
+            yield f"{grp}.Text", f"{grp}.Highlight", "text", "Qt inactive, KDE sidebar selection (unfocused)"
         if grp != "disabled" and f"{grp}.PlaceholderText" in c:
             yield f"{grp}.PlaceholderText", f"{grp}.Base", "hint", f"Qt {grp}, placeholder text"
 
