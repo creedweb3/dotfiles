@@ -267,8 +267,12 @@ there yet, the install summary says to run `personal/brave/brave-default-profile
 afterwards. If `personal/qbittorrent/` is there (kept by hand) and qBittorrent is
 installed, it gets the pitch-black Rice Mono theme (from
 [qbittorrent-theme](https://github.com/creedweb3/qbittorrent-theme), pinned to a
-release), a launcher that gives it the portal's file picker with live drives, and a
-fully opaque window (`personal/hypr/rice-personal.lua`); if qBittorrent was open,
+release), a launcher that gives it the portal's file picker with live drives, a
+fully opaque window (`personal/hypr/rice-personal.lua`) and settings for the fastest
+downloads with no seeding: no speed, connection or queue limits, a torrent stops the
+moment it finishes, and every torrent gets a fresh list of working public trackers.
+Its port (21480) is opened in ufw, along with UDP from the router so qBittorrent can
+open the port on the router itself through UPnP; if qBittorrent was open,
 the install summary says to quit it and run `personal/qbittorrent/qbittorrent-rice`.
 openTHX is installed separately (its own repo): after
 installing and opening it once, the install summary gives the one line that
