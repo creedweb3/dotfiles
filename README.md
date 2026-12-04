@@ -365,6 +365,11 @@ run. If Quickshell dies mid-recording, press CTRL+ALT+Escape (or run
 Apps that ask for admin rights show the rice's own password prompt (Quickshell
 is the polkit agent).
 
+Sharing the screen (Discord Go Live, a browser, OBS) opens the rice's picker
+(`rice-sharepick`, set in `hypr/xdph.conf`): live thumbnails of each monitor,
+window and workspace, or a region you draw. Enter shares, Esc cancels; keep
+"remember this choice" ticked so Discord asks only once per Go Live.
+
 ## Quick panel
 
 SUPER+X, or click the bar's centre. Tabs: Dashboard, Media, System, Deck and Theme.
@@ -591,6 +596,9 @@ switch.
 - `hypr/hyprland.lua`: compositor, gaps, blur, opacity, keys (Hyprland 0.57+
   reads only Lua)
 - `hypr/hyprlock.conf`, `hypr/hypridle.conf`: lock screen and idle timeouts
+- `hypr/xdph.conf`, `scripts/rice-sharepick`, `quickshell/sharepick.qml` (+
+  `sharepick/`): screen sharing; the portal runs the picker, a Quickshell of its
+  own (`qs -p`), and reads the choice it prints
 - `quickshell/`: bar, quick panel, OSD, shortcuts sheet, launcher, wallpaper
   picker, settings, system monitor (`sysmon/`) and password prompt; linked to
   `~/.config/quickshell/rice`, run as `qs -c rice`
