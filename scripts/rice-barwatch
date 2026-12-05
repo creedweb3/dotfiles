@@ -25,8 +25,9 @@
 #             goes in the history line ("lag 3/1.2s")
 #   busy      responding, but working with nothing happening: over 12% of a core for a whole
 #             minute with nothing playing (30% while music or a video plays: the music box's
-#             equaliser and scrolling title use some), or over 1500 MB of memory (a fresh shell
-#             holds ~600 MB, most of it GPU driver libraries), 5 minutes in a row, and still so
+#             equaliser and scrolling title use some), or over 1500 MB of memory (in RAM plus
+#             compressed in zram; a fresh shell holds ~550 MB, most of it GPU driver libraries),
+#             5 minutes in a row, and still so
 #             over 10 more seconds. Minutes with a rice pop-up open (launcher, settings, ...) or
 #             the system monitor (SUPER+Esc) showing don't count: those work on purpose.
 #
@@ -304,7 +305,9 @@ while :; do
     span=$((EPOCHSECONDS - next_min + minute)); next_min=$((EPOCHSECONDS + minute))
     shell_ticks || continue
     cpu=$(( (st - last_st) * 100 / (tck * span) )); last_st=$st
-    mem=0; while read -r k v _; do [ "$k" = VmRSS: ] && { mem=$((v / 1024)); break; }; done < "/proc/$pid/status"
+    # its whole size: in RAM plus what rice-trim compressed into zram (RAM alone drops as that works,
+    # which would hide a leak from this and from the history)
+    mem=0; while read -r k v _; do case $k in VmRSS: | VmSwap:) mem=$((mem + v / 1024)) ;; esac; done < "/proc/$pid/status"
     # given 3 s: a frozen player never answers, and playerctl would wait on it for minutes
     players=$(timeout 3 playerctl -a metadata --format '{{playerName}}:{{status}}' 2>/dev/null | paste -sd' ')
     limit=$cpu_idle
