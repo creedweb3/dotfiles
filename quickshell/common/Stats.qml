@@ -31,6 +31,7 @@ Singleton {
     property real memTotal: 0
     property real swapUsed: 0
     property real swapTotal: 0
+    property real swapRam: 0      // GiB of RAM the swap in RAM (zram) takes: what swapUsed costs, compressed
     property real memCache: 0     // GiB: page cache and reclaimable slab
     property var topCpu: []       // [[name, "12.4%"]], cpu view
     property var topMem: []       // [[name, "2.1 GiB"]], mem view
@@ -127,6 +128,13 @@ Singleton {
 
     FileView { id: statFile; path: "/proc/stat"; onLoaded: root.readCpu(text()) }
     FileView { id: memFile; path: "/proc/meminfo"; onLoaded: root.readMem(text()) }
+    // zram's mm_stat: original size, compressed size, RAM used (bytes), ...; no zram: stays 0
+    FileView {
+        id: zramFile
+        path: "/sys/block/zram0/mm_stat"
+        printErrors: false
+        onLoaded: root.swapRam = (Number(text().trim().split(/\s+/)[2]) || 0) / 1073741824
+    }
     FileView { id: netFile; path: "/proc/net/dev"; onLoaded: root.readNet(text()) }
     FileView { id: loadFile; path: "/proc/loadavg"; onLoaded: root.load = text().split(" ")[0] }
     FileView { id: upFile; path: "/proc/uptime"; onLoaded: root.uptime = Math.floor(parseFloat(text())) }
@@ -334,6 +342,7 @@ Singleton {
         onTriggered: {
             statFile.reload();
             memFile.reload();
+            zramFile.reload();
             if (!root.detail && !root.sysmon)
                 return;
             netFile.reload();

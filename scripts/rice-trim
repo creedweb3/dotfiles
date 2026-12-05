@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""rice-trim [--once] [--dry-run] [--status]: keep the memory apps aren't using compressed in zram.
+
+zram is swap kept in RAM, compressed to about a third. Memory a program set aside but isn't reading
+costs a third as much there, and a page it does read again comes back in microseconds (a hard drive
+takes milliseconds), so apps stay as fast to open and to switch to. Two ways, every 30 seconds:
+
+Hidden apps. The rice keeps Brave, the music app and chat loaded in the background (rice-special
+--preload) so they open at once. Once one has been out of sight for 5 minutes (no window on a
+workspace being shown, or no window at all, and not using sound: playing music, or for a chat app
+recording, as in a call; Discord keeps a silent stream open all the time), its program memory is
+compressed in one go. Showing it again brings back what it draws (Vesktop: ~0.1 GB in under 0.3 s).
+If it grows by 100 MB while still hidden, it is compressed again.
+
+Every other app (Claude, the shell, a browser in use): a little at a time, 5% of its program memory
+per round, oldest first. As soon as an app starts reading back what was compressed (it reached memory
+it uses) or waits on memory at all (its memory.pressure), that app is left alone for 10 minutes. So
+what stays compressed is only what it doesn't use, as servers do it (Meta's Senpai).
+
+Only program memory is compressed (swappiness=max): the files apps were read from stay cached, so a
+hard drive never has to read them again. The kernel lets a user do this only in the cgroups they own:
+rice-special, rice-shell, the launcher and hyprland.lua start apps with systemd-run --user --scope for
+that; apps started otherwise share the login session's cgroup and are left alone. Autostarted from
+hyprland.lua.
+  --once     compress every hidden app now (no 5 minute wait), then exit
+  --dry-run  say what it would compress, compress nothing
+  --status   what is compressed, per app, and what zram costs in RAM
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+UID = os.getuid()
+# Preloaded apps: folders their programs live in (a process belongs to the app when its executable is in one)
+APPS = {
+    "brave": ["/opt/brave-bin/"],
+    "tidal": ["/opt/tidal-hifi/"],
+    "spotify": [HOME + "/.local/share/spotify-launcher/install/usr/share/spotify/"],
+    "vesktop": ["/opt/vesktop/"],
+    "discord": ["/opt/discord/"],
+    "telegram": ["/usr/bin/telegram-desktop"],
+}
+CHAT = {"vesktop", "discord", "telegram"}
+HIDDEN_FOR = 300          # s out of sight before a preloaded app is compressed whole
+REGROW = 100 << 20        # compress a hidden app again once it grew this much
+POLL = 30                 # s between rounds
+STEP = 0.05               # share of an app's program memory compressed per round, everywhere else
+STEP_MAX = 128 << 20
+STEP_MIN = 2 << 20
+REFAULT_BACKOFF = 0.25    # leave an app alone once it read back this share of the last round
+PRESSURE_BACKOFF = 0.10   # ... or it waited on memory this % of the last 10 s
+BACKOFF = 600             # s
+CG = "/sys/fs/cgroup"
+APP_SLICE = f"{CG}/user.slice/user-{UID}.slice/user@{UID}.service/app.slice"
+STATUS = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "rice-trim.json")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+
+
+# ---- processes and windows
+
+def exe_app(pid):
+    try:
+        exe = os.readlink(f"/proc/{pid}/exe")
+    except OSError:
+        return None
+    for app, dirs in APPS.items():
+        if any(exe.startswith(d) for d in dirs):
+            return app
+    return None
+
+
+def ppid(pid):
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            return int(f.read().rsplit(")", 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        return 0
+
+
+def instances():
+    """{(app, root pid): set of pids}: one per running copy of a preloaded app (Brave twice: yours and
+    SUPER+SHIFT+B's). The root is the app's process whose parent is not the same app."""
+    app_of = {}
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                if os.stat(f"/proc/{d}").st_uid != UID:
+                    continue
+            except OSError:
+                continue
+            a = exe_app(d)
+            if a:
+                app_of[int(d)] = a
+    out = {}
+    for pid, app in app_of.items():
+        root, p = pid, ppid(pid)
+        while app_of.get(p) == app:
+            root, p = p, ppid(p)
+        out.setdefault((app, root), set()).add(pid)
+    return out
+
+
+def hypr(what):
+    try:
+        return json.loads(subprocess.run(["hyprctl", "-j", what], capture_output=True, text=True, timeout=5).stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def sound_pids():
+    """(pids playing, pids recording) right now; a paused player's corked stream is not counted."""
+    found = {}
+    for kind in ("sink-inputs", "source-outputs"):
+        pids = found.setdefault(kind, set())
+        try:
+            out = subprocess.run(["pactl", "-f", "json", "list", kind], capture_output=True, text=True, timeout=5).stdout
+            for s in json.loads(out or "[]"):
+                if not s.get("corked"):
+                    pid = s.get("properties", {}).get("application.process.id")
+                    if pid and str(pid).isdigit():
+                        pids.add(int(pid))
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            continue
+    return found["sink-inputs"], found["source-outputs"]
+
+
+# ---- cgroups
+
+def procs(cg):
+    try:
+        with open(cg + "/cgroup.procs") as f:
+            return {int(x) for x in f.read().split()}
+    except (OSError, ValueError):
+        return set()
+
+
+def own_cgroups(pids):
+    """The cgroups holding only these pids that this user may reclaim from."""
+    found = set()
+    for pid in pids:
+        try:
+            with open(f"/proc/{pid}/cgroup") as f:
+                found.add(CG + f.read().strip().split("::", 1)[1])
+        except (OSError, IndexError):
+            continue
+    return [cg for cg in sorted(found)
+            if os.access(cg + "/memory.reclaim", os.W_OK) and procs(cg) and procs(cg) <= pids]
+
+
+def app_cgroups():
+    """Every cgroup under this user's app.slice with processes in it (one per app started there)."""
+    out = []
+    for root, dirs, _ in os.walk(APP_SLICE):
+        if procs(root) and os.access(root + "/memory.reclaim", os.W_OK):
+            out.append(root)
+    return out
+
+
+def stat(cg, key):
+    try:
+        with open(cg + "/memory.stat") as f:
+            for line in f:
+                k, v = line.split()
+                if k == key:
+                    return int(v)
+    except (OSError, ValueError):
+        pass
+    return 0
+
+
+def pressure(cg):
+    """% of the last 10 s some of the cgroup's tasks waited on memory."""
+    try:
+        with open(cg + "/memory.pressure") as f:
+            return float(f.readline().split()[1].split("=")[1])
+    except (OSError, ValueError, IndexError):
+        return 0.0
+
+
+def swapped(cg):
+    try:
+        with open(cg + "/memory.swap.current") as f:
+            return int(f.read())
+    except (OSError, ValueError):
+        return 0
+
+
+def swap_free():
+    try:
+        with open("/proc/meminfo") as f:
+            m = {line.split(":")[0]: int(line.split()[1]) * 1024 for line in f}
+        return m.get("SwapFree", 0)
+    except (OSError, ValueError, IndexError):
+        return 0
+
+
+def reclaim(cg, amount):
+    """Ask the kernel to compress up to `amount` bytes of the cgroup's program memory (not its file
+    cache). Returns bytes moved."""
+    amount = min(amount, swap_free() - (64 << 20))
+    if amount < (1 << 20):
+        return 0
+    before = stat(cg, "anon")
+    try:
+        with open(cg + "/memory.reclaim", "w") as f:
+            f.write(f"{int(amount)} swappiness=max")
+    except OSError:
+        pass   # EAGAIN: it moved less than asked (pages in use stay), which is fine
+    return max(0, before - stat(cg, "anon"))
+
+
+def label(cg):
+    name = os.path.basename(cg).replace("\\x2d", "-")
+    for pre in ("app-", "run-"):
+        name = name.removeprefix(pre)
+    return name.removesuffix(".scope").removesuffix(".service")
+
+
+# ---- status
+
+def load_status():
+    try:
+        with open(STATUS) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_status(st):
+    tmp = STATUS + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(st, f)
+    os.replace(tmp, STATUS)
+
+
+def show_status():
+    rows = []
+    for cg in app_cgroups():
+        rows.append((swapped(cg), stat(cg, "anon"), label(cg)))
+    st = load_status()
+    print(f"{'app (cgroup)':<44} {'in RAM':>8} {'compressed':>11}   state")
+    for sw, an, name in sorted(rows, reverse=True):
+        if sw + an < (8 << 20):
+            continue
+        state = st.get(name, "")
+        print(f"{name[:44]:<44} {an / 2**20:6.0f} MB {sw / 2**20:8.0f} MB   {state}")
+    try:
+        with open("/sys/block/zram0/mm_stat") as f:
+            orig, compr, used = (int(x) for x in f.read().split()[:3])
+        print(f"\nzram: {orig / 2**20:.0f} MB of memory kept in {used / 2**20:.0f} MB of RAM")
+    except (OSError, ValueError):
+        pass
+
+
+# ---- main
+
+def main():
+    if "--status" in sys.argv:
+        show_status()
+        return
+    once, dry = "--once" in sys.argv, "--dry-run" in sys.argv
+    try:
+        os.nice(19)   # compressing costs CPU (~4 s per GB): never ahead of what you are doing
+    except OSError:
+        pass
+    hidden_since, last = {}, {}       # preloaded app instance: first seen hidden; anon after compressing
+    gentle = {}                        # cgroup: {"refault", "step", "until"}
+    st = {}
+    while True:
+        clients, monitors = hypr("clients"), hypr("monitors")
+        if clients is None or monitors is None:
+            if once:
+                sys.exit("rice-trim: Hyprland is not answering")
+            time.sleep(POLL)
+            continue
+        shown = set()
+        for m in monitors:
+            shown.add(m.get("activeWorkspace", {}).get("name"))
+            if m.get("specialWorkspace", {}).get("name"):
+                shown.add(m["specialWorkspace"]["name"])
+        on_screen = {c.get("pid") for c in clients if c.get("workspace", {}).get("name") in shown}
+        playing, recording = sound_pids()
+        now = time.time()
+        whole = set()   # cgroups of hidden preloaded apps: compressed whole, not a step at a time
+
+        for (app, root), pids in instances().items():
+            key = f"{app}:{root}"
+            if pids & on_screen or pids & recording or (app not in CHAT and pids & playing):
+                hidden_since.pop(key, None)
+                last.pop(key, None)
+                continue
+            hidden_since.setdefault(key, now)
+            cgs = own_cgroups(pids)
+            if not once and now - hidden_since[key] < HIDDEN_FOR:
+                continue
+            whole.update(cgs)
+            a = sum(stat(cg, "anon") for cg in cgs)
+            if not cgs or (key in last and a - last[key] < REGROW):
+                continue
+            if dry:
+                print(f"{key}: would compress {a / 2**20:.0f} MB (hidden)")
+                last[key] = a
+                continue
+            moved = sum(reclaim(cg, stat(cg, "anon")) for cg in cgs)
+            last[key] = sum(stat(cg, "anon") for cg in cgs)
+            for cg in cgs:
+                st[label(cg)] = "hidden: compressed whole"
+            if once:
+                print(f"{key}: compressed {moved / 2**20:.0f} MB, {last[key] / 2**20:.0f} MB left in RAM")
+        if once:
+            break
+
+        live = app_cgroups()
+        for cg in live:
+            if cg in whole:
+                continue
+            g = gentle.setdefault(cg, {"refault": stat(cg, "workingset_refault_anon"), "step": 0, "until": 0})
+            refault = stat(cg, "workingset_refault_anon")
+            back = (refault - g["refault"]) * PAGE
+            g["refault"] = refault
+            name = label(cg)
+            if g["step"] and back > g["step"] * REFAULT_BACKOFF or pressure(cg) > PRESSURE_BACKOFF:
+                g["until"] = now + BACKOFF
+                st[name] = "in use: left alone 10 min"
+            g["step"] = 0
+            if now < g["until"]:
+                continue
+            step = min(stat(cg, "anon") * STEP, STEP_MAX)
+            if step < STEP_MIN:
+                st[name] = "settled"
+                continue
+            if dry:
+                print(f"{name}: would compress {step / 2**20:.0f} MB")
+                continue
+            g["step"] = reclaim(cg, step)
+            st[name] = "compressing cold memory"
+        for cg in list(gentle):
+            if cg not in live:
+                del gentle[cg]
+        st = {k: v for k, v in st.items() if k in {label(cg) for cg in live}}
+        if not dry:
+            save_status(st)
+        time.sleep(POLL)
+
+
+if __name__ == "__main__":
+    main()

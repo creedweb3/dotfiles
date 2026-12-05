@@ -9,7 +9,7 @@
   rice-gapcheck --watch         stay running: re-check after every window / workspace / pop-up
                                 change; problems are printed, not shown (autostarted)
   --watch --notify              the same, and also send a desktop notification for each new problem
-  --keep                        keep the screenshots (paths printed); failures always keep theirs
+  --keep                        keep the screenshots (paths printed); a failure keeps its last one (/tmp/gapcheck-<name>-last.png)
 
 Rules (G = Hyprland gaps_out, I = gaps_in, B = border_size, bar = bottom of the rice-bar layer):
   windows   every tiled window's outer border edge is G from the screen sides / bottom and G below
@@ -280,8 +280,18 @@ def check_shot(name, path, G, B, barb, keep):
     for edge, got, ok, rule in judge(m, G, B, barb):
         bad += not ok
         print(f"    {edge:<13} got {got if got is not None else '?':>4}px  want {rule:<24} {'ok' if ok else 'OFF'}")
-    if bad or keep:
+    return settle_shot(name, path, bad, keep)
+
+
+def settle_shot(name, path, bad, keep=False):
+    """A failed check keeps its screenshot to look at, as /tmp/gapcheck-<name>-last.png: one per check,
+    replaced each time (the watcher checks again and again, and /tmp is in RAM). --keep keeps them all."""
+    if keep:
         print("    screenshot:", path)
+    elif bad:
+        last = os.path.join(tempfile.gettempdir(), f"gapcheck-{name}-last.png")
+        os.replace(path, last)
+        print("    screenshot:", last)
     else:
         os.remove(path)
     return bad
@@ -289,9 +299,18 @@ def check_shot(name, path, G, B, barb, keep):
 
 def check_bar(B):
     """Every bar box's border is B pixels on all four sides."""
-    from PIL import Image
     fd, path = tempfile.mkstemp(prefix="gapcheck-bar-", suffix=".png")
     os.close(fd)
+    try:
+        bad = bar_shot(B, path)
+    except BaseException:
+        os.remove(path)
+        raise
+    return settle_shot("bar", path, bad)
+
+
+def bar_shot(B, path):
+    from PIL import Image
     sh("grim", path)
     im = Image.open(path).convert("L")
     w = im.size[0]
@@ -377,10 +396,6 @@ def check_bar(B):
         ok = abs(gl - gr) <= TOL
         bad += not ok
         print(f"    balance  left of centre {gl}  right of centre {gr}   {'ok' if ok else 'OFF'}")
-    if bad:
-        print("    screenshot:", path)
-    else:
-        os.remove(path)
     return bad
 
 
