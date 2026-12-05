@@ -85,6 +85,8 @@ brightnessctl
 ddcutil
 upower
 power-profiles-daemon
+zram-generator   # swap in compressed RAM (memory/zram-generator.conf)
+earlyoom         # ends the biggest process before running out of memory freezes the desktop
 bluez
 bluez-utils
 blueman
