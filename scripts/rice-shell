@@ -52,5 +52,7 @@ done
 
 scale=$(ui_scale)
 
-# --no-duplicate: a second start (the watchdog and a restart at the same moment) quits at once
-QT_SCALE_FACTOR="$scale" exec setsid -f qs -c rice --no-duplicate >/dev/null 2>&1
+# --no-duplicate: a second start (the watchdog and a restart at the same moment) quits at once.
+# In a cgroup of its own (systemd-run --user --scope: the same process), so rice-trim can compress the
+# memory it doesn't use; apps the shell starts from then on get their own (the launcher).
+QT_SCALE_FACTOR="$scale" exec setsid -f systemd-run --user --scope -q --collect qs -c rice --no-duplicate >/dev/null 2>&1

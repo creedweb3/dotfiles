@@ -486,15 +486,18 @@ step_services() {
         "" | sddm.service) sudo systemctl enable sddm.service ;;
         *) note "login screen: ${dm%.service} is your login manager; to use the rice's: sudo systemctl disable $dm && sudo systemctl enable sddm" ;;
     esac
-    # Memory: swap in compressed RAM (zram), and earlyoom, which ends the biggest process when RAM and
-    # swap both run out, before the desktop freezes (memory/). A zram setup that isn't the rice's is kept
-    # as zram-generator.conf.rice-backup. The new zram size applies from the next boot; starting the
-    # unit only makes the device on a system that had none.
+    # Memory: swap in compressed RAM (zram) and its tuning (idle apps go there first, cached files stay),
+    # and earlyoom, which ends the biggest process when RAM and swap both run out, before the desktop
+    # freezes (memory/). A zram setup that isn't the rice's is kept as zram-generator.conf.rice-backup.
+    # The new zram size applies from the next boot; starting the unit only makes the device on a system
+    # that had none.
     echo "== memory: zram swap and earlyoom"
     local z=/etc/systemd/zram-generator.conf
     if [ -f "$z" ] && ! grep -q "installed to $z by install.sh" "$z"; then sudo cp -n "$z" "$z.rice-backup"; fi
     sudo install -Dm644 -o root -g root memory/zram-generator.conf "$z"
     sudo install -Dm644 -o root -g root memory/earlyoom.conf /etc/systemd/system/earlyoom.service.d/rice.conf
+    sudo install -Dm644 -o root -g root memory/sysctl.conf /etc/sysctl.d/99-rice-memory.conf
+    sudo sysctl -q --load /etc/sysctl.d/99-rice-memory.conf
     sudo systemctl daemon-reload
     sudo systemctl start systemd-zram-setup@zram0.service || note "zram swap: starts at the next boot"
     sudo systemctl enable earlyoom.service

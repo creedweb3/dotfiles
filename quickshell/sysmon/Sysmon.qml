@@ -314,7 +314,7 @@ Scope {
                                         }
                                     }
                                 }
-                                Note { visible: Stats.swapTotal > 0; text: "swap " + Stats.swapUsed.toFixed(1) + " / " + Stats.swapTotal.toFixed(1) + " GiB" }
+                                Note { visible: Stats.swapTotal > 0; text: "swap " + Stats.swapUsed.toFixed(1) + " / " + Stats.swapTotal.toFixed(1) + " GiB" + (Stats.swapRam > 0.05 ? " · " + Stats.swapRam.toFixed(1) + " GiB of RAM, compressed" : "") }
                                 Meter { visible: Stats.swapTotal > 0; height: 3; pc: Stats.swapUsed / Math.max(0.001, Stats.swapTotal) * 100 }
                             }
                         }
