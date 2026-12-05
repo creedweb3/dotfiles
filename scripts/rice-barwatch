@@ -125,7 +125,8 @@ now() { printf '%(%F %T)T' -1; }
 secs() { printf '%d.%d' $(($1 / 1000)) $(( ($1 % 1000) / 100 )); }   # ms -> "1.2"
 note() { printf '%s  %s\n' "$(now)" "$1" >> "$hist"; }
 tick_ms() { local t=${EPOCHREALTIME//[!0-9]/}; ms=$(( t / 1000 )); }   # sets $ms (any locale), no subshell
-bar_pid() { pgrep -xf 'qs -c rice( --no-duplicate)?' | head -1; }   # the shell, not a passing `qs ipc call`
+# the shell, not a passing `qs ipc call`; started through systemd-run (rice-shell) it shows as /usr/bin/qs
+bar_pid() { pgrep -xf '([^ ]*/)?qs -c rice( --no-duplicate)?' | head -1; }
 keep_newest() { find "$dir" -maxdepth 1 -name "*.$1" -printf '%T@ %p\n' | sort -rn | tail -n +6 | cut -d' ' -f2- | xargs -r rm -f; }
 shell_ticks() {  # sets $st: the shell's CPU time so far, in clock ticks
     local s
