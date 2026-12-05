@@ -88,7 +88,7 @@ hl.on("hyprland.start", function()
     -- Start it hidden at login, so SUPER+B only opens a window in the running Brave (~0.3s).
     -- In a cgroup of its own (as rice-special starts the others), so rice-trim can compress it while it has no window.
     hl.exec_cmd("command -v " .. browser .. " >/dev/null && sleep 5 && exec systemd-run --user --scope -q --collect " .. browser .. " --no-startup-window")
-    -- Hidden apps (the ones above while out of sight) are compressed into zram after 5 minutes, so they
+    -- Hidden apps (the ones above while out of sight) are compressed into zram after 2 minutes, so they
     -- keep loaded but take about a third of the RAM; showing one brings back what it draws in ~0.1 s
     -- (scripts/rice-trim; rice-trim --status says what it did).
     hl.exec_cmd("sleep 60 && exec " .. home .. "/.local/bin/rice-trim")

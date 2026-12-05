@@ -205,6 +205,7 @@ differs pacman/rice-quickshell.hook /etc/pacman.d/hooks/rice-quickshell.hook && 
 differs memory/zram-generator.conf /etc/systemd/zram-generator.conf && stale+=("zram swap")
 differs memory/earlyoom.conf /etc/systemd/system/earlyoom.service.d/rice.conf && stale+=("earlyoom")
 differs memory/sysctl.conf /etc/sysctl.d/99-rice-memory.conf && stale+=("zram swap")
+differs memory/thp.conf /etc/tmpfiles.d/rice-thp.conf && stale+=("huge pages")
 systemctl is-enabled -q earlyoom.service 2>/dev/null || stale+=("earlyoom")
 # the boot screens: the units that keep GRUB, Plymouth and SDDM on the wallpaper (written with this
 # user's home in them), the splash's mkinitcpio hook, and on NVIDIA the driver's early start

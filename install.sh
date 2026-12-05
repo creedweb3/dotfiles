@@ -498,6 +498,8 @@ step_services() {
     sudo install -Dm644 -o root -g root memory/earlyoom.conf /etc/systemd/system/earlyoom.service.d/rice.conf
     sudo install -Dm644 -o root -g root memory/sysctl.conf /etc/sysctl.d/99-rice-memory.conf
     sudo sysctl -q --load /etc/sysctl.d/99-rice-memory.conf
+    sudo install -Dm644 -o root -g root memory/thp.conf /etc/tmpfiles.d/rice-thp.conf
+    sudo systemd-tmpfiles --create /etc/tmpfiles.d/rice-thp.conf
     sudo systemctl daemon-reload
     sudo systemctl start systemd-zram-setup@zram0.service || note "zram swap: starts at the next boot"
     sudo systemctl enable earlyoom.service

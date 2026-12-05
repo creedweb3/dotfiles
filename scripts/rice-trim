@@ -6,7 +6,7 @@ costs a third as much there, and a page it does read again comes back in microse
 takes milliseconds), so apps stay as fast to open and to switch to. Two ways, every 30 seconds:
 
 Hidden apps. The rice keeps Brave, the music app and chat loaded in the background (rice-special
---preload) so they open at once. Once one has been out of sight for 5 minutes (no window on a
+--preload) so they open at once. Once one has been out of sight for 2 minutes (no window on a
 workspace being shown, or no window at all, and not using sound: playing music, or for a chat app
 recording, as in a call; Discord keeps a silent stream open all the time), its program memory is
 compressed in one go. Showing it again brings back what it draws (Vesktop: ~0.1 GB in under 0.3 s).
@@ -22,7 +22,7 @@ hard drive never has to read them again. The kernel lets a user do this only in 
 rice-special, rice-shell, the launcher and hyprland.lua start apps with systemd-run --user --scope for
 that; apps started otherwise share the login session's cgroup and are left alone. Autostarted from
 hyprland.lua.
-  --once     compress every hidden app now (no 5 minute wait), then exit
+  --once     compress every hidden app now (no 2 minute wait), then exit
   --dry-run  say what it would compress, compress nothing
   --status   what is compressed, per app, and what zram costs in RAM
 """
@@ -44,7 +44,8 @@ APPS = {
     "telegram": ["/usr/bin/telegram-desktop"],
 }
 CHAT = {"vesktop", "discord", "telegram"}
-HIDDEN_FOR = 300          # s out of sight before a preloaded app is compressed whole
+HIDDEN_FOR = 120          # s out of sight before a preloaded app is compressed whole (showing one
+                          # again settles in the same ~190 ms fade, compressed or not: measured)
 REGROW = 100 << 20        # compress a hidden app again once it grew this much
 POLL = 30                 # s between rounds
 STEP = 0.05               # share of an app's program memory compressed per round, everywhere else

@@ -193,9 +193,10 @@ What it sets up:
   earlyoom (`memory/earlyoom.conf`): when RAM and swap both run out, it ends the
   process using the most (usually one browser tab) instead of the desktop
   freezing. Its log: `journalctl -u earlyoom`. Apps kept loaded in the
-  background (Brave, music, chat) are compressed into zram after 5 minutes out
+  background (Brave, music, chat) are compressed into zram after 2 minutes out
   of sight (`rice-trim`; `rice-trim --status` shows what it did), so they stay
-  instant to open but take about a third of the RAM.
+  instant to open but take about a third of the RAM. Huge pages only go to
+  programs that ask for them (`memory/thp.conf`), so none sit half used.
 - **Default apps:** folders open in Dolphin, photos in Gwenview, videos and
   music files in VLC and links in Brave, each for every format it reads
   (Settings > Default apps and File types change them).
