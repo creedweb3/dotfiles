@@ -9,6 +9,13 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- Running out of memory no longer freezes the desktop: earlyoom ends the process using the most
+  memory (usually one browser tab) once RAM and swap are both almost full, long before the kernel
+  would. The swap in compressed RAM (zram) is now set up by the rice instead of relying on the
+  Arch installer's choice. Run `./install.sh --yes` once to get both (the update reminds you).
+
 ## [1.8.2] - 2026-12-04
 
 ### Fixed
