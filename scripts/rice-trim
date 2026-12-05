@@ -26,6 +26,7 @@ hyprland.lua.
   --dry-run  say what it would compress, compress nothing
   --status   what is compressed, per app, and what zram costs in RAM
 """
+import fcntl
 import json
 import os
 import subprocess
@@ -56,7 +57,9 @@ PRESSURE_BACKOFF = 0.10   # ... or it waited on memory this % of the last 10 s
 BACKOFF = 600             # s
 CG = "/sys/fs/cgroup"
 APP_SLICE = f"{CG}/user.slice/user-{UID}.slice/user@{UID}.service/app.slice"
-STATUS = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "rice-trim.json")
+RUN = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+STATUS = os.path.join(RUN, "rice-trim.json")
+LOCK = os.path.join(RUN, "rice-trim.lock")
 PAGE = os.sysconf("SC_PAGE_SIZE")
 
 
@@ -278,6 +281,20 @@ def main():
         show_status()
         return
     once, dry = "--once" in sys.argv, "--dry-run" in sys.argv
+    if not (once or dry):
+        # One at a time (login starts one, an update may too): a second one leaves at once.
+        lock = open(LOCK, "w")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return
+        # This Hyprland's process: when it is gone the session is over, and so is this, so the next
+        # login's copy is not kept out by one still holding the lock.
+        try:
+            with open(f"{RUN}/hypr/{os.environ['HYPRLAND_INSTANCE_SIGNATURE']}/hyprland.lock") as f:
+                hypr_pid = int(f.readline())
+        except (OSError, KeyError, ValueError):
+            hypr_pid = 0
     try:
         os.nice(19)   # compressing costs CPU (~4 s per GB): never ahead of what you are doing
     except OSError:
@@ -286,6 +303,8 @@ def main():
     gentle = {}                        # cgroup: {"refault", "step", "until"}
     st = {}
     while True:
+        if not (once or dry) and hypr_pid and not os.path.exists(f"/proc/{hypr_pid}"):
+            return
         clients, monitors = hypr("clients"), hypr("monitors")
         if clients is None or monitors is None:
             if once:
