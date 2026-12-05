@@ -14,22 +14,29 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 - Running out of memory no longer freezes the desktop: earlyoom ends the process using the most
   memory (usually one browser tab) once RAM and swap are both almost full, long before the kernel
   would. The swap in compressed RAM (zram) is now set up by the rice instead of relying on the
-  Arch installer's choice. Run `./install.sh --yes` once to get both (the update reminds you).
+  Arch installer's choice. Run `./install.sh --yes` once to set up the system parts (earlyoom,
+  zram, its tuning and huge pages, below; the update reminds you), then log in again.
 - Apps kept loaded in the background (Brave, the music app, chat) take about a third of the RAM:
   after 2 minutes out of sight, `rice-trim` compresses their idle memory into zram (on this PC,
-  1.3 GB into 0.37 GB). They still open at once: showing Vesktop again brought back ~0.1 GB in
-  under 0.3 s. Nothing is compressed while an app is on screen, playing music or in a call.
-  Every other app (Claude, the shell, a browser in use) has its cold memory compressed a little at
-  a time, and is left alone for 10 minutes as soon as it starts reading that memory back, so what
-  you use stays in RAM. `rice-trim --status` shows what it did. The swap in RAM grows to 8 GiB
-  (from the next boot) and is tuned to take idle program memory before dropping cached files, so
-  hard-drive launches stay fast. Apps started by the launcher, the shell and the preloads now run
-  in a cgroup of their own, which this needs: log in again for it to reach everything.
+  1.3 GB into 0.37 GB). They still open at once: shown again, chat settled in the same ~190 ms
+  fade compressed (bringing back up to 0.24 GB) as not. Nothing is compressed while an app is on
+  screen, playing music or in a call. Every other app (the shell, a browser in use, anything you
+  have open) has its cold memory compressed a little at a time, and is left alone for 10 minutes
+  as soon as it starts reading that memory back, so what you use stays in RAM. `rice-trim
+  --status` shows what it did. The swap in RAM grows to 8 GiB (from the next boot) and is tuned to
+  take idle program memory before dropping cached files, so hard-drive launches stay fast. Apps
+  started by the launcher, the shell and the preloads now run in a cgroup of their own, which this
+  needs: the update starts rice-trim, and logging in again puts every app where it can reach it.
 - Huge pages (2 MB blocks of memory) only go to programs that ask for them, as on Ubuntu and
   Debian: with Arch's "always", 920 MB sat in them after a day, held whole even where a program
   used part of a block.
 - The system monitor and the quick panel show what the swap in RAM really costs ("· 0.5 GiB of
   RAM, compressed") next to how much it holds.
+
+### Changed
+
+- The bar's watchdog counts the shell's memory compressed in zram too, in its history and in its
+  1500 MB limit, so compressing the shell can't hide a leak from it.
 
 ### Fixed
 
