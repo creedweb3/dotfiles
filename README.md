@@ -77,7 +77,7 @@ rice expects; anything not listed can stay as it is.
 | Locales | **keyboard layout: `us`** (`@` on Shift+2; `uk` puts `"` there); language `en_US.UTF-8` | the rice uses `us` in Hyprland too; a different layout here makes your password hard to type at the login screen |
 | Mirrors and repositories | mirror region: your country; optional repositories: `multilib` | faster downloads; `multilib` only for Steam |
 | Disk configuration | Use a best-effort default partition layout → your disk → **`ext4`**, separate `/home` partition: **no** | simple and proven; erases that disk, so check its name (NVMe SSDs show as `/dev/nvme0n1`, SATA disks as `/dev/sda`). Disk encryption is in here too (optional, good on a laptop; the password prompt shows on the themed splash) |
-| Swap | zram (default) | compressed swap in RAM, nothing to size |
+| Swap | zram (default) | compressed swap in RAM, nothing to size (the rice sets it up either way) |
 | Bootloader | **Grub**; UKI (unified kernel images): **off**; removable: either | the rice themes the GRUB menu; UKI is for systemd-boot and with GRUB can leave the menu without the normal initramfs it boots. Removable also puts GRUB at the fallback path, which helps if the firmware forgets boot entries |
 | Kernels | `linux` (default) | |
 | Additional firmware | default | |
@@ -189,6 +189,10 @@ What it sets up:
   the wallpaper. See [Boot and login screens](#boot-and-login-screens).
 - **Services:** Bluetooth, power profiles, NetworkManager's dispatcher (for the
   login screen's network name), and pendrive automount (udiskie).
+- **Memory:** swap in compressed RAM (zram, `memory/zram-generator.conf`) and
+  earlyoom (`memory/earlyoom.conf`): when RAM and swap both run out, it ends the
+  process using the most (usually one browser tab) instead of the desktop
+  freezing. Its log: `journalctl -u earlyoom`.
 - **Default apps:** folders open in Dolphin, photos in Gwenview, videos and
   music files in VLC and links in Brave, each for every format it reads
   (Settings > Default apps and File types change them).

@@ -202,6 +202,9 @@ for f in Main.qml metadata.desktop theme.conf; do differs "sddm/$f" "/usr/local/
 for f in hyprlock sddm; do differs "pam/$f" "/etc/pam.d/$f" && stale+=("PAM: $f"); done
 differs networkmanager/90-rice-greeter /etc/NetworkManager/dispatcher.d/90-rice-greeter && stale+=("network name on the login screen")
 differs pacman/rice-quickshell.hook /etc/pacman.d/hooks/rice-quickshell.hook && stale+=("pacman hook")
+differs memory/zram-generator.conf /etc/systemd/zram-generator.conf && stale+=("zram swap")
+differs memory/earlyoom.conf /etc/systemd/system/earlyoom.service.d/rice.conf && stale+=("earlyoom")
+systemctl is-enabled -q earlyoom.service 2>/dev/null || stale+=("earlyoom")
 # the boot screens: the units that keep GRUB, Plymouth and SDDM on the wallpaper (written with this
 # user's home in them), the splash's mkinitcpio hook, and on NVIDIA the driver's early start
 for u in rice-boot-sync.path rice-boot-sync.service; do
