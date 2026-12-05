@@ -254,11 +254,14 @@ Scope {
         Hyprland.dispatch('hl.dsp.workspace.toggle_special("' + k + '")')
     }
 
+    // Each app in a cgroup of its own (systemd-run --user --scope: the same process, ~5 ms more), which
+    // scripts/rice-trim may compress the unused memory of; e.execute() would leave it in the shell's.
     function launch(e) {
         recent = [e.id].concat(recent.filter(x => x !== e.id)).slice(0, 4)
         recentFile.setText(recent.join("\n"))
-        if (e.runInTerminal) Quickshell.execDetached({command: ["kitty", "-e"].concat(Array.from(e.command)), workingDirectory: e.workingDirectory || Quickshell.env("HOME")})
-        else e.execute()
+        const argv = (e.runInTerminal ? ["kitty", "-e"] : []).concat(Array.from(e.command))
+        Quickshell.execDetached({command: ["systemd-run", "--user", "--scope", "-q", "--collect"].concat(argv),
+                                 workingDirectory: e.workingDirectory || Quickshell.env("HOME")})
     }
     function nextPreset() {
         if (!presets.length) return

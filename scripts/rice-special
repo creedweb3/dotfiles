@@ -11,7 +11,11 @@
 #            names the normal browser's default one (personal/brave/brave-default-profile).
 #   sysmon   the Quickshell system monitor (quickshell/sysmon), a window titled rice-sysmon;
 #            btop stays installed for a text console or SSH
+# Apps start in a cgroup of their own (systemd-run --user --scope: same process, ~5 ms), which this user
+# owns, so rice-trim may compress their memory while they are hidden. Started from Hyprland they would
+# share the login session's, which only root may touch.
 set -eu
+own_scope="systemd-run --user --scope -q --collect"
 
 # app command for a special workspace (empty: nothing installed). Plain words, no quotes: it goes into
 # a Lua string for the preload below.
@@ -50,10 +54,10 @@ if [ "${1:-}" = --preload ]; then
         has_window "$name" && continue
         case $cmd in
             # Vesktop loads Discord fully but maps no window (no splash either); a later `vesktop` shows it.
-            vesktop)  running vesktop || setsid -f vesktop --start-minimized >/dev/null 2>&1 ;;
+            vesktop)  running vesktop || setsid -f $own_scope vesktop --start-minimized >/dev/null 2>&1 ;;
             # The rest open a window: the exec rule keeps that one window hidden on its special
             # workspace (hyprland.lua shows the special workspace for every other window of the app).
-            *)        hyprctl dispatch "hl.dsp.exec_cmd([[$cmd]], { workspace = [[special:$name silent]] })" >/dev/null ;;
+            *)        hyprctl dispatch "hl.dsp.exec_cmd([[$own_scope $cmd]], { workspace = [[special:$name silent]] })" >/dev/null ;;
         esac
         # wait (up to 30 s) for the window, or for Vesktop's main window to be loaded, before the next app
         i=0
@@ -84,7 +88,7 @@ if [ "$name" = sysmon ]; then
 else
     cmd=$(app "$name")
     [ -n "$cmd" ] || { notify-send "rice" "no $name app installed" 2>/dev/null; exit 1; }
-    setsid -f $cmd >/dev/null 2>&1
+    setsid -f $own_scope $cmd >/dev/null 2>&1
 fi
 # wait (up to 20 s) for the window: a cold Brave start on the hard drive takes over 10 s
 i=0

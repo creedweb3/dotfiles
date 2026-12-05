@@ -133,7 +133,7 @@ Column {
                 }
                 KV {
                     key: "swap"
-                    value: Stats.swapUsed.toFixed(1) + " / " + Stats.swapTotal.toFixed(1) + " GiB"
+                    value: Stats.swapUsed.toFixed(1) + " / " + Stats.swapTotal.toFixed(1) + " GiB" + (Stats.swapRam > 0.05 ? " · " + Stats.swapRam.toFixed(1) + " in RAM" : "")
                 }
             }
 
@@ -356,7 +356,7 @@ Column {
             }
             KV {
                 key: "swap"
-                value: Stats.swapUsed.toFixed(1) + " / " + Stats.swapTotal.toFixed(1) + " GiB"
+                value: Stats.swapUsed.toFixed(1) + " / " + Stats.swapTotal.toFixed(1) + " GiB" + (Stats.swapRam > 0.05 ? " · " + Stats.swapRam.toFixed(1) + " in RAM" : "")
             }
         }
         Card {
