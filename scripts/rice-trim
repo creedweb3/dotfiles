@@ -81,8 +81,9 @@ def ppid(pid):
 
 
 def instances():
-    """{(app, root pid): set of pids}: one per running copy of a preloaded app (Brave twice: yours and
-    SUPER+SHIFT+B's). The root is the app's process whose parent is not the same app."""
+    """({(app, root pid): set of pids}, {app: every pid of it}): one entry per running copy of a
+    preloaded app (Brave twice: yours and SUPER+SHIFT+B's). The root is the app's process whose
+    parent is not the same app."""
     app_of = {}
     for d in os.listdir("/proc"):
         if d.isdigit():
@@ -100,7 +101,20 @@ def instances():
         while app_of.get(p) == app:
             root, p = p, ppid(p)
         out.setdefault((app, root), set()).add(pid)
-    return out
+    # A browser's crash reporters leave its process tree, so they look like a copy of the app with no
+    # window, forever "hidden": not one of their own (they share the browser's cgroup and go with it).
+    by_app = {}
+    for pid, app in app_of.items():
+        by_app.setdefault(app, set()).add(pid)
+    return ({k: pids for k, pids in out.items() if not all(exe_name(p) == "chrome_crashpad_handler" for p in pids)},
+            by_app)
+
+
+def exe_name(pid):
+    try:
+        return os.path.basename(os.readlink(f"/proc/{pid}/exe"))
+    except OSError:
+        return ""
 
 
 def hypr(what):
@@ -137,8 +151,9 @@ def procs(cg):
         return set()
 
 
-def own_cgroups(pids):
-    """The cgroups holding only these pids that this user may reclaim from."""
+def own_cgroups(pids, app_pids):
+    """The cgroups holding these pids that this user may reclaim from, and nothing but the same app
+    (a browser's crash reporter, which leaves the browser's process tree, shares its cgroup)."""
     found = set()
     for pid in pids:
         try:
@@ -147,7 +162,7 @@ def own_cgroups(pids):
         except (OSError, IndexError):
             continue
     return [cg for cg in sorted(found)
-            if os.access(cg + "/memory.reclaim", os.W_OK) and procs(cg) and procs(cg) <= pids]
+            if os.access(cg + "/memory.reclaim", os.W_OK) and procs(cg) and procs(cg) <= app_pids]
 
 
 def app_cgroups():
@@ -286,14 +301,15 @@ def main():
         now = time.time()
         whole = set()   # cgroups of hidden preloaded apps: compressed whole, not a step at a time
 
-        for (app, root), pids in instances().items():
+        inst, by_app = instances()
+        for (app, root), pids in inst.items():
             key = f"{app}:{root}"
             if pids & on_screen or pids & recording or (app not in CHAT and pids & playing):
                 hidden_since.pop(key, None)
                 last.pop(key, None)
                 continue
             hidden_since.setdefault(key, now)
-            cgs = own_cgroups(pids)
+            cgs = own_cgroups(pids, by_app[app])
             if not once and now - hidden_since[key] < HIDDEN_FOR:
                 continue
             whole.update(cgs)

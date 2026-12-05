@@ -30,6 +30,11 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ### Fixed
 
+- Chat jumped when it came back after SUPER+Q: for about 120 ms Discord drew everything squeezed
+  into the left half of its window. Closing only hides Vesktop to the tray, and a hidden window
+  shown again first lays out at Vesktop's minimum width (940 px, half the tile). SUPER+Q on the chat
+  window now hides the chat workspace instead, as SUPER+C does, so it comes back whole and at once.
+  Pop-outs and every other window close as before.
 - The spacing watcher (`rice-gapcheck --watch`) kept a full-screen screenshot in `/tmp` for every
   failed check and never removed them (here: 298 files, 288 MB of RAM, as `/tmp` lives in RAM).
   It now keeps only the last one per check, as `/tmp/gapcheck-<name>-last.png`.
