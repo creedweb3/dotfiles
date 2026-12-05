@@ -305,7 +305,19 @@ if thx then
 end
 
 -- Windows
-hl.bind(K("close", mod .. " + Q"), hl.dsp.window.close())
+-- Close. The chat window alone on its special workspace is hidden instead (the workspace toggles off):
+-- chat apps only hide to the tray when closed anyway, and a hidden Vesktop window, shown again, drew
+-- its first ~120 ms at its minimum width (940 px, half the tile) before filling it, a visible jump.
+-- Toggled, the window stays as it was and SUPER+C shows it at once. Pop-outs close as usual.
+hl.bind(K("close", mod .. " + Q"), function()
+    local w = hl.get_active_window()
+    local ws = w and w.workspace
+    if ws and ws.name == "special:chat" and ws.windows == 1 then
+        hl.dispatch(hl.dsp.workspace.toggle_special("chat"))
+    else
+        hl.dispatch(hl.dsp.window.close())
+    end
+end)
 hl.bind(K("fullscreen", mod .. " + F"), hl.dsp.window.fullscreen({ action = "toggle" }))
 -- Float: a window made floating opens at 60% x 70% of the screen, centred, instead of keeping
 -- its tiled (often full-screen) size and sliding under the bar.
