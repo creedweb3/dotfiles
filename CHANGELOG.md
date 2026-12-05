@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-05
+
 ### Added
 
 - Running out of memory no longer freezes the desktop: earlyoom ends the process using the most
