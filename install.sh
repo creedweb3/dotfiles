@@ -166,7 +166,7 @@ pick_apps() {
         --selected "${sel%,}" "${items[@]}") || exit 130
     extra=()
     for i in "${!app_id[@]}"; do   # gum prints the chosen rows as shown
-        printf '%s\n' "$choice" | grep -Fxq "${items[i]}" && extra+=("${app_id[i]}")
+        grep -Fxq -- "${items[i]}" <<< "$choice" && extra+=("${app_id[i]}")
     done
     return 0
 }
