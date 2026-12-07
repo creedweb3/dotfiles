@@ -16,7 +16,11 @@ idx=${BT_INDEX:-0}
 state=/var/lib/bt-own-address
 mode=${1:-apply}
 
+case $mode in apply|restore) ;; *) echo "usage: bt-own-address [apply|restore]" >&2; exit 2 ;; esac
+
+# btmgmt exits 0 even when a command fails, so every step is checked by reading the address back
 current() { btmgmt --index "$idx" info 2>/dev/null | awk '$1 == "addr" { print $2; exit }'; }
+mgmt() { btmgmt --index "$idx" "$@" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tail -n1; }
 
 cur=$(current)
 # the udev rule runs as soon as the adapter appears, a moment before it can be managed: wait a little
@@ -32,31 +36,85 @@ mkdir -p "$state"
 orig=$(cat "$state/original")
 last=${orig##*:}
 own=$(printf '%s:%02X' "${orig%:*}" $((0x$last ^ 0x80)))
-
-case $mode in
-    apply)   want=$own ;;
-    restore) want=$orig ;;
-    *) echo "usage: bt-own-address [apply|restore]" >&2; exit 2 ;;
-esac
+if [ "$mode" = apply ]; then want=$own; else want=$orig; fi
 [ "$cur" = "$want" ] && exit 0
 
-# The kernel can't bring back an rfkill-blocked adapter, which then vanishes from BlueZ until it is
-# re-created ("No default controller available", and nothing can turn it on). So a blocked
-# adapter is unblocked for the change and blocked again once it is back.
+# An address change re-creates the adapter inside the kernel, and if the adapter is rfkill-blocked
+# while that happens it never comes back: it drops out of BlueZ ("No default controller
+# available") until the driver is reloaded. So it is held unblocked until it is back with the new
+# address, then blocked again if it was blocked. "Held", because something else can block it
+# mid-change: systemd-rfkill restoring its saved state as the adapter appears, or blueman.
 rf=$(ls -d /sys/class/bluetooth/hci"$idx"/rfkill* 2>/dev/null | head -n1)
 blocked=0
-if [ -n "$rf" ] && [ "$(cat "$rf/soft")" = 1 ]; then
-    blocked=1
-    echo 0 > "$rf/soft"
+powered() { btmgmt --index "$idx" info 2>/dev/null | grep -q 'current settings:.* powered\b'; }
+hold_unblocked() {
+    if [ -n "$rf" ] && [ "$(cat "$rf/soft" 2>/dev/null)" = 1 ]; then
+        blocked=1
+        echo 0 > "$rf/soft"
+        # bluetoothd powers the adapter back on after an unblock, and a change made while that is
+        # under way is lost (the adapter comes back with its old address): let it finish first
+        for _i in $(seq 30); do powered && break; sleep 0.1; done
+        sleep 0.5
+    fi
+}
+
+# change_to <address>: 0 done, 1 refused or lost (the adapter is back, or never left, with its
+# old address), 2 the adapter left and did not come back within 10 s.
+# The kernel only takes a new address while the adapter is off, and bluetoothd can power it back on
+# in between (it does right after it starts): the change is then refused. Accepted, the adapter
+# leaves BlueZ for a moment and comes back with the new address.
+out=
+change_to() {
+    local a i gone=0
+    hold_unblocked
+    mgmt power off >/dev/null
+    out=$(mgmt public-addr "$1")
+    for i in $(seq 100); do
+        hold_unblocked
+        a=$(current)
+        [ "$a" = "$1" ] && return 0
+        if [ -z "$a" ]; then gone=1
+        elif [ "$gone" = 1 ] || [ "$i" -ge 5 ]; then return 1
+        fi
+        sleep 0.1
+    done
+    return 2
+}
+
+rc=1
+for try in 1 2 3 4 5; do
+    if [ "$try" -gt 1 ]; then
+        a=$(current)
+        echo "hci$idx: address still $a (try $((try - 1))): $out" >&2
+        sleep 0.3
+        # the kernel ignores an address it was already asked for, and a lost change leaves it "asked
+        # for": ask for the one the adapter has first, so the next request is a change again
+        [ -n "$a" ] && { change_to "$a" || true; }
+    fi
+    rc=0; change_to "$want" || rc=$?
+    [ "$rc" = 1 ] || break
+done
+done_=0; [ "$rc" = 0 ] && done_=1
+
+if [ "$done_" = 1 ]; then
+    echo "hci$idx: $cur -> $want"
+    [ "$blocked" = 1 ] && echo 1 > "$rf/soft"
+    exit 0
 fi
 
-# the kernel only takes a new address while the adapter is off; it then brings the adapter back
-# with that address and bluetoothd powers it on again
-btmgmt --index "$idx" power off >/dev/null
-btmgmt --index "$idx" public-addr "$want" >/dev/null
-echo "hci$idx: $cur -> $want"
-
-if [ "$blocked" = 1 ]; then
-    for _ in $(seq 50); do [ -n "$(current)" ] && break; sleep 0.1; done
-    echo 1 > "$rf/soft"
+# The adapter is stuck (gone from BlueZ, or never let go of its address). Re-attaching it to its
+# driver re-creates it, as at boot, and the udev rule runs this again on the fresh adapter. Only once
+# a minute, so a dead adapter can't loop, and not at shutdown.
+echo "hci$idx: could not change $cur -> $want" >&2
+iface=$(basename "$(readlink -f /sys/class/bluetooth/hci"$idx"/device)")
+stamp=$state/reattached
+if [ "$mode" = apply ] && [ -e /sys/bus/usb/drivers/btusb/"$iface" ] &&
+    { [ ! -e "$stamp" ] || [ $(( $(date +%s) - $(stat -c %Y "$stamp") )) -ge 60 ]; }; then
+    touch "$stamp"
+    echo "hci$idx: re-attaching $iface to btusb" >&2
+    echo "$iface" > /sys/bus/usb/drivers/btusb/unbind
+    echo "$iface" > /sys/bus/usb/drivers/btusb/bind
+    exit 0
 fi
+[ "$blocked" = 1 ] && [ -n "$rf" ] && echo 1 > "$rf/soft"
+exit 1
