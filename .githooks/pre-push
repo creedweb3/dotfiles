@@ -4,4 +4,4 @@
 # setting not saved) is only shown; a leak or a misplaced commit stops the push.
 # A false alarm: add the public value to .rice-check-allow (or, for this machine's own names, to
 # ~/.config/rice/check-allow); to push anyway, once: git push --no-verify
-exec "$(git rev-parse --show-toplevel)/scripts/rice-check"
+RICE_CHECK_PUSHING=1 exec "$(git rev-parse --show-toplevel)/scripts/rice-check"
