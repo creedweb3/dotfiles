@@ -1,5 +1,4 @@
 brave=spatial
-mpv=spatial
 tidal-hifi=spatial
 vesktop=spatial
 vlc=spatial
