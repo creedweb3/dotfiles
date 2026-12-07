@@ -12,7 +12,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 ### Added
 
 - Clipboard (launcher `;`): reorder pins. With a pin picked, `ctrl ↑↓` (or `ctrl ←→`) moves it
-  one place among that side's pins, and the order is kept.
+  one place among that side's pins, and the order is kept. The pinned band says so while a pin
+  is picked.
 
 ### Fixed
 
@@ -22,6 +23,10 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
   saved copy is pasted, and unpinned, from the text it keeps.
 - Clipboard: a pinned entry shows a solid pin; on other entries the pin hint is an outline. The
   key hint says "unpin" on a pin.
+- Clipboard: the text and image columns no longer change width. A key-hint line longer than the
+  launcher widened its whole layout past the card's edge (in the side look it always did), and
+  the split followed each side's contents. The hints now stop at the card's edge, the split is
+  fixed, and the divider is one crisp screen pixel at any scale.
 
 ## [1.10.0] - 2026-12-07
 

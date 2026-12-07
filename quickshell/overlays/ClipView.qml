@@ -12,7 +12,8 @@ import "LaunchRows.js" as LR
 // its own past that, then the history (cliphist), which scrolls under it. Thin scrollbars show
 // only where a list overflows; the side in use has them in the accent.
 //   ⏎ paste into the window that had focus   ⇧⏎ copy only   ctrl+p pin / unpin
-//   ctrl+arrows on a pin: move it one place among its side's pins (the order is kept)
+//   ctrl+arrows on a pin: move it one place among its side's pins (the order is kept; the
+//   pinned band says so while a pin is picked)
 //   del delete (a pin: unpin and drop it from history)   ⇧del twice: clear history, pins stay
 // Pins are kept apart from cliphist (~/.local/state/quickshell/.../clip-pins/), so neither
 // clearing nor cliphist dropping old entries loses them. Unpinning keeps the entry: it is back
@@ -368,12 +369,32 @@ ColumnLayout {
     }
 
     // ---- layout
+    // The text side gets a fixed share (115 of 215) and the images the rest. Left to the layout,
+    // the share followed what each side showed (its counts, the pinned band), so the columns
+    // moved whenever an entry was pinned or copied, and the pin buttons moved with them.
     GridLayout {
+        id: grid
         Layout.fillWidth: true
         Layout.fillHeight: true
         columns: view.stacked ? 1 : 3
         rowSpacing: 0
         columnSpacing: 0
+        // The divider is one screen pixel, on a whole screen pixel: the grid itself may start between
+        // two (at 125% the card's 2 px inset is 2.5), so the split is snapped where it lands on screen.
+        readonly property real line: Theme.snap(1)
+        property real ox: 0
+        property real oy: 0
+        function resnap() {
+            const p = grid.mapToItem(null, 0, 0)
+            ox = p.x
+            oy = p.y
+        }
+        onWidthChanged: Qt.callLater(resnap)
+        onHeightChanged: Qt.callLater(resnap)
+        onVisibleChanged: Qt.callLater(resnap)
+        Component.onCompleted: Qt.callLater(resnap)
+        readonly property real textW: Theme.snap(ox + (width - line) * 115 / 215) - ox
+        readonly property real textH: Theme.snap(oy + (height - line) * 115 / 215) - oy
 
         Pane {
             title: "TEXT"
@@ -383,16 +404,20 @@ ColumnLayout {
             sel: view.textSel
             act: view.side === 0
             owner: view
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.preferredWidth: 115
-            Layout.preferredHeight: 100
+            Layout.fillWidth: view.stacked
+            Layout.fillHeight: !view.stacked
+            Layout.minimumWidth: view.stacked ? 0 : grid.textW
+            Layout.maximumWidth: view.stacked ? Number.POSITIVE_INFINITY : grid.textW
+            Layout.preferredWidth: view.stacked ? 0 : grid.textW
+            Layout.minimumHeight: view.stacked ? grid.textH : 0
+            Layout.maximumHeight: view.stacked ? grid.textH : Number.POSITIVE_INFINITY
+            Layout.preferredHeight: view.stacked ? grid.textH : 0
         }
         Rectangle {
             Layout.fillWidth: view.stacked
             Layout.fillHeight: !view.stacked
-            Layout.preferredWidth: 1
-            Layout.preferredHeight: 1
+            Layout.preferredWidth: grid.line
+            Layout.preferredHeight: grid.line
             color: Theme.muted
         }
         Pane {
@@ -405,8 +430,10 @@ ColumnLayout {
             owner: view
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredWidth: 100
-            Layout.preferredHeight: 100
+            Layout.minimumWidth: 0
+            Layout.minimumHeight: 0
+            Layout.preferredWidth: 0
+            Layout.preferredHeight: 0
         }
     }
     // one side: title and counts, the pinned band, the history
@@ -454,6 +481,13 @@ ColumnLayout {
                 color: Theme.dim
             }
             Item { Layout.fillWidth: true }
+            Text {   // with a pin picked here: how to move it
+                visible: pane.act && pane.sel < pane.pinN && pane.pinN > 1
+                textFormat: Text.StyledText
+                text: "<font color=\"" + Theme.fg + "\">ctrl " + (pane.img ? "←→" : "↑↓") + "</font> move"
+                font { family: Theme.fontFamily; pixelSize: 10 }
+                color: Theme.dim
+            }
             Text {
                 readonly property int fit: pane.img ? 2 : 4
                 visible: pane.pinN > fit
