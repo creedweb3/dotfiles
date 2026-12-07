@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-07
+
 ### Added
 
 - Clipboard (launcher `;`): reorder pins. With a pin picked, `ctrl ↑↓` (or `ctrl ←→`) moves it
