@@ -9,6 +9,20 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- Clipboard (launcher `;`): reorder pins. With a pin picked, `ctrl ↑↓` (or `ctrl ←→`) moves it
+  one place among that side's pins, and the order is kept.
+
+### Fixed
+
+- Clipboard: unpinning did nothing. The pin stayed, but its saved copy was deleted, so pasting it
+  could fail. Unpinning (the pin button or `ctrl p`) now works, and the entry goes back to the
+  history, put back into cliphist if it had been dropped from there. A text pin that lost its
+  saved copy is pasted, and unpinned, from the text it keeps.
+- Clipboard: a pinned entry shows a solid pin; on other entries the pin hint is an outline. The
+  key hint says "unpin" on a pin.
+
 ## [1.10.0] - 2026-12-07
 
 ### Added

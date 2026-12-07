@@ -12,9 +12,11 @@ import "LaunchRows.js" as LR
 // its own past that, then the history (cliphist), which scrolls under it. Thin scrollbars show
 // only where a list overflows; the side in use has them in the accent.
 //   ⏎ paste into the window that had focus   ⇧⏎ copy only   ctrl+p pin / unpin
+//   ctrl+arrows on a pin: move it one place among its side's pins (the order is kept)
 //   del delete (a pin: unpin and drop it from history)   ⇧del twice: clear history, pins stay
 // Pins are kept apart from cliphist (~/.local/state/quickshell/.../clip-pins/), so neither
-// clearing nor cliphist dropping old entries loses them.
+// clearing nor cliphist dropping old entries loses them. Unpinning keeps the entry: it is back
+// in the history, stored in cliphist again (on top) when cliphist no longer has it.
 ColumnLayout {
     id: view
 
@@ -31,6 +33,7 @@ ColumnLayout {
     property bool armed: false       // ⇧del pressed once: the next one clears
     property string note: ""         // what the last action did, shown for a moment
     property var decoded: ({})       // "<id>.<ext>" -> true for history images decoded into thumbDir
+    property var seekAfter: null     // {img, text}: the history entry to pick once cliphist is read again
 
     readonly property string pinDir: Quickshell.statePath("clip-pins")
     readonly property string thumbDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/rice-clip"
@@ -116,6 +119,11 @@ ColumnLayout {
         if (s) imgSel = i
         else textSel = i
     }
+    // pick a history entry by what it says (an entry just unpinned), if it is there
+    function seek(img, text) {
+        const i = (img ? imgItems : textItems).findIndex(x => !x.pin && x.text === text)
+        if (i >= 0) pick(img ? 1 : 0, i)
+    }
 
     // ---- keys (the launcher hands them over in this mode); true when used
     function key(e) {
@@ -125,6 +133,11 @@ ColumnLayout {
         const list = side ? imgItems : textItems, n = list.length, np = side ? imgPinN : textPinN
         let s = Math.min(side ? imgSel : textSel, Math.max(0, n - 1))
         const k = e.key
+        const arrow = k === Qt.Key_Down || k === Qt.Key_Up || k === Qt.Key_Left || k === Qt.Key_Right
+        if (ctrl && arrow && current && current.pin) {
+            movePin(s, k === Qt.Key_Down || k === Qt.Key_Right ? 1 : -1)
+            return true
+        }
         if (k === Qt.Key_Down || k === Qt.Key_Up) {
             const dir = k === Qt.Key_Down ? 1 : -1
             if (n) s = side ? gridMove(s, np, n, dir) : Math.max(0, Math.min(n - 1, s + dir))
@@ -165,8 +178,10 @@ ColumnLayout {
     }
     // argv that puts the entry on the clipboard
     function copyArgv(e) {
+        // a text pin whose file is gone (the old unpin deleted it but kept the pin) has its text
         if (e.pin)
-            return ["sh", "-c", "wl-copy -t \"$2\" < \"$1\"", "sh", pinDir + "/" + e.p.id + "." + e.p.ext, mimeOf(e.p)]
+            return ["sh", "-c", "if [ -s \"$1\" ] || [ \"$3\" = image ]; then wl-copy -t \"$2\" < \"$1\"; else printf '%s' \"$4\" | wl-copy; fi",
+                "sh", pinDir + "/" + e.p.id + "." + e.p.ext, mimeOf(e.p), e.p.kind, e.p.preview]
         return ["sh", "-c", decodeSh(e.wide) + " | wl-copy", "sh", e.line]
     }
     // ⏎: copy, close, then press paste in the window that had focus (the launcher is a layer, so
@@ -187,11 +202,46 @@ ColumnLayout {
     function savePins() {
         pinFile.setText(JSON.stringify(pins))
     }
+    // Drop a pin from the store. By id: the entry a row hands over is a copy (a JS object passed
+    // through a view's model is copied), so it is never the very object in pins.
+    function dropPin(e) {
+        pins = pins.filter(p => p.id !== e.p.id)
+        savePins()
+    }
+    // swap the pin at s (in the side's entries) with the pin next to it, and keep it picked
+    function movePin(s, dir) {
+        const list = side ? imgItems : textItems, t = s + dir
+        if (t < 0 || !list[t] || !list[t].pin || !list[s] || !list[s].pin)
+            return
+        const a = pins.findIndex(p => p.id === list[s].p.id), b = pins.findIndex(p => p.id === list[t].p.id)
+        if (a < 0 || b < 0)
+            return
+        const next = pins.slice()
+        next[a] = pins[b]
+        next[b] = pins[a]
+        pins = next
+        savePins()
+        pick(side, t)
+    }
+    function inHistory(text) {
+        return clips.some(c => clean(c.slice(c.indexOf("\t") + 1)) === text)
+    }
     function togglePin(e) {
         if (e.pin) {
-            pins = pins.filter(p => p !== e.p)
-            savePins()
-            Quickshell.execDetached(["rm", "-f", "--", pinDir + "/" + e.p.id + "." + e.p.ext])
+            const file = pinDir + "/" + e.p.id + "." + e.p.ext, img = e.p.kind === "image"
+            dropPin(e)
+            if (inHistory(e.p.preview)) {
+                // still in cliphist: it shows in the history again by itself
+                Quickshell.execDetached(["rm", "-f", "--", file])
+                seek(img, e.p.preview)
+            } else {
+                // gone from cliphist (cleared, or dropped as old): put it back, then read the list again
+                seekAfter = {img: img, text: e.p.preview}
+                // (a text pin without its file goes back as the text it keeps)
+                unpinProc.command = ["sh", "-c", "if [ -s \"$1\" ]; then cliphist store < \"$1\"; elif [ \"$2\" = text ]; then printf '%s' \"$3\" | cliphist store; fi; rm -f -- \"$1\"",
+                    "sh", file, e.p.kind, e.p.preview]
+                unpinProc.running = true
+            }
             say("unpinned")
             return
         }
@@ -209,8 +259,7 @@ ColumnLayout {
         // a pin: unpinned, and its copies in the history go too
         const lines = e.pin ? clips.filter(c => clean(c.slice(c.indexOf("\t") + 1)) === e.p.preview) : [e.line]
         if (e.pin) {
-            pins = pins.filter(p => p !== e.p)
-            savePins()
+            dropPin(e)
             Quickshell.execDetached(["rm", "-f", "--", pinDir + "/" + e.p.id + "." + e.p.ext])
         }
         clips = clips.filter(c => lines.indexOf(c) < 0)
@@ -254,6 +303,10 @@ ColumnLayout {
             view.pick(p.kind === "image" ? 1 : 0, 0)
             view.say("pinned")
         }
+    }
+    Process {
+        id: unpinProc
+        onExited: clipProc.running = true
     }
     FileView {
         id: pinFile
@@ -306,6 +359,10 @@ ColumnLayout {
                 view.noteSeen(lines)
                 view.clips = lines
                 view.decodeThumbs(lines)
+                if (view.seekAfter) {
+                    view.seek(view.seekAfter.img, view.seekAfter.text)
+                    view.seekAfter = null
+                }
             }
         }
     }
@@ -390,7 +447,7 @@ ColumnLayout {
             Layout.rightMargin: 10
             Layout.bottomMargin: 3
             spacing: 5
-            Icon { path: Icons.pin; size: 11; color: Theme.dim }
+            Icon { path: Icons.pinned; filled: true; size: 11; stroke: 1.6; color: Theme.dim }
             Text {
                 text: "pinned"
                 font { family: Theme.fontFamily; pixelSize: 10 }
@@ -501,8 +558,10 @@ ColumnLayout {
                 required property int index
                 readonly property var e: modelData
                 readonly property bool on: cells.act && cells.base + index === cells.sel
-                // the pin button shows on the entry under the mouse and on the picked one
-                readonly property bool showPin: cellArea.containsMouse || pinArea.containsMouse || on
+                // the pin button: always on a pin (a solid pin), and on other entries a hint (an
+                // outline) under the mouse and on the picked one
+                readonly property bool hot: cellArea.containsMouse || pinArea.containsMouse || on
+                readonly property bool showPin: e.pin || hot
                 width: g.cellWidth
                 height: g.cellHeight
 
@@ -594,7 +653,8 @@ ColumnLayout {
                     }
                 }
                 // pin / unpin by mouse (ctrl+p by keyboard): right end of a text row, top right
-                // corner of an image; in the accent when the entry is pinned
+                // corner of an image. Pinned: a solid pin, in the accent while hot. Not pinned: an
+                // outline, dim, the accent under the mouse.
                 Rectangle {
                     visible: cell.showPin
                     anchors { right: parent.right; rightMargin: cells.img ? 7 : 5 }
@@ -607,10 +667,12 @@ ColumnLayout {
                     border { width: pinArea.containsMouse ? 1 : 0; color: Theme.accent }
                     Icon {
                         anchors.centerIn: parent
-                        path: Icons.pin
+                        path: cell.e.pin ? Icons.pinned : Icons.pin
+                        filled: cell.e.pin
                         size: 13
-                        stroke: 2
-                        color: cell.e.pin || pinArea.containsMouse ? Theme.accent : Theme.fg
+                        stroke: cell.e.pin ? 1.6 : 2
+                        color: pinArea.containsMouse || (cell.e.pin && cell.hot) ? Theme.accent
+                            : cell.e.pin ? Theme.fg : Theme.dim
                     }
                     MouseArea {
                         id: pinArea
