@@ -330,7 +330,8 @@ def leftovers():
         if not scopes & SCOPES:
             continue
         short = c[:7]
-        add("warning", "left behind", short, f"not pushed: {subject}")
+        if not os.environ.get("RICE_CHECK_PUSHING"):   # the pre-push hook: these are being pushed now
+            add("warning", "left behind", short, f"not pushed: {subject}")
         kind = re.match(r"^(\w+)(?:\(([^)]*)\))?!?:", subject)
         personal_kind = bool(kind) and (kind.group(1) == "personal" or kind.group(2) == "personal")
         if kind and kind.group(1) == "personal" and "global" in scopes:
