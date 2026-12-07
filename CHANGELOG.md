@@ -9,6 +9,14 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- Quick panel, System tab: the swap value ran over its "swap" label in the Memory card. A value
+  too wide for its row now shows a shorter form on the same line (`2.0 / 8.0 · 0.6 in RAM`; the
+  full one is in the memory view), so the cards keep their size. The footer's kernel text and
+  long card titles (a long Wi-Fi name) are shortened with … instead of running into their
+  neighbours or past the card's edge.
+
 ## [1.11.0] - 2026-12-07
 
 ### Added
