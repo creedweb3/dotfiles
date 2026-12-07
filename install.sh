@@ -328,9 +328,13 @@ EOT
     [ "$gtk_failed" = 0 ] || note "GTK settings were not saved: run install.sh again from inside Hyprland"
     # blueman stays the pairing agent and tray, but leaves Bluetooth on/off to the shell's panel. Its
     # PowerManager turns Bluetooth "off" whenever it starts and sees no powered adapter (a moment
-    # after boot or resume, mid address change), and KillSwitch makes that an rfkill block, which
-    # systemd-rfkill saves and puts back on every boot.
-    gsettings set org.blueman.general plugin-list "['!KillSwitch', '!PowerManager']" 2>/dev/null ||
+    # after boot or resume), and KillSwitch makes that an rfkill block, which systemd-rfkill saves
+    # and puts back on every boot: Bluetooth then stays off for good. Both are switched off, the
+    # rest of blueman's plugin choices kept (rice-refresh does the same for older installs).
+    local bm
+    bm=$(gsettings get org.blueman.general plugin-list 2>/dev/null) &&
+        bm=$(python3 -I -c 'import ast,sys;s=sys.argv[1].removeprefix("@as ");l=[x for x in ast.literal_eval(s) if x.lstrip("!") not in ("KillSwitch","PowerManager")];print(l+["!KillSwitch","!PowerManager"])' "$bm") &&
+        gsettings set org.blueman.general plugin-list "$bm" 2>/dev/null ||
         note "blueman settings were not saved: run install.sh again from inside Hyprland"
     mkdir -p "$HOME/.config/btop"
     if [ -f "$HOME/.config/btop/btop.conf" ] && [ ! -L "$HOME/.config/btop/btop.conf" ]; then

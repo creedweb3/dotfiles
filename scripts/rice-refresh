@@ -195,6 +195,15 @@ find "$HOME/.config" "$HOME/.local/bin" "$HOME/.local/share/kio" -maxdepth 3 -xt
     done
 rmdir "$HOME/.config/yazi" 2>/dev/null
 rm -f "$bin/manga-frames"   # the old manga login screen's helper
+# blueman leaves Bluetooth on/off to the shell (as install.sh sets it): its PowerManager and
+# KillSwitch turned Bluetooth off, as an rfkill block that came back on every boot, whenever the
+# applet started before the adapter was up. The rest of blueman's plugin choices are kept.
+if bm=$(gsettings get org.blueman.general plugin-list 2>/dev/null); then
+    bm_new=$(python3 -I -c 'import ast,sys;s=sys.argv[1].removeprefix("@as ");l=[x for x in ast.literal_eval(s) if x.lstrip("!") not in ("KillSwitch","PowerManager")];print(l+["!KillSwitch","!PowerManager"])' "$bm" 2>/dev/null)
+    if [ -n "$bm_new" ] && [ "$bm_new" != "$bm" ] && gsettings set org.blueman.general plugin-list "$bm_new" 2>/dev/null; then
+        say "blueman no longer switches Bluetooth off (on/off is the shell's Bluetooth panel)"
+    fi
+fi
 # noise suppression: an earlier version's PipeWire filter (restarted PipeWire on every toggle) moves
 # to rice-noise's own service, as install.sh does
 if [ -e "$HOME/.config/pipewire/pipewire.conf.d/99-rice-rnnoise.conf" ]; then
