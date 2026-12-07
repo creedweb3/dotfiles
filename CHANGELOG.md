@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-07
+
 ### Fixed
 
 - Quick panel, System tab: the swap value ran over its "swap" label in the Memory card. A value
