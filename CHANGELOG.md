@@ -24,6 +24,13 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ### Fixed
 
+- Bluetooth could stay off for good, the panel saying "no bluetooth adapter found": blueman's
+  PowerManager and KillSwitch plugins switched it off (an rfkill block) whenever blueman started
+  before the adapter was ready, and systemd-rfkill put that block back on every boot. Both
+  plugins are off now (install.sh, and the update for older installs, keeping blueman's other
+  plugin choices), and "on" in the Bluetooth panel or the bar lifts a block first.
+- `--personal`: Linux's own Bluetooth address (dual boot) is set even when the adapter is
+  blocked at that moment.
 - The lock screen mockups in `docs/` showed a real Wi-Fi network's name; it is a placeholder now.
 
 ## [1.9.0] - 2026-12-05
