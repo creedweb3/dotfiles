@@ -766,11 +766,14 @@ Scope {
                 }
 
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.muted }
-                Text {  // key hints
+                Text {  // key hints: never wider than the card (left to its own width, a long line
+                    // widened the whole layout past the card's edge, moving the clipboard's columns)
+                    Layout.fillWidth: true
                     Layout.margins: 8
                     Layout.leftMargin: 16
+                    elide: Text.ElideRight
                     textFormat: Text.StyledText
-                    text: (root.mode[0] === "clip" && !root.acting ? [["↑↓←→", "move"], ["⏎", "paste"], ["⇧⏎", "copy"], ["ctrl p", clips.current && clips.current.pin ? "unpin" : "pin"]].concat(clips.current && clips.current.pin ? [["ctrl ↑↓", "reorder"]] : []).concat([["del", "delete"], ["⇧del", "clear"], ["esc", "close"]])
+                    text: (root.mode[0] === "clip" && !root.acting ? [["↑↓←→", "move"], ["⏎", "paste"], ["⇧⏎", "copy"], ["ctrl p", clips.current && clips.current.pin ? "unpin" : "pin"], ["del", "delete"], ["⇧del", "clear"], ["esc", "close"]]
                         : root.acting ? [["↑↓", "move"], ["⏎", "run"], ["← esc", "back"]]
                         : [["↑↓", "move"], ["⏎", root.mode[0] === "calc" ? "copy" : "open"]]
                             .concat(root.items[root.sel] && root.items[root.sel].entry ? [["→", "actions"]] : [])
