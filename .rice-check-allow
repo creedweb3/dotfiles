@@ -1,0 +1,6 @@
+# Exceptions for scripts/rice-check, one per line, split on spaces:
+#   <rule or *>  <path pattern>  <value pattern (a regex; a space in it is \s)>  <why>
+# Only for values that are public anyway (this file is in the public repo). For this machine's
+# own names (host, Wi-Fi, devices), use ~/.config/rice/check-allow instead: it is never committed.
+# Example:
+#   ip  docs/*  ^34\.120\.55\.17$  a public test server named in the docs

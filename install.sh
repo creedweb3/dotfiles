@@ -552,6 +552,7 @@ step_personal() {
     local f
     mkdir -p "$HOME/.config/rice" "$HOME/.config/hypr"
     [ -s personal/prefs.json ] && cp personal/prefs.json "$HOME/.config/rice/prefs.json"
+    [ -s personal/defaults.json ] && cp personal/defaults.json "$HOME/.config/rice/defaults.json"
     [ -s personal/audio.json ] && cp personal/audio.json "$HOME/.config/rice/audio.json"
     [ -s personal/deck.conf ] && cp personal/deck.conf "$HOME/.config/rice/deck.conf"
     for f in personal/hypr/rice-*; do [ -s "$f" ] && cp "$f" "$HOME/.config/hypr/"; done

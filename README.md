@@ -249,8 +249,9 @@ shortcut changes, the wallpaper and its preset, which optional apps are
 installed, openTHX EQ profiles and app modes, this PC's audio rules, the
 sound devices hidden or switched off in Settings > Sound, VLC's picture
 settings and profiles, and the default apps for folders, photos, videos, music
-files and links.
-Nothing secret (no tokens, passwords or network names). Run it, commit
+files and links, and your own defaults from Settings' "make default".
+Nothing secret (no tokens, passwords or network names). `rice-snapshot --check`
+saves nothing and says what changed here since the last save. Run it, commit
 `personal/`, then on the new install:
 
 ```sh
@@ -722,6 +723,35 @@ in `$EDITOR`, then sets `VERSION`, commits `release: vX.Y.Z`, tags it and,
 after you confirm, pushes both. The tag makes the GitHub Release page with the
 same notes (`.github/workflows/release.yml`, which refuses a tag that `VERSION`
 or `CHANGELOG.md` don't match).
+
+### Before a push: rice-check
+
+The repo is public, `personal/` included, and whatever is pushed stays in its
+history. `rice-check` (run by the pre-push hook in `.githooks/`, by
+`rice-release` with `--strict`, and in CI with `--ci`) looks at both parts,
+`--global` (what everyone gets) and `--personal` (`personal/`), or both by
+default:
+
+- **Left behind:** changes not committed, files not added, commits not pushed,
+  stashes; settings changed on this machine but not saved in `personal/`; a
+  config an app replaced its link with a copy of (edits there never reach the
+  repo).
+- **In the wrong place:** a `/home/<you>/` path or this PC's hardware in a
+  global file, a `personal:` commit that changes global files (the release
+  leaves it out of the notes), a commit mixing both, a file in `personal/`
+  nothing restores.
+- **Leaked:** private keys, tokens and API keys, passwords, credential files,
+  e-mail addresses, MAC addresses, public IP addresses, and this machine's own
+  names, read here and never written down: host name, Wi-Fi networks,
+  Bluetooth devices, network cards, your git e-mail and real name, and the
+  words in `~/.config/rice/private-words` (a street, a phone number, ...).
+  In every file, in the commits about to be pushed (a secret added and
+  removed again is still in them) and, with `--history`, in every commit.
+
+Values are shown masked. A leak stops the push; something left behind is only
+shown, except at a release. Exceptions for public values go in
+`.rice-check-allow`; for this machine's own names, in
+`~/.config/rice/check-allow` (never committed).
 
 ## License
 

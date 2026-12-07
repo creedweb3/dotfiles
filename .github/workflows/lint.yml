@@ -13,7 +13,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Install linters
-        run: pacman -Syu --noconfirm --needed git shellcheck ruff qt6-declarative quickshell
+        run: pacman -Syu --noconfirm --needed git python shellcheck ruff qt6-declarative quickshell
 
       - uses: actions/checkout@v6
 
@@ -41,6 +41,11 @@ jobs:
       # after a pull links everything a fresh install does.
       - name: links.conf covers the repo
         run: scripts/rice-links check
+
+      # No secrets or personal data in any file (patterns only: this PC's own names, its Wi-Fi
+      # and devices, are checked before each push by .githooks/pre-push, where they are known).
+      - name: rice-check
+        run: scripts/rice-check --ci
 
       # Fails on QML syntax errors; type and binding warnings are printed for reading.
       - name: qmllint
