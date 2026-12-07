@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-07
+
 ### Added
 
 - `rice-check` before every push, release and CI run: nothing left behind (changes not committed
