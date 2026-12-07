@@ -1,0 +1,497 @@
+#!/usr/bin/env python3
+r"""rice-check [--global | --personal] [--history] [--strict] [--ci]: nothing left behind, nothing leaked.
+
+The repo is public, personal/ included: whatever is committed (and pushed) anyone can read, and
+keeps reading in the history after it is deleted. This looks at the two parts of the rice:
+
+  --global     everything but personal/: what every install and update gets
+  --personal   personal/: this machine's own setup, restored by ./install.sh --personal
+               (neither: both)
+
+1. Left behind: changes not committed, files not added, commits not pushed, stashes; for
+   personal/, settings changed here but not saved there (rice-snapshot --check); for the global
+   part, configs an app replaced its link with a copy of (edits there never reach the repo).
+2. In the wrong place: this machine in a global file (a /home/<you>/ path, a hardware address
+   such as a sound card's), a personal: commit that changes global files (the release leaves it
+   out of the notes), a commit mixing both, and files in personal/ nothing restores.
+3. Leaked: secrets (private keys, tokens, API keys, passwords, credential files), e-mail
+   addresses, MAC addresses, public IP addresses; and this machine's own names, read here and
+   never written down: host name, Wi-Fi networks, Bluetooth devices and adapters, network cards,
+   your git e-mail and real name, and the words in ~/.config/rice/private-words (one per line:
+   a street, a phone number, ...). Looked for in every file of the part, in the commits not yet
+   pushed (a secret added and removed again is still in them) and, with --history, in every
+   commit ever made. Values found are shown masked, never in full.
+
+  --history    also every commit in the history (a one-off audit: the past can't be undone by a
+               commit, only by rewriting it)
+  --strict     warnings fail too (the release runs this)
+  --ci         patterns only: no git state, no machine names (GitHub's runner is not this PC)
+
+Exit 0: clean (warnings only, without --strict); 1: something to fix. Exceptions, for public
+values only, in .rice-check-allow (one per line, split on spaces: rule or *, path pattern, value
+pattern (a regex: a space in it is \s), why); for this machine's own names, in
+~/.config/rice/check-allow (same format, never committed).
+Run by the pre-push hook (.githooks/pre-push), rice-release and CI.
+"""
+import fnmatch
+import ipaddress
+import math
+import os
+import re
+import socket
+import subprocess
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+HOME = os.path.expanduser("~")
+LOCAL = os.path.join(HOME, ".config", "rice")
+MAX_FILE = 10 << 20
+
+args = set(sys.argv[1:])
+known = {"--global", "--personal", "--history", "--strict", "--ci", "-h", "--help"}
+if args - known:
+    sys.exit("usage: rice-check [--global | --personal] [--history] [--strict] [--ci]")
+if args & {"-h", "--help"}:
+    print(__doc__.strip())
+    sys.exit(0)
+CI = "--ci" in args
+STRICT = "--strict" in args
+SCOPES = {s for s in ("global", "personal") if f"--{s}" in args} or {"global", "personal"}
+
+findings = []   # (level, section, where, text)
+
+
+def add(level, section, where, text):
+    findings.append((level, section, where, text))
+
+
+def git(*a, check=False):
+    r = subprocess.run(["git", "-C", REPO, *a], capture_output=True, text=True, errors="replace")
+    if check and r.returncode:
+        raise RuntimeError(r.stderr.strip())
+    return r.stdout if r.returncode == 0 else ""
+
+
+def scope_of(path):
+    return "personal" if path == "personal" or path.startswith("personal/") else "global"
+
+
+def in_scope(path):
+    return scope_of(path) in SCOPES
+
+
+def mask(v):
+    v = v.strip()
+    if len(v) <= 4:
+        return "*" * len(v)
+    return f"{v[:2]}{'*' * min(8, len(v) - 3)}{v[-1]} ({len(v)} chars)"
+
+
+# ---- exceptions: public ones in the repo, private ones on this machine only
+
+def load_allow(path):
+    rules = []
+    try:
+        with open(path) as f:
+            for n, line in enumerate(f, 1):
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.split(None, 3)
+                if len(parts) < 4:
+                    add("error", "setup", f"{os.path.relpath(path, REPO) if path.startswith(REPO) else path}:{n}",
+                        "an exception needs: rule, path pattern, value pattern, why")
+                    continue
+                try:
+                    rules.append((parts[0], parts[1], re.compile(parts[2])))
+                except re.error as e:
+                    add("error", "setup", f"{path}:{n}", f"value pattern does not compile: {e}")
+    except OSError:
+        pass
+    return rules
+
+
+ALLOW = load_allow(os.path.join(REPO, ".rice-check-allow"))
+if not CI:
+    ALLOW += load_allow(os.path.join(LOCAL, "check-allow"))
+
+
+def allowed(rule, path, value):
+    return any((r == rule or r == "*") and fnmatch.fnmatch(path, p) and v.search(value) for r, p, v in ALLOW)
+
+
+# ---- what counts as a leak
+
+def entropy(s):
+    if not s:
+        return 0.0
+    counts = {c: s.count(c) for c in set(s)}
+    return -sum(n / len(s) * math.log2(n / len(s)) for n in counts.values())
+
+
+SECRET_PATTERNS = [
+    ("private-key", re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----")),
+    ("github-token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})")),
+    ("aws-key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+    ("slack-token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}")),
+    ("discord-token", re.compile(r"\b[MNO][A-Za-z\d_-]{23,25}\.[A-Za-z\d_-]{6}\.[A-Za-z\d_-]{27,38}\b")),
+    ("ai-api-key", re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{32,}")),
+    ("stripe-key", re.compile(r"\b[rs]k_live_[0-9A-Za-z]{20,}")),
+    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")),
+    ("url-password", re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/:@\"']+:[^\s/@\"'$]{3,}@[^\s/\"']+")),
+    ("bearer-token", re.compile(r"(?i)\bauthorization:\s*bearer\s+[A-Za-z0-9._~+/-]{20,}")),
+]
+# a secret-like name given a literal value: password = "...", "token": "..."
+ASSIGN = re.compile(r"""(?ix)\b([a-z0-9_.-]*(?:passw(?:or)?d|passphrase|secret|token|api[_-]?key|access[_-]?key
+                         |client[_-]?secret|private[_-]?key|psk|auth))["']?\s*[:=]\s*["']([^"'\s]{8,})["']""")
+EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b")
+NOT_EMAIL_TLD = {"service", "socket", "target", "timer", "path", "mount", "scope", "slice", "device", "swap"}
+MAC = re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])")
+IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
+HOME_PATH = re.compile(r"/home/([a-z_][a-z0-9_-]{1,31})/")
+HW_ADDR = re.compile(r"\b(?:alsa_(?:card|output|input)\.(?:pci|usb)-[0-9A-Za-z_.:-]+|pci-0000_[0-9a-f]{2}_[0-9a-f]{2}\.\d)")
+PUBLIC_DNS = {"1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9", "149.112.112.112", "208.67.222.222", "208.67.220.220"}
+SECRET_FILES = re.compile(r"(?i)(^|/)(id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|\.env(\..+)?|\.netrc|\.git-credentials|"
+                          r".*\.(pem|key|p12|pfx|kdbx|keystore|ovpn)|cookies(-journal)?|login data|web data|"
+                          r"local state|secrets?\.(json|ya?ml|toml))$")
+PLACEHOLDER = re.compile(r"(?i)^(x+|\*+|\.+|changeme|example|placeholder|your[-_ ]?\w*|<[^>]+>|\$\{?\w+\}?|%\w+%?)$")
+
+
+def machine_names():
+    """This machine's own names: (kind, value, level). Read here, kept in memory only."""
+    out = []
+
+    def keep(kind, v, level="error", minlen=4):
+        v = (v or "").strip()
+        if len(v) >= minlen and v.lower() not in {"localhost", "archlinux", "arch", "linux", "none", "unknown"}:
+            out.append((kind, v, level))
+
+    keep("host name", socket.gethostname())
+    try:
+        with open("/etc/hostname") as f:
+            keep("host name", f.read())
+    except OSError:
+        pass
+    email = git("config", "user.email").strip()
+    if email and not email.endswith("users.noreply.github.com"):
+        keep("e-mail", email)
+    try:
+        gecos = subprocess.run(["getent", "passwd", os.environ.get("USER", "")], capture_output=True,
+                               text=True).stdout.split(":")
+        keep("real name", gecos[4].split(",")[0] if len(gecos) > 4 else "")
+    except OSError:
+        pass
+    try:
+        con = subprocess.run(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"], capture_output=True,
+                             text=True, timeout=5).stdout
+        for line in con.splitlines():
+            name, _, kind = line.rpartition(":")
+            if "wireless" in kind:
+                keep("Wi-Fi network", name.replace("\\:", ":"))
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    try:
+        bt = subprocess.run(["bluetoothctl", "devices"], capture_output=True, text=True, timeout=5).stdout
+        for line in bt.splitlines():
+            parts = line.split(None, 2)
+            if len(parts) == 3 and parts[0] == "Device":
+                keep("Bluetooth device address", parts[1])
+                keep("Bluetooth device name", parts[2], level="warning", minlen=5)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    for base in ("/sys/class/bluetooth", "/sys/class/net"):
+        try:
+            for d in os.listdir(base):
+                try:
+                    with open(os.path.join(base, d, "address")) as f:
+                        a = f.read().strip()
+                    if a and set(a) - set("0:"):
+                        keep("hardware address", a)
+                except OSError:
+                    pass
+        except OSError:
+            pass
+    try:
+        with open(os.path.join(LOCAL, "private-words")) as f:
+            for line in f:
+                line = line.split("#", 1)[0]
+                keep("private word", line, minlen=3)
+    except OSError:
+        pass
+    seen, uniq = set(), []
+    for kind, v, level in out:
+        if v.lower() not in seen:
+            seen.add(v.lower())
+            uniq.append((kind, v, level, re.compile(r"(?<![A-Za-z0-9])" + re.escape(v) + r"(?![A-Za-z0-9])", re.I)))
+    return uniq
+
+
+NAMES = [] if CI else machine_names()
+USER = "" if CI else os.environ.get("USER", "")
+
+
+def is_comment(line):
+    return line.lstrip().startswith(("#", "//", "--", "*", "/*", ";", "<!--"))
+
+
+def scan_text(path, lines, where_of, section):
+    """Every leak in these lines; where_of(n) says where line n is (a file line, or a commit)."""
+    scope = scope_of(path)
+    for n, line in lines:
+        if "rice-check: ignore" in line:
+            continue
+        for rule, pat in SECRET_PATTERNS:
+            for m in pat.finditer(line):
+                if not allowed(rule, path, m.group(0)):
+                    add("error", section, where_of(n), f"{rule}: {mask(m.group(0))}")
+        for m in ASSIGN.finditer(line):
+            name, value = m.group(1), m.group(2)
+            if PLACEHOLDER.match(value) or entropy(value) < 3.0 or not re.search(r"\d", value):
+                continue
+            if not allowed("secret-value", path, value):
+                add("error", section, where_of(n), f"secret-value: {name} = {mask(value)}")
+        for m in EMAIL.finditer(line):
+            e = m.group(0)
+            domain = e.rsplit("@", 1)[1].lower()
+            if domain.rsplit(".", 1)[-1] in NOT_EMAIL_TLD or domain.endswith("users.noreply.github.com") \
+                    or domain in {"example.com", "example.org", "example.net"} or allowed("email", path, e):
+                continue
+            add("error", section, where_of(n), f"e-mail address: {mask(e)}")
+        for m in MAC.finditer(line):
+            a = m.group(0)
+            if a.replace("-", ":").lower() in {"00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff"} or allowed("mac", path, a):
+                continue
+            add("error", section, where_of(n), f"MAC address: {mask(a)}")
+        for m in IPV4.finditer(line):
+            try:
+                ip = ipaddress.ip_address(m.group(0))
+            except ValueError:
+                continue
+            if not ip.is_global or str(ip) in PUBLIC_DNS or allowed("ip", path, str(ip)):
+                continue
+            add("warning", section, where_of(n), f"public IP address: {mask(str(ip))}")
+        for m in HOME_PATH.finditer(line):
+            who = m.group(1)
+            if who in {"user", "you", "username", "me", "name"} or allowed("home-path", path, m.group(0)):
+                continue
+            level = "error" if USER and who == USER else "warning"
+            add(level, section if level == "warning" or scope == "personal" else "placement", where_of(n),
+                f"a /home/{'<you>' if who == USER else '…'}/ path: write it as $HOME or ~ (it names the account"
+                f"{' and only works on this PC' if scope == 'global' else ''})")
+        if scope == "global" and not is_comment(line):
+            for m in HW_ADDR.finditer(line):   # in code: works on this PC only (a comment's example is fine)
+                if not allowed("hardware", path, m.group(0)):
+                    add("warning", "placement", where_of(n),
+                        f"this PC's hardware ({m.group(0)[:24]}…): belongs in personal/, or found at run time")
+        for kind, value, level, pat in NAMES:
+            if pat.search(line) and not allowed(kind, path, value):
+                add(level, section, where_of(n), f"this machine's {kind}: {mask(value)}")
+
+
+def is_text(data):
+    return b"\0" not in data[:8192]
+
+
+# ---- 1. left behind
+
+def leftovers():
+    st = subprocess.run(["git", "-C", REPO, "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+                        capture_output=True).stdout.decode(errors="replace").split("\0")
+    what = {"M": "changed", "A": "added", "D": "deleted", "R": "renamed", "?": "not added", "U": "conflict"}
+    i = 0
+    while i < len(st):
+        e = st[i]
+        i += 1
+        if len(e) < 4:
+            continue
+        code, path = e[:2], e[3:]
+        if code[0] == "R":
+            i += 1   # the old name follows
+        if not in_scope(path):
+            continue
+        state = what.get(code.strip()[:1] or "?", "changed")
+        staged = " (staged)" if code[0] not in " ?" else ""
+        add("warning", "left behind", path, f"{state}{staged}, not committed ({scope_of(path)})")
+    for s in git("stash", "list").splitlines():
+        add("warning", "left behind", "stash", f"{s.split(':', 1)[0]}: a stash still holds changes")
+    upstream = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}").strip()
+    if not upstream:
+        add("warning", "left behind", "branch", "no upstream branch: nothing here is pushed anywhere")
+        return []
+    behind = git("rev-list", "--count", f"HEAD..{upstream}").strip()
+    if behind and behind != "0":
+        add("warning", "left behind", upstream, f"{behind} commit(s) on GitHub not pulled yet")
+    unpushed = git("rev-list", "--reverse", f"{upstream}..HEAD").split()
+    for c in unpushed:
+        subject = git("log", "-1", "--format=%s", c).strip()
+        files = git("diff-tree", "--no-commit-id", "--name-only", "-r", "--root", c).split()
+        scopes = {scope_of(f) for f in files}
+        if not scopes & SCOPES:
+            continue
+        short = c[:7]
+        add("warning", "left behind", short, f"not pushed: {subject}")
+        kind = re.match(r"^(\w+)(?:\(([^)]*)\))?!?:", subject)
+        personal_kind = bool(kind) and (kind.group(1) == "personal" or kind.group(2) == "personal")
+        if kind and kind.group(1) == "personal" and "global" in scopes:
+            add("error", "placement", short, "a personal: commit that changes global files: the release "
+                "leaves it out of the notes (split it, or name it feat/fix)")
+        elif personal_kind and scopes == {"global"}:
+            add("warning", "placement", short, "named personal but changes only global files")
+        if scopes == {"global", "personal"}:
+            add("warning", "placement", short, "changes both personal/ and global files: one of each is "
+                "easier to release and to undo")
+    return unpushed
+
+
+def snapshot_drift():
+    """Settings changed on this machine and not saved in personal/ (rice-snapshot --check)."""
+    snap = os.path.join(REPO, "scripts", "rice-snapshot")
+    r = subprocess.run([snap, "--check"], capture_output=True, text=True)
+    for line in r.stdout.splitlines():
+        if line.startswith("  "):
+            add("warning", "left behind", "personal/", line.strip() + ": save it with rice-snapshot, then commit")
+    if r.returncode not in (0, 1):
+        add("warning", "left behind", "personal/", f"rice-snapshot --check failed: {r.stderr.strip()[:120]}")
+
+
+def replaced_links():
+    """Links from links.conf an app replaced with a copy of its own: edits there never reach the repo."""
+    try:
+        lines = open(os.path.join(REPO, "links.conf")).read().splitlines()
+    except OSError:
+        return
+    links = [p for p in (line.split() for line in lines) if len(p) >= 3 and p[0] == "link"]
+    # links into another copy of the rice (this is a second clone or a worktree): that copy is
+    # the live one, so its links are not this one's to judge
+    for p in links:
+        dst = os.path.expanduser(p[2])
+        if os.path.islink(dst):
+            target = os.path.realpath(dst)
+            tail = os.sep + os.path.normpath(p[1])
+            if target.endswith(tail) and target[:-len(tail)] != os.path.realpath(REPO):
+                add("warning", "left behind", "links", f"the desktop runs another copy of the rice "
+                    f"({target[:-len(tail)].replace(HOME, '~')}), not this one: link checks skipped")
+                return
+            break
+    for parts in links:
+        src, dst = os.path.join(REPO, parts[1]), os.path.expanduser(parts[2])
+        if not os.path.lexists(dst):
+            continue
+        if os.path.islink(dst):
+            if os.path.realpath(dst) != os.path.realpath(src):
+                add("warning", "left behind", parts[2], f"links somewhere else, not to {parts[1]}")
+            continue
+        if os.path.isfile(dst) and os.path.isfile(src):
+            if open(dst, "rb").read() != open(src, "rb").read():
+                add("warning", "left behind", parts[2], f"a copy, not a link, and changed from {parts[1]}: "
+                    "an app replaced the link, so edits there are not in the repo (copy it over, then rice-links apply)")
+        elif os.path.isdir(dst):
+            add("warning", "left behind", parts[2], f"a folder, not a link to {parts[1]}")
+
+
+# ---- 2. personal files nothing restores
+
+def orphan_personal():
+    install = open(os.path.join(REPO, "install.sh")).read()
+    snapshot = open(os.path.join(REPO, "scripts", "rice-snapshot")).read()
+    for f in git("ls-files", "personal").splitlines():
+        rel = f[len("personal/"):]
+        parts = rel.split("/")
+        names = {f, rel} | {"personal/" + "/".join(parts[:i]) for i in range(1, len(parts))}
+        names |= {"/".join(parts[:i]) + "/" for i in range(1, len(parts))}
+        if not any(n in install or n in snapshot for n in names):
+            add("warning", "placement", f, "nothing restores it: neither install.sh --personal nor rice-snapshot names it")
+
+
+# ---- 3. leaks
+
+def scan_tree():
+    files = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
+    for path in files:
+        if not path or not in_scope(path):
+            continue
+        full = os.path.join(REPO, path)
+        if os.path.islink(full) or not os.path.isfile(full):
+            continue
+        if SECRET_FILES.search(path) and not allowed("secret-file", path, path):
+            add("error", "leaked", path, "a credentials or key file: never commit it")
+        size = os.path.getsize(full)
+        if size > MAX_FILE:
+            add("warning", "leaked", path, f"{size >> 20} MB: too big for a dotfiles repo (and stays in the history)")
+            continue
+        with open(full, "rb") as f:
+            data = f.read()
+        if not is_text(data):
+            continue
+        text = data.decode(errors="replace").splitlines()
+        scan_text(path, enumerate(text, 1), lambda n, p=path: f"{p}:{n}", "leaked")
+
+
+def scan_commits(revs, label):
+    """Lines added by these commits (a secret added and removed again is still in them)."""
+    if not revs:
+        return
+    out = subprocess.run(["git", "-C", REPO, "log", "-p", "--no-color", "--format=@@commit %H", "--no-walk=unsorted",
+                          "--unified=0", *revs], capture_output=True).stdout.decode(errors="replace")
+    commit, path, newline = "", "", 0
+    batch = {}
+    for line in out.splitlines():
+        if line.startswith("@@commit "):
+            commit = line.split()[1][:7]
+        elif line.startswith("+++ "):
+            path = line[6:] if line.startswith("+++ b/") else ""
+        elif line.startswith("@@ ") and path:
+            m = re.search(r"\+(\d+)", line)
+            newline = int(m.group(1)) if m else 0
+        elif line.startswith("+") and path and in_scope(path):
+            batch.setdefault((commit, path), []).append((newline, line[1:]))
+            newline += 1
+    for (c, p), lines in batch.items():
+        scan_text(p, lines, lambda n, c=c, p=p: f"{label} {c} {p}:{n}", "leaked")
+
+
+# ---- run
+
+def main():
+    os.chdir(REPO)
+    print(f"rice-check: {' and '.join(sorted(SCOPES))}{' (CI: patterns only)' if CI else ''}")
+    unpushed = []
+    if not CI:
+        unpushed = leftovers()
+        if "personal" in SCOPES:
+            snapshot_drift()
+        if "global" in SCOPES:
+            replaced_links()
+    if "personal" in SCOPES:
+        orphan_personal()
+    scan_tree()
+    if not CI and unpushed:
+        scan_commits(unpushed, "unpushed")
+    if "--history" in args:
+        scan_commits(git("rev-list", "--all").split(), "history")
+
+    # the same finding from the tree and from a commit: say it once per place and text
+    seen, unique = set(), []
+    for f in findings:
+        if (f[0], f[2], f[3]) not in seen:
+            seen.add((f[0], f[2], f[3]))
+            unique.append(f)
+    order = ["setup", "leaked", "placement", "left behind"]
+    errors = sum(1 for f in unique if f[0] == "error")
+    warnings = len(unique) - errors
+    for section in order:
+        items = [f for f in unique if f[1] == section]
+        if not items:
+            continue
+        print(f"\n{section}:")
+        for level, _, where, text in sorted(items, key=lambda f: (f[0] != "error", f[2])):
+            print(f"  {'✗' if level == 'error' else '!'} {where}  {text}")
+    fail = errors or (STRICT and warnings)
+    print(f"\n{'✗' if fail else '✓'} {errors} to fix, {warnings} to look at"
+          f"{' (--strict: warnings fail too)' if STRICT and warnings else ''}")
+    sys.exit(1 if fail else 0)
+
+
+if __name__ == "__main__":
+    main()

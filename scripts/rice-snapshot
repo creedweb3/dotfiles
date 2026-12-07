@@ -3,6 +3,8 @@
 # `./install.sh --personal` on a fresh install puts everything back exactly as it is now.
 #
 #   personal/prefs.json            Settings window choices (~/.config/rice/prefs.json)
+#   personal/defaults.json         your own defaults, from Settings' "make default" (back to default
+#                                  and reset go to these)
 #   personal/deck.conf             quick panel deck commands, when changed from rice/deck.conf
 #   personal/hypr/rice-*.lua|conf  Settings > Windows / Power / Night light / Display / Shortcuts
 #                                  (rice-lock.conf is not kept: Settings writes it from prefs.json)
@@ -25,9 +27,23 @@
 #
 # Nothing secret is saved: no tokens, passwords or network names. Run it again whenever you
 # change things you want the next install to keep, then commit personal/.
+#
+#   rice-snapshot --check   save nothing: say what differs between this machine and personal/
+#                           (exit 1 when something does; rice-check runs this)
 set -euo pipefail
 repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 out="$repo/personal"
+check=0
+if [ "${1:-}" = --check ]; then
+    # the same snapshot, into a copy of personal/ (so the files written by hand are there as they
+    # are), compared with personal/ at the end; nothing printed on the way, no notification
+    check=1
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    cp -a "$repo/personal/." "$tmp/" 2>/dev/null || true
+    out=$tmp
+    exec 3>&1 1>/dev/null
+fi
 cfg="$HOME/.config"
 mkdir -p "$out/hypr"
 
@@ -36,6 +52,7 @@ copy() {  # copy <source> <dest in personal/>: only files with content
 }
 
 copy "$cfg/rice/prefs.json" prefs.json
+copy "$cfg/rice/defaults.json" defaults.json
 copy "$cfg/rice/audio.json" audio.json
 if [ -s "$cfg/rice/deck.conf" ] && ! cmp -s "$cfg/rice/deck.conf" "$repo/rice/deck.conf"; then
     copy "$cfg/rice/deck.conf" deck.conf
@@ -100,6 +117,18 @@ id=$(xdg-settings get default-web-browser 2>/dev/null || true)   # kept where xd
 [ -n "$id" ] && defaults+="browser=$id"$'\n'
 if [ -n "$defaults" ]; then printf '%s' "$defaults" > "$out/defaults"; echo "  saved default apps"; else rm -f "$out/defaults"; fi
 
+if [ "$check" = 1 ]; then
+    exec 1>&3
+    rc=0
+    while IFS= read -r f; do
+        if [ ! -e "$repo/personal/$f" ]; then echo "  personal/$f: set here, not saved"; rc=1
+        elif ! cmp -s "$repo/personal/$f" "$tmp/$f"; then echo "  personal/$f: changed here since it was saved"; rc=1; fi
+    done < <(cd "$tmp" && find . -type f -printf '%P\n' | sort)
+    while IFS= read -r f; do
+        [ -e "$tmp/$f" ] || { echo "  personal/$f: saved, but no longer set here"; rc=1; }
+    done < <(cd "$repo/personal" && find . -type f -printf '%P\n' | sort)
+    exit $rc
+fi
 echo "personal/ is up to date; commit it so the next install has it."
 # from the shortcut (CTRL+SUPER+S) there is no terminal: say it in a notification
 command -v notify-send >/dev/null && notify-send -a rice "setup saved" \

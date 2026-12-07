@@ -18,7 +18,9 @@
 # the tag makes the GitHub Release page (.github/workflows/release.yml), with the same notes.
 #
 # Nothing is released while links.conf leaves a file in the repo out (scripts/rice-links check):
-# the update after a pull links from that list, so every file has to have its place there.
+# the update after a pull links from that list, so every file has to have its place there. Nor
+# while scripts/rice-check --strict finds anything: a leak, a personal setting not saved, a
+# change not committed or pushed, a commit in the wrong part.
 #
 # The first release (no tag yet): when CHANGELOG.md already has a section for the version in
 # VERSION, it is tagged as it is.
@@ -67,6 +69,9 @@ range=${last:+$last..}HEAD
 subjects=$(git log --format='%s' "$range")
 bodies=$(git log --format='%B' "$range")
 [ -n "$subjects" ] || die "no commits since $last: nothing to release"
+
+# ---- nothing left behind, leaked or misplaced, in either part (warnings count: --strict)
+scripts/rice-check --strict || die "rice-check found something (above): fix it, or save / commit it, first"
 
 # ---- the next version
 IFS=. read -r M m p <<< "$current"

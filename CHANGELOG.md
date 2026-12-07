@@ -9,6 +9,23 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- `rice-check` before every push, release and CI run: nothing left behind (changes not committed
+  or pushed, personal settings not saved, a config an app replaced its link with), nothing in the
+  wrong place (a `personal:` commit changing global files, this PC's paths or hardware in a global
+  file), and nothing leaked, in the global part or in `personal/` (both are public): keys,
+  tokens, passwords, credential files, e-mail, MAC and public IP addresses, and this machine's
+  own host name, Wi-Fi networks and Bluetooth devices, which it reads locally and never writes
+  down. Values are shown masked. See "Before a push" in the README.
+- `rice-snapshot --check` says what changed on this machine since `personal/` was last saved,
+  without saving; the snapshot also keeps your own defaults from Settings' "make default", and
+  `./install.sh --personal` puts them back.
+
+### Fixed
+
+- The lock screen mockups in `docs/` showed a real Wi-Fi network's name; it is a placeholder now.
+
 ## [1.9.0] - 2026-12-05
 
 ### Added
