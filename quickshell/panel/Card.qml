@@ -42,13 +42,15 @@ Item {
     // tab look: the title on an accent tag sitting on the card's top edge
     Rectangle {
         visible: root.tab
-        width: tabText.implicitWidth + 18
+        width: Math.min(tabText.implicitWidth + 18, root.width)
         height: root.tabH
         color: Theme.alpha(Theme.accent, 0.26)
 
         Label {
             id: tabText
             anchors.centerIn: parent
+            width: Math.min(implicitWidth, parent.width - 18)
+            elide: Text.ElideRight
             text: root.title.toUpperCase()
             font.pixelSize: Theme.smallSize
             font.letterSpacing: 2
@@ -74,6 +76,8 @@ Item {
 
         Label {
             visible: root.title !== "" && !root.tab
+            width: Math.min(implicitWidth, parent.width)   // a long name (network) is shortened, not spilled
+            elide: Text.ElideRight
             text: root.title.toUpperCase()
             color: Theme.dim
             font.pixelSize: Theme.smallSize

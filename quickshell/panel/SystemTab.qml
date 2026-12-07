@@ -42,19 +42,43 @@ Column {
         }
     }
 
+    // key left, value right, always one line: a value too wide to sit beside its key is swapped
+    // for the first of `alts` (shorter forms) that fits, and shortened with … if none does
     component KV: Item {
         id: kv
         property string key
         property string value
+        property var alts: []
+        readonly property real room: width - kvKey.implicitWidth - 12
+        readonly property string shown: {
+            const all = [value].concat(alts);
+            for (const s of all)
+                if (fm.advanceWidth(s) <= room)
+                    return s;
+            return all[all.length - 1];
+        }
         width: parent.width
         height: 18
-        Label {
-            text: kv.key
-            color: Theme.dim
+        FontMetrics {
+            id: fm
+            font: kvValue.font
         }
         Label {
+            id: kvKey
+            width: Math.min(implicitWidth, kv.width)
+            height: 18
+            text: kv.key
+            color: Theme.dim
+            elide: Text.ElideRight
+        }
+        Label {
+            id: kvValue
             anchors.right: parent.right
-            text: kv.value
+            width: Math.max(0, Math.min(implicitWidth, kv.room))
+            height: 18
+            horizontalAlignment: Text.AlignRight
+            text: kv.shown
+            elide: Text.ElideRight
         }
     }
 
@@ -118,6 +142,7 @@ Column {
             readonly property real half: (width - spacing) / 2
 
             Card {
+                id: memCard
                 title: "memory"
                 clickable: true
                 onClicked: Stats.view = "mem"
@@ -132,8 +157,11 @@ Column {
                     pc: Stats.mem
                 }
                 KV {
+                    readonly property string used: Stats.swapUsed.toFixed(1) + " / " + Stats.swapTotal.toFixed(1)
+                    readonly property string inRam: Stats.swapRam > 0.05 ? " · " + Stats.swapRam.toFixed(1) + " in RAM" : ""
                     key: "swap"
-                    value: Stats.swapUsed.toFixed(1) + " / " + Stats.swapTotal.toFixed(1) + " GiB" + (Stats.swapRam > 0.05 ? " · " + Stats.swapRam.toFixed(1) + " in RAM" : "")
+                    value: used + " GiB" + inRam
+                    alts: [used + inRam, Stats.swapUsed.toFixed(1) + "/" + Stats.swapTotal.toFixed(1) + inRam, used + " GiB"]
                 }
             }
 
@@ -143,6 +171,7 @@ Column {
                 onClicked: Stats.view = "gpu"
                 title: Stats.hasGpu ? "gpu" + (Stats.gpuName ? " · " + Stats.gpuName : "") : "gpu"
                 width: parent.half
+                height: Math.max(implicitHeight, memCard.implicitHeight)
 
                 Big {
                     value: Stats.hasGpu ? Stats.gpu + "%" : "–"
@@ -165,6 +194,7 @@ Column {
             readonly property real half: (width - spacing) / 2
 
             Card {
+                id: diskCard
                 title: "disks"
                 clickable: true
                 onClicked: Stats.view = "disk"
@@ -197,6 +227,7 @@ Column {
                 onClicked: Stats.view = "net"
                 title: "network · " + Sys.netName
                 width: parent.half
+                height: Math.max(implicitHeight, diskCard.implicitHeight)
 
                 KV {
                     key: "down"
@@ -220,15 +251,21 @@ Column {
             height: 18
 
             Label {
+                id: upText
                 text: "up " + Stats.fmtUptime(Stats.uptime)
                 color: Theme.dim
             }
-            Label {
-                anchors.horizontalCenter: parent.horizontalCenter
+            Label {   // centred, but never over the labels either side; shortened if it must be
+                readonly property real lo: upText.implicitWidth + 12
+                readonly property real hi: parent.width - loadText.implicitWidth - 12
+                width: Math.max(0, Math.min(implicitWidth, hi - lo))
+                x: Math.max(lo, Math.min(hi - width, (parent.width - width) / 2))
                 text: "linux " + Stats.kernel + " · hyprland"
                 color: Theme.dim
+                elide: Text.ElideRight
             }
             Label {
+                id: loadText
                 anchors.right: parent.right
                 text: "load " + Stats.load
                 color: Theme.dim
