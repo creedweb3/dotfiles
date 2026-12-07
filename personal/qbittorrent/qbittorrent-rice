@@ -69,7 +69,7 @@ new="$tmp/qbittorrent-theme-${tag#v}/theme"
 if ! diff -rq "$new" "$theme" >/dev/null 2>&1; then
     [ -e "$theme" ] && mv "$theme" "$theme.backup-$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$conf/themes"
-    cp -r "$new" "$theme"
+    cp -R "$new" "$theme"
     echo "theme: Rice Mono $tag in $theme"
 fi
 
