@@ -10,6 +10,8 @@ Singleton {
     readonly property string term: "M5 7l5 5l-5 5M12 19h7"
     readonly property string text: "M4 6h16M4 12h10M4 18h14"
     readonly property string pin: "M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5-1.5l1.5-4l4-4M9 15l-4.5 4.5M14.5 4l5.5 5.5"
+    // the same pin with its head closed, drawn filled for an entry that is pinned
+    readonly property string pinned: "M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5-1.5l1.5-4l4-4zM9 15l-4.5 4.5M14.5 4l5.5 5.5"
     readonly property string vol0: "M4 9h4l5-4v14l-5-4H4z"
     readonly property string vol1: "M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"
     readonly property string vol: "M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"
