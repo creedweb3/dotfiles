@@ -225,7 +225,39 @@ Singleton {
 
     function toggleBt() {
         if (btAdapter)
-            btAdapter.enabled = !btAdapter.enabled;
+            setBt(!btAdapter.enabled);
+    }
+
+    // Bluetooth on or off. A blocked adapter (rfkill: a killswitch, or another app's "off") can't
+    // be powered, and the block outlives reboots, so "on" lifts it first and powers the adapter
+    // once BlueZ sees it unblocked. Anyone in the session may unblock (systemd gives /dev/rfkill
+    // to the logged-in user).
+    function setBt(on) {
+        if (!btAdapter)
+            return;
+        if (on && btAdapter.state === BluetoothAdapterState.Blocked) {
+            Quickshell.execDetached(["rfkill", "unblock", "bluetooth"]);
+            btUnblockWait.tries = 0;
+            btUnblockWait.restart();
+            return;
+        }
+        btUnblockWait.stop();
+        btAdapter.enabled = on;
+    }
+
+    Timer {
+        id: btUnblockWait
+        property int tries: 0
+        interval: 250
+        repeat: true
+        onTriggered: {
+            if (root.btAdapter && root.btAdapter.state !== BluetoothAdapterState.Blocked) {
+                stop();
+                root.btAdapter.enabled = true;
+            } else if (++tries >= 12) {
+                stop();
+            }
+        }
     }
 
     // ---- brightness (laptops; -1 when the machine has no backlight)

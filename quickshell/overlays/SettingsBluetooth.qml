@@ -125,7 +125,7 @@ Column {
                 width: parent.width
                 options: [[true, "on"], [false, "off"]]
                 value: page.on
-                onPicked: v => { if (page.adapter) page.adapter.enabled = v }
+                onPicked: v => Sys.setBt(v)
             }
         }
         SetRow {
@@ -141,7 +141,7 @@ Column {
         Hint {
             visible: !!page.adapter && !page.on
             text: page.adapter && page.adapter.state === BluetoothAdapterState.Blocked
-                ? "bluetooth is blocked (rfkill unblock bluetooth)" : "bluetooth is off"
+                ? "bluetooth is blocked: on unblocks it" : "bluetooth is off"
         }
     }
 
