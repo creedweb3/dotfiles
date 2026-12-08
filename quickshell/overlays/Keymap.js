@@ -58,7 +58,7 @@ var groups = [
         ["reload", "CTRL+SUPER+SHIFT+R", {c: ["hyprctl", "reload"]}, "hyprreload"],
         ["save setup", "CTRL+SUPER+S", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-snapshot\""]}, "snapshot"]]],
     ["tools", [
-        ["shot area", "SUPER+SHIFT+S", {c: ["sh", "-c", "grim -g \"$(slurp)\" - | wl-copy"]}, "screenshot"],
+        ["shot area", "SUPER+SHIFT+S", {c: ["sh", "-c", "exec \"$HOME/.local/bin/rice-shot\""]}, "screenshot"],
         ["colour picker", "SUPER+SHIFT+C", {c: ["hyprpicker", "-a"]}, "picker"],
         ["clipboard", "SUPER+V", {c: ["qs", "-c", "rice", "ipc", "call", "launcher", "open", "clip"]}, "clipboard"],
         ["emoji", "SUPER+.", {c: ["qs", "-c", "rice", "ipc", "call", "launcher", "open", "emoji"]}, "emoji"],

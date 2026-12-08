@@ -9,6 +9,14 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- Screenshots show what was on screen when you pressed the key. An area shot (SUPER+SHIFT+S, the
+  deck's button, the launcher) lost anything that closes when it loses focus, such as a browser's
+  extension popup, a menu or a tooltip, because the area picker took focus first. The screen is
+  now captured at the key press and frozen while you pick (`rice-shot`). Both area and
+  whole-screen shots include the mouse cursor.
+
 ## [1.11.1] - 2026-12-07
 
 ### Fixed

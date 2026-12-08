@@ -262,6 +262,9 @@ hl.window_rule({
 -- (Theme.glassAlpha). Hyprland has one blur size, shared with windows.
 local sblur = tonumber(pref("sblur", { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12" }, "9"))
 hl.layer_rule({ match = { namespace = "(quickshell|rice|rofi).*" }, blur = sblur > 0, ignore_alpha = 0.05 })
+-- The area screenshot (rice-shot): its frozen frame (hyprpicker) and slurp's selection appear and go
+-- at once. Faded in, the live screen showed through the freeze for a moment while picking.
+hl.layer_rule({ name = "shot-no-anim", match = { namespace = "^(hyprpicker|selection)$" }, no_anim = true })
 
 -- Settings > Shortcuts writes rice-keys.lua: { ["id"] = "SUPER + K", ... } for each shortcut moved
 -- off its default (ids match quickshell/overlays/Keymap.js). K(id, default) picks the key to bind.
@@ -362,7 +365,7 @@ hl.bind(K("sysmon", mod .. " + Escape"), hl.dsp.exec_cmd(home .. "/.local/bin/ri
 -- System
 hl.bind(K("panel", mod .. " + X"), hl.dsp.exec_cmd(qs .. "panel toggle"))
 hl.bind(K("wallpaper", mod .. " + W"), hl.dsp.exec_cmd(qs .. "wallpaper toggle"))
-hl.bind(K("screenshot", mod .. " + SHIFT + S"), hl.dsp.exec_cmd('grim -g "$(slurp)" - | wl-copy'))
+hl.bind(K("screenshot", mod .. " + SHIFT + S"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-shot"))
 hl.bind(K("picker", mod .. " + SHIFT + C"), hl.dsp.exec_cmd("hyprpicker -a"))
 hl.bind(K("lock", mod .. " + L"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-lock"))
 hl.bind(K("sheet", mod .. " + slash"), hl.dsp.exec_cmd(qs .. "cheatsheet toggle"))
@@ -454,7 +457,7 @@ hl.bind(K("emoji", mod .. " + period"), hl.dsp.exec_cmd(qs .. "launcher open emo
 hl.bind(K("session", "CTRL + ALT + Delete"), hl.dsp.exec_cmd(qs .. "launcher open power"))
 hl.bind(K("screenfull", "Print"), hl.dsp.exec_cmd(
     'f="$HOME/Pictures/Screenshots/shot-$(date +%Y%m%d-%H%M%S).png"; mkdir -p "${f%/*}"; ' ..
-    'grim -o "$(hyprctl monitors -j | jq -r \'.[] | select(.focused) | .name\')" "$f" && wl-copy < "$f" && notify-send screenshot "saved and copied"'),
+    'grim -c -o "$(hyprctl monitors -j | jq -r \'.[] | select(.focused) | .name\')" "$f" && wl-copy < "$f" && notify-send screenshot "saved and copied"'),
     { locked = true })
 hl.bind(K("record", "CTRL + ALT + R"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-record"))
 hl.bind(K("recordregion", mod .. " + SHIFT + ALT + R"), hl.dsp.exec_cmd(home .. "/.local/bin/rice-record region"))
