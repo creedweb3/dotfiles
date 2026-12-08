@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.11.2] - 2026-12-08
+
 ### Fixed
 
 - Screenshots show what was on screen when you pressed the key. An area shot (SUPER+SHIFT+S, the
