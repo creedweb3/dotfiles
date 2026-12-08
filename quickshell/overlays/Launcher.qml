@@ -58,7 +58,7 @@ Scope {
         [">settings", "open settings", "preferences-system", () => root.ipc("settings")],
         [">preset", "next anime preset", "preferences-desktop-theme", () => root.nextPreset()],
         [">lock", "lock the screen", "system-lock-screen", () => Quickshell.execDetached(["sh", "-c", "exec \"$HOME/.local/bin/rice-lock\""])],
-        [">screenshot", "region to clipboard", "applets-screenshooter", () => Quickshell.execDetached(["sh", "-c", "grim -g \"$(slurp)\" - | wl-copy"])],
+        [">screenshot", "region to clipboard", "applets-screenshooter", () => Quickshell.execDetached(["sh", "-c", "exec \"$HOME/.local/bin/rice-shot\""])],
         [">colour", "pick a colour", "color-select", () => Quickshell.execDetached(["hyprpicker", "-a"])],
         [">logout", "end the session", "system-log-out", null],
         [">music", "open the music app", "multimedia-audio-player", () => root.special("music")],

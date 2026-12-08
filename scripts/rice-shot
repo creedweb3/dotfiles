@@ -1,0 +1,57 @@
+#!/bin/sh
+# rice-shot: screenshot an area picked with slurp, copied to the clipboard.
+#
+# The screen is captured the moment the key is pressed, before slurp opens, and the picked area is
+# cut from that capture. slurp takes the keyboard and pointer, and a popup that closes when it loses
+# focus (a browser's extension popup, a menu, a tooltip) was gone before `grim -g "$(slurp)"`
+# captured anything. While picking, hyprpicker shows that same frozen frame, so the popup is still
+# there to draw around.
+set -u
+dir=${XDG_RUNTIME_DIR:-/tmp}
+full=$(mktemp "$dir/rice-shot-XXXXXX.png") || exit 1
+freeze=
+cleanup() {
+    [ -n "$freeze" ] && kill "$freeze" 2>/dev/null
+    rm -f "$full"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+
+# Every output, as it is right now, cursor included. grim lays them out like Hyprland does, at the
+# largest scale.
+grim -c "$full" || { notify-send screenshot "capture failed"; exit 1; }
+
+# Freeze the screen for picking (its layer has no animation, see hyprland.lua), then wait until it
+# is up so slurp opens over it.
+hyprpicker -r -z -q -c >/dev/null 2>&1 &
+freeze=$!
+i=0
+while [ $i -lt 25 ] && ! hyprctl layers 2>/dev/null | grep -q 'namespace: hyprpicker'; do
+    sleep 0.02
+    i=$((i + 1))
+done
+
+geom=$(slurp) || exit 0 # Escape: nothing taken
+kill "$freeze" 2>/dev/null
+freeze=
+
+# slurp gives "x,y wxh" in layout coordinates; the capture starts at the layout's top-left corner.
+mons=$(hyprctl monitors -j) || exit 1
+python3 -I - "$full" "$geom" "$mons" <<'EOF' || { notify-send screenshot "crop failed"; exit 1; }
+import json, sys
+from PIL import Image
+
+path, geom, mons = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
+pos, size = geom.split()
+x, y = (int(v) for v in pos.split(","))
+w, h = (int(v) for v in size.split("x"))
+mons = [m for m in mons if not m.get("disabled")]
+ox = min(m["x"] for m in mons)
+oy = min(m["y"] for m in mons)
+scale = max(m["scale"] for m in mons)
+box = [round((x - ox) * scale), round((y - oy) * scale),
+       round((x - ox + w) * scale), round((y - oy + h) * scale)]
+Image.open(path).crop(box).save(path, "PNG")
+EOF
+wl-copy --type image/png <"$full" || exit 1
+notify-send screenshot "area copied to clipboard"
