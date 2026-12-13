@@ -2,9 +2,9 @@
 # vlc-profile <profile> [files...]: open VLC with a picture profile. The "VLC · ..." entries in
 # Dolphin's Open With menu and the app launcher run it (~/.local/share/applications/vlc-profile-*).
 #
-#   g     the default (double-click a video), also saved in VLC's own settings:
-#         saturation 2.20, contrast 1.02, gamma 1.26, brightness 0.96
-#   f     saturation 2.05, contrast 1.00, gamma 1.28, brightness 0.96
+#   f     the default (double-click a video), also saved in VLC's own settings:
+#         saturation 2.05, contrast 1.00, gamma 1.28, brightness 0.96
+#   g     saturation 2.20, contrast 1.02, gamma 1.26, brightness 0.96
 #   mine  saturation 2.01, contrast 1.08, gamma 1.18
 #
 # Up to 1080p: the colours, then medium denoise (hqdn3d 4/3/6/4.5) and a light sharpen (0.05),
@@ -15,8 +15,8 @@
 # The CPU runs these filters, and all of them on 4K frames is more than a Ryzen 7 5800X keeps up
 # with (~80 late frames in 6 s); 4K rips also show far less grain at screen size.
 #
-# f and mine open a new window every time (VLC would otherwise hand the file to an open window and
-# ignore the profile). g behaves like plain VLC: a file joins the open window if there is one.
+# g and mine open a new window every time (VLC would otherwise hand the file to an open window and
+# ignore the profile). f behaves like plain VLC: a file joins the open window if there is one.
 profile=${1:-}; [ $# -gt 0 ] && shift
 
 width=0
@@ -31,11 +31,20 @@ fi
 NEW="--no-one-instance --no-one-instance-when-started-from-file"
 
 case $profile in
-    g)    opts="--started-from-file $CLEAN --contrast=1.02 --brightness=0.96 --saturation=2.20 --gamma=1.26 --hue=0" ;;
-    f)    opts="$NEW $CLEAN --contrast=1.00 --brightness=0.96 --saturation=2.05 --gamma=1.28 --hue=0" ;;
+    f)    opts="--started-from-file $CLEAN --contrast=1.00 --brightness=0.96 --saturation=2.05 --gamma=1.28 --hue=0" ;;
+    g)    opts="$NEW $CLEAN --contrast=1.02 --brightness=0.96 --saturation=2.20 --gamma=1.26 --hue=0" ;;
     mine) opts="$NEW $CLEAN --contrast=1.08 --brightness=1.00 --saturation=2.01 --gamma=1.18 --hue=0" ;;
     *) echo "usage: vlc-profile g|f|mine [files...]" >&2; exit 2 ;;
 esac
+
+# f hands the file to the open VLC only when that VLC still has a window. A VLC that hung while
+# quitting keeps its D-Bus name with no window, and would swallow every double-click unseen.
+if [ "$profile" = f ] && command -v hyprctl >/dev/null 2>&1; then
+    owner=$(busctl --user status org.mpris.MediaPlayer2.vlc 2>/dev/null | sed -n 's/^PID=//p')
+    if [ -n "$owner" ] && ! hyprctl clients 2>/dev/null | grep -qx "[[:space:]]*pid: $owner"; then
+        opts="$NEW $opts"
+    fi
+fi
 
 # shellcheck disable=SC2086 # the option list splits into words on purpose
 exec ${VLC:-vlc} $opts "$@"

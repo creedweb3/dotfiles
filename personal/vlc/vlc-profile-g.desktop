@@ -2,7 +2,7 @@
 Type=Application
 Name=VLC · G
 GenericName=Media player
-Comment=VLC with the G colours (the default: sharp denoise up to 1080p)
+Comment=VLC with the G colours picture profile
 Icon=vlc
 Exec=@HOME@/.local/bin/vlc-profile g %F
 TryExec=@HOME@/.local/bin/vlc-profile
