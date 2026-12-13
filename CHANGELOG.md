@@ -9,6 +9,13 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- Sysmon and the quick panel's System tab: network speeds read "0.0 MB/s" for ordinary traffic,
+  and the graphs stretched a few KB/s of background noise to full height, as tall as a real
+  download. Rates below 1 MB/s are now shown in KB/s (`23 KB/s`, `49.3 MB/s`), and the network
+  and disk graphs scale to at least 1 MB/s. The sysmon's disk read / write line does the same.
+
 ## [1.11.2] - 2026-12-08
 
 ### Fixed

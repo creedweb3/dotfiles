@@ -64,6 +64,20 @@ Singleton {
     property var lastCores: []
     property var lastNet: null
 
+    // a rate in MB/s for display: KB/s below 1 MB/s, so ordinary traffic does not read "0.0 MB/s"
+    function rateParts(mbs) {
+        return mbs >= 1 ? [mbs.toFixed(1), "MB/s"] : [String(Math.min(999, Math.round(mbs * 1000))), "KB/s"];
+    }
+    function rate(mbs) {
+        const p = rateParts(mbs);
+        return p[0] + " " + p[1];
+    }
+    // top of a network or disk graph: at least 1 MB/s, so a few KB/s of background traffic stays near the
+    // floor instead of being stretched to full height
+    function rateTop(list) {
+        return Math.max(1, ...list);
+    }
+
     function push(list, v) {
         const out = list.concat([v]);
         return out.length > histLength ? out.slice(out.length - histLength) : out;
