@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.11.3] - 2026-12-13
+
 ### Fixed
 
 - Sysmon and the quick panel's System tab: network speeds read "0.0 MB/s" for ordinary traffic,
