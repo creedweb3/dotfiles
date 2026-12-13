@@ -346,19 +346,19 @@ Scope {
                             width: page.w4
                             height: 136
                             title: "down"
-                            value: Stats.down.toFixed(1)
-                            unit: "MB/s"
-                            note: Stats.netHist.length ? "peak " + Math.max(...Stats.netHist).toFixed(1) + " MB/s" : ""
-                            Area { anchors.fill: parent; values: Stats.netHist; max: 0 }
+                            value: Stats.rateParts(Stats.down)[0]
+                            unit: Stats.rateParts(Stats.down)[1]
+                            note: Stats.netHist.length ? "peak " + Stats.rate(Math.max(...Stats.netHist)) : ""
+                            Area { anchors.fill: parent; values: Stats.netHist; max: Stats.rateTop(Stats.netHist) }
                         }
                         Tile {
                             width: page.w4
                             height: 136
                             title: "up"
-                            value: Stats.up.toFixed(1)
-                            unit: "MB/s"
-                            note: root.upHist.length ? "peak " + Math.max(...root.upHist).toFixed(1) + " MB/s" : ""
-                            Area { anchors.fill: parent; values: root.upHist; max: 0 }
+                            value: Stats.rateParts(Stats.up)[0]
+                            unit: Stats.rateParts(Stats.up)[1]
+                            note: root.upHist.length ? "peak " + Stats.rate(Math.max(...root.upHist)) : ""
+                            Area { anchors.fill: parent; values: root.upHist; max: Stats.rateTop(root.upHist) }
                         }
                         Repeater {
                             // / and /home (one tile each; a single tile when they are the same disk)
@@ -382,14 +382,15 @@ Scope {
                                     Row {
                                         width: parent.width
                                         spacing: 6
-                                        Note { id: rd; text: "r " + root.last(disk.h.read).toFixed(1) }
+                                        Note { id: rd; text: "r " + Stats.rate(root.last(disk.h.read)) }
                                         Area {
+                                            id: ioGraph
                                             width: parent.width - rd.width - wr.width - 12
                                             height: 16
                                             values: disk.h.read.map((r, i) => r + (disk.h.write[i] || 0))
-                                            max: 0
+                                            max: Stats.rateTop(ioGraph.values)
                                         }
-                                        Note { id: wr; text: "w " + root.last(disk.h.write).toFixed(1) + " MB/s" }
+                                        Note { id: wr; text: "w " + Stats.rate(root.last(disk.h.write)) }
                                     }
                                 }
                             }

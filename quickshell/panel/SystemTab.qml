@@ -231,17 +231,17 @@ Column {
 
                 KV {
                     key: "down"
-                    value: Stats.down.toFixed(1) + " MB/s"
+                    value: Stats.rate(Stats.down)
                 }
                 KV {
                     key: "up"
-                    value: Stats.up.toFixed(1) + " MB/s"
+                    value: Stats.rate(Stats.up)
                 }
                 Spark {
                     width: parent.width
                     implicitHeight: 30
                     values: Stats.netHist
-                    max: 0
+                    max: Stats.rateTop(Stats.netHist)
                 }
             }
         }
@@ -480,12 +480,12 @@ Column {
             visible: Stats.view === "net"
             title: "live"
             width: parent.width
-            KV { key: "down"; value: Stats.down.toFixed(1) + " MB/s" }
-            KV { key: "up"; value: Stats.up.toFixed(1) + " MB/s" }
+            KV { key: "down"; value: Stats.rate(Stats.down) }
+            KV { key: "up"; value: Stats.rate(Stats.up) }
             Spark {
                 width: parent.width
                 values: Stats.netHist
-                max: 0
+                max: Stats.rateTop(Stats.netHist)
             }
         }
     }
