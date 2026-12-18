@@ -11,6 +11,11 @@ default-profile next to this script).
 - ~/.config/brave-flags.conf: the same flag, read by /usr/bin/brave on every start, so an app that
   runs `brave <link>` itself lands in that profile too. A --profile-directory given on the command
   line comes later and wins, so the per-profile entries (brave-profile-entries) still work.
+  The file also gets --disable-gpu-memory-buffer-video-frames: on NVIDIA under Wayland, Netflix and
+  other DRM video played black with sound (Brave bug https://github.com/brave/brave-browser/issues/57885,
+  AV1 frames not presented). The flag brings the picture back and keeps Wayland, Vulkan and
+  hardware acceleration (--ozone-platform=x11 also works, but gives up Wayland). Other lines in
+  the file are kept.
 - Brave's Local State: that profile is the last used one and the "Who's using Brave?" picker is off.
   Brave rewrites Local State when it quits, so this part only applies while Brave is not running
   (the rest still does).
@@ -61,6 +66,8 @@ if not dirs:
 profile_dir = dirs[0]
 
 flag = f"--profile-directory={profile_dir}"
+# written into brave-flags.conf too, if missing (why: the header)
+EXTRA_FLAGS = ["--disable-gpu-memory-buffer-video-frames"]
 
 # the launcher: Brave in that profile, links passed on
 os.makedirs(os.path.dirname(LAUNCHER), exist_ok=True)
@@ -87,6 +94,7 @@ try:
         lines = [line for line in f.read().splitlines() if not line.strip().startswith("--profile-directory=")]
 except OSError:
     lines = []
+lines += [x for x in EXTRA_FLAGS if x not in (line.strip() for line in lines)]
 with open(FLAGS, "w") as f:
     f.write("\n".join(lines + [flag]) + "\n")
 print(f'Brave menu entry, links and plain `brave` open "{name}" ({profile_dir})')
