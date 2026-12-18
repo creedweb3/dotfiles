@@ -162,6 +162,16 @@ Singleton {
     // Live window-grid values from Hyprland: at start, after rice-settings.lua changes, and on request
     // (rice-gapcheck --watch calls `theme sync` when it sees the shell out of step).
     function syncHypr() { hyprProc.running = true }
+    // Discord's panels use the same spacing (scripts/rice-discord-spacing writes it into the Vesktop
+    // themes; it only rewrites them when the numbers changed)
+    onWinGapsOutChanged: discordSpacing.restart()
+    onWinGapsInChanged: discordSpacing.restart()
+    onWinBorderChanged: discordSpacing.restart()
+    Timer {
+        id: discordSpacing
+        interval: 400
+        onTriggered: Quickshell.execDetached([root.home + "/.local/bin/rice-discord-spacing"])
+    }
     Timer { id: hyprRead; interval: 600; onTriggered: root.syncHypr() }
     Process {
         id: hyprProc

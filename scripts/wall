@@ -55,6 +55,8 @@ colours() {
     "$pick" "$img" > "$tmp" && mv -f "$tmp" "$cache/palette.json" || { rm -f "$tmp"; return 1; }
     "$pick" --wallust "$img" > "$cache/wallust-scheme.json" &&
         wallust cs -q -f pywal "$cache/wallust-scheme.json" || return 1
+    # wallust writes Discord's themes with the default window spacing: put Hyprland's in
+    "$(dirname "$(realpath "$0")")/rice-discord-spacing" || true
     # hyprlock reads neither SVG nor a path from a file: give it a fixed link and a PNG symbol.
     ln -sfn "$(realpath "$img")" "$cache/wallpaper"
     rsvg-convert -h 512 "$cache/symbol.svg" -o "$cache/symbol.png" 2>/dev/null || true
