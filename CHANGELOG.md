@@ -9,6 +9,13 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- The bar and the media pop-ups showed a VLC video nobody was watching instead of the music
+  playing. A VLC that freezes while quitting closes its window but keeps running and keeps
+  saying "Playing" its last video, its clock stuck at the end. A player still "Playing" past the
+  end of its track is now skipped within 10 s, and a frozen VLC with no window left is shut down.
+
 ## [1.11.3] - 2026-12-13
 
 ### Fixed
