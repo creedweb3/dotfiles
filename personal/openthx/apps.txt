@@ -2,4 +2,4 @@ brave=spatial
 claude-desktop=spatial
 tidal-hifi=spatial
 vesktop=spatial
-vlc=spatial
+vlc=stereo
