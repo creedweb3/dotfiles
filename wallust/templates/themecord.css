@@ -2566,7 +2566,6 @@ body {
 /* ---- after the theme, so these win */
 body {
     --font: 'JetBrainsMono Nerd Font';
-    --border-thickness: 2px;   /* the panels' outline, as wide as Hyprland's window borders (border_size) */
     --custom-dms-icon: off;
     --dms-icon-svg-url: url('');
     --custom-dms-background: off;
@@ -2709,4 +2708,87 @@ body { --bg-floating: color-mix(in srgb, {{color4}} 6%, var(--n-bg)); }   /* men
     --custom-theme-base-color-amount: 0% !important;
     --custom-theme-text-color-amount: 0% !important;
     --custom-theme-border-color-amount: 0% !important;
+}
+
+/* ---- the desktop's window spacing, in screen pixels as Hyprland has it: gaps_out from the edge of
+   Discord's window to the panels, 2 x gaps_in between two panels, a border_size outline. The numbers
+   come from Hyprland: scripts/rice-discord-spacing writes them between the rice-spacing lines (with
+   a --rice-px for every zoom, so Discord's Ctrl +/- zoom doesn't widen them), run by `wall` and by
+   the shell when the gaps change. Until it runs, these are Hyprland's defaults at 100% zoom. */
+body { --rice-px: 1px; }
+/* rice-spacing: begin (scripts/rice-discord-spacing rewrites everything down to the end line) */
+body { --rice-gaps-out: 14; --rice-gaps-in: 6; --rice-border: 2; }
+/* rice-spacing: end */
+body {
+    --gap: calc(var(--rice-gaps-in) * 2 * var(--rice-px)) !important;
+    --border-thickness: calc(var(--rice-border) * var(--rice-px)) !important;
+    --top-bar-height: var(--gap) !important;   /* was Discord's 32px title bar, empty: the buttons sit in the channel header */
+}
+/* the panels keep one gap from the window's edge; this pads the rest of gaps_out around them */
+[class*="container_"]:has(> [class*="base_"]) {
+    padding: max(0px, calc((var(--rice-gaps-out) - var(--rice-gaps-in) * 2) * var(--rice-px))) !important;
+    box-sizing: border-box !important;
+}
+
+/* ---- square corners, like the windows (Hyprland's rounding is 0). Avatars and server icons stay round. */
+:root, body, .theme-dark, .theme-darker, .theme-midnight,
+.visual-refresh.theme-dark, .visual-refresh .theme-dark {
+    --radius-xs: 0px !important;
+    --radius-sm: 0px !important;
+    --radius-md: 0px !important;
+    --radius-lg: 0px !important;
+    --radius-xl: 0px !important;
+    --radius-xxl: 0px !important;
+}
+
+/* ---- people's own colours: role colours on names, gradient and styled names, role mentions,
+   plain-colour profile banners, Nitro profile themes and nameplates. They are each person's
+   choice, not the wallpaper's, so on a quiet palette they were the only colour on screen. They take the desktop's
+   accent instead (the bar's, from palette.json), so they change with it: a name with a role
+   colour in the accent (people without a role stay in the text colour, as Discord has them),
+   gradient names from the accent to its second shade, mentions in the accent, banners and profile
+   themes a shade of it. Picture banners stay. !important: Discord writes these inline. */
+[class*="username_"][style*="color"], [class*="usernameGradient_"], [class*="dnsFont_"],
+[class*="nameAndDecorators_"] [style*="color"], [class*="roleColor_"] {
+    color: {{color4}} !important;
+    -webkit-text-fill-color: currentColor !important;
+    background-image: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+}
+[style*="--custom-gradient-color"] {
+    --custom-gradient-color-1: {{color4}} !important;
+    --custom-gradient-color-2: color-mix(in srgb, {{color4}} 50%, {{color6}}) !important;
+    --custom-gradient-color-3: {{color6}} !important;
+}
+[style*="--custom-display-name-styles"] {
+    --custom-display-name-styles-main-color: {{color4}} !important;
+    --custom-display-name-styles-light-1-color: {{color4}} !important;
+    --custom-display-name-styles-light-2-color: {{color4}} !important;
+    --custom-display-name-styles-dark-2-color: {{color4}} !important;
+    --custom-display-name-styles-neon-stroke-color: transparent !important;
+    --custom-display-name-styles-toon-stroke-color: transparent !important;
+}
+.mention, [class*="roleMention_"] {
+    color: {{color4}} !important;
+    background-color: color-mix(in srgb, {{color4}} 14%, transparent) !important;
+    filter: none !important;
+}
+.mention:hover, [class*="roleMention_"]:hover {
+    background-color: color-mix(in srgb, {{color4}} 26%, transparent) !important;
+}
+[class*="banner_"][style*="background-color"]:not([style*="url("]) {
+    background-color: color-mix(in srgb, {{color4}} 22%, var(--n-bg)) !important;
+}
+.custom-theme-background, [style*="--profile-gradient-primary-color"] {
+    --profile-gradient-primary-color: color-mix(in srgb, {{color4}} 10%, var(--n-bg)) !important;
+    --profile-gradient-secondary-color: color-mix(in srgb, {{color4}} 4%, var(--n-bg)) !important;
+    --profile-gradient-button-color: {{color4}} !important;
+    --profile-avatar-border-color: color-mix(in srgb, {{color4}} 10%, var(--n-bg)) !important;
+}
+/* nameplates (the Nitro picture behind a name in the user panel, DMs and member list) in grey:
+   the picture stays, its colours and the tinted gradient Discord lays under it go */
+[class*="fitInAccount_"], [class*="nameplated_"] > [class*="container_"],
+[class*="container_"]:has(> [class*="videoContainer_"] [src*="/collectibles-shop/"]) {
+    filter: grayscale(1) !important;
 }

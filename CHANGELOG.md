@@ -9,7 +9,23 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- Discord's panels are spaced like the windows: gaps_out from the edge of Discord's window,
+  2 x gaps_in between panels and a border_size outline, in screen pixels at any Discord zoom.
+  They follow Settings > Windows as it changes (`rice-discord-spacing`, run by `wall` and the
+  shell). The empty 32px title bar above the panels is gone.
+
+### Changed
+
+- Themecord (rice) has square corners like the windows; avatars and server icons stay round.
+
 ### Fixed
+
+- Discord still showed other people's colours on a quiet palette: role colours on names and
+  replies, gradient and styled names, role mentions, plain-colour profile banners and Nitro
+  profile themes. They now take the desktop's accent (and change with it), and nameplates are
+  shown in grey.
 
 - The bar and the media pop-ups showed a VLC video nobody was watching instead of the music
   playing. A VLC that freezes while quitting closes its window but keeps running and keeps
