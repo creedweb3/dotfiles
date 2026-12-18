@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-18
+
 ### Added
 
 - Discord's panels are spaced like the windows: gaps_out from the edge of Discord's window,
