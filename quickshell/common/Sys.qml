@@ -336,12 +336,59 @@ Singleton {
     // Electron apps (Tidal, Vesktop...) often show up twice: their own player and an empty one the
     // built-in Chromium adds ("chromium.instance…", stopped, no controls). Players whose names match
     // once spaces and dashes are dropped ("Tidal Hi-Fi" / "tidal-hifi") count as one app; the
-    // non-Chromium one is kept.
+    // non-Chromium one is kept. Frozen players (stalledPlayers) are left out too.
     readonly property var players: {
         const all = Mpris.players.values;
+        const stalled = stalledPlayers;
         const isChromium = p => String(p.dbusName || "").indexOf("chromium.instance") >= 0;
         return all.filter(p => String(p.dbusName || "").indexOf("playerctld") < 0
+            && stalled.indexOf(String(p.dbusName || "")) < 0
             && !(isChromium(p) && all.some(q => q !== p && !isChromium(q) && playerKey(q) === playerKey(p))));
+    }
+    // A player that froze while quitting (VLC does: its window closes, the process stays) keeps
+    // saying "Playing" its last video with its clock stopped at the end, and won the pick below
+    // over the music actually heard. A player still "Playing" past the end of its track on two
+    // checks 5 s apart is one of these (a working one moves on or stops at the end) and is left
+    // out until it plays something again or goes away.
+    // A frozen VLC that has no window left is also shut down (reapFrozen): it never goes away on
+    // its own (one stayed 20 hours), and its D-Bus name kept taking files double-clicked later.
+    property var stalledPlayers: []   // their dbusNames
+    property var pastEnd: ({})        // past the end at the last check
+    Timer {
+        running: Mpris.players.values.some(p => p.isPlaying)
+        interval: 5000
+        repeat: true
+        onRunningChanged: if (!running && root.stalledPlayers.length > 0) root.stalledPlayers = []
+        onTriggered: {
+            const seen = {}, out = [];
+            for (const p of Mpris.players.values) {
+                // position is Quickshell's own estimate, which keeps counting while "Playing"
+                if (!p.isPlaying || !p.lengthSupported || !(p.length > 0) || !(p.position > p.length + 3))
+                    continue;
+                const n = String(p.dbusName || "");
+                seen[n] = true;
+                if (root.pastEnd[n])
+                    out.push(n);
+            }
+            root.pastEnd = seen;
+            if (out.join("\n") !== root.stalledPlayers.join("\n")) {
+                for (const n of out)
+                    if (root.stalledPlayers.indexOf(n) < 0)
+                        root.reapFrozen(n);
+                root.stalledPlayers = out;
+            }
+        }
+    }
+    // Only VLC, and only with no Hyprland window: a VLC still showing a window is left alone.
+    // TERM first; a VLC frozen while quitting can freeze again on it, so KILL 3 s later.
+    function reapFrozen(name) {
+        if (!/(^|\.)vlc(\.|$)/i.test(String(name).replace(/^org\.mpris\.MediaPlayer2\./, "")))
+            return;
+        Quickshell.execDetached(["sh", "-c",
+            'pid=$(busctl --user status "$1" 2>/dev/null | sed -n "s/^PID=//p"); [ -n "$pid" ] || exit 0; '
+            + 'hyprctl clients 2>/dev/null | grep -qx "[[:space:]]*pid: $pid" && exit 0; '
+            + 'kill "$pid" 2>/dev/null; sleep 3; kill -0 "$pid" 2>/dev/null && kill -9 "$pid"; exit 0',
+            "sh", String(name)]);
     }
     function playerKey(p) {
         return String(p.identity || p.desktopEntry || p.dbusName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
