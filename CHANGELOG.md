@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-19
+
 ### Added
 
 - Free up memory: the broom button in the quick panel's memory card and memory view clears idle
