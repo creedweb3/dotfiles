@@ -170,7 +170,12 @@ Singleton {
     readonly property var wifiNet: wifiDevice ? (wifiDevice.networks.values.find(n => n.connected) ?? null) : null
     readonly property bool wired: devices.some(d => d.type === DeviceType.Wired && d.connected)
     readonly property bool wifiOn: Networking.wifiEnabled
-    readonly property int wifiBars: wifiNet ? (wifiNet.signalStrength > 0.66 ? 3 : wifiNet.signalStrength > 0.33 ? 2 : 1) : 0
+    // 0 to 3, always a number: while NetworkManager's network object is still being set up (at
+    // every shell reload) its strength isn't there yet, which used to leave this undefined
+    readonly property int wifiBars: {
+        const s = Number(wifiNet?.signalStrength);
+        return !wifiNet ? 0 : !(s >= 0) ? 1 : s > 0.66 ? 3 : s > 0.33 ? 2 : 1;
+    }
     readonly property string netName: wifiNet ? wifiNet.name : wired ? "wired" : wifiOn ? "offline" : "off"
 
     function toggleWifi() {

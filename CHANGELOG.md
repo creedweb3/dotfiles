@@ -9,6 +9,12 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- The bar's Wi-Fi signal bars could keep their default after the shell reloaded ("Unable to assign
+  [undefined] to int" in its log): read while NetworkManager's network was still being set up, the
+  strength wasn't there yet. They are now always 0 to 3.
+
 ## [1.13.0] - 2026-12-19
 
 ### Added
