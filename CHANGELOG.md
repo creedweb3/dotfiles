@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-12-19
+
 ### Fixed
 
 - The bar's Wi-Fi signal bars could keep their default after the shell reloaded ("Unable to assign
