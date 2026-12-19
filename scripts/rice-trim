@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rice-trim [--once] [--dry-run] [--status]: keep the memory apps aren't using compressed in zram.
+"""rice-trim [--once] [--now [--json]] [--dry-run] [--status]: keep the memory apps aren't using compressed in zram.
 
 zram is swap kept in RAM, compressed to about a third. Memory a program set aside but isn't reading
 costs a third as much there, and a page it does read again comes back in microseconds (a hard drive
@@ -17,12 +17,26 @@ per round, oldest first. As soon as an app starts reading back what was compress
 it uses) or waits on memory at all (its memory.pressure), that app is left alone for 10 minutes. So
 what stays compressed is only what it doesn't use, as servers do it (Meta's Senpai).
 
+Only memory that shrinks is worth it. Each round is measured in zram itself: when what an app gave
+up kept more than 60% of its size there (already compressed data: video, pictures, encrypted
+buffers), it saved almost no RAM and still costs a read back, so that app is left alone for an hour.
+
+Idle leftovers go too, as they cost RAM and nobody uses them: files of yours in /tmp (kept in RAM)
+of 1 MB or more that nobody touched for a day and no program has open or works in (looked at every
+30 minutes), and test browsers left running (headless and remote-controlled, as Playwright or a test
+script starts them) whose program is gone, once they sat idle for 30 minutes. Claude Code sessions are
+left to the Claude app ("Archive inactive sessions" in its settings).
+
 Only program memory is compressed (swappiness=max): the files apps were read from stay cached, so a
 hard drive never has to read them again. The kernel lets a user do this only in the cgroups they own:
 rice-special, rice-shell, the launcher and hyprland.lua start apps with systemd-run --user --scope for
 that; apps started otherwise share the login session's cgroup and are left alone. Autostarted from
 hyprland.lua.
   --once     compress every hidden app now (no 2 minute wait), then exit
+  --now      free memory now (the shell's "free up memory"): the leftovers above (files in /tmp
+             untouched for 6 hours, test browsers left running 10 minutes), every hidden app whole,
+             and the coldest quarter of every other app's program memory (a tenth for one on screen or
+             playing), then say how much RAM that gave back; --json says it as one JSON line
   --dry-run  say what it would compress, compress nothing
   --status   what is compressed, per app, and what zram costs in RAM
 """
@@ -55,6 +69,19 @@ STEP_MIN = 2 << 20
 REFAULT_BACKOFF = 0.25    # leave an app alone once it read back this share of the last round
 PRESSURE_BACKOFF = 0.10   # ... or it waited on memory this % of the last 10 s
 BACKOFF = 600             # s
+POOR = 0.6                # memory that keeps more than this share of its size in zram doesn't compress
+POOR_BACKOFF = 3600       # s an app whose memory doesn't compress is left alone
+CHUNK = 64 << 20          # compressed in pieces this size, so memory that doesn't compress stops it soon
+NOW_SHARE = 0.25          # --now: share of an app's program memory, the coldest first
+NOW_SHARE_SHOWN = 0.10    # ... of an app on screen or making sound
+NOW_MAX = 1 << 30
+TMP_AGE = 24 * 3600       # s untouched before a file of yours in /tmp (kept in RAM) is deleted ...
+TMP_AGE_NOW = 6 * 3600    # ... and with --now
+TMP_MIN = 1 << 20         # only files this big: small ones cost next to nothing
+SWEEP_EVERY = 1800        # s between looks at /tmp
+STRAY_IDLE = 1800         # s an orphaned test browser may sit idle before it is closed ...
+STRAY_IDLE_NOW = 600      # ... and with --now (running this long, orphaned)
+STRAY_BUSY = 0.05         # share of a CPU it may use between two rounds and still count as idle
 CG = "/sys/fs/cgroup"
 APP_SLICE = f"{CG}/user.slice/user-{UID}.slice/user@{UID}.service/app.slice"
 RUN = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
@@ -207,6 +234,17 @@ def swapped(cg):
         return 0
 
 
+def swap_total():
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("SwapTotal:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0
+
+
 def swap_free():
     try:
         with open("/proc/meminfo") as f:
@@ -216,19 +254,72 @@ def swap_free():
         return 0
 
 
+def mem_available():
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0
+
+
+def zram():
+    """zram's mm_stat: (memory stored, its compressed size, RAM used, pages kept whole because they
+    didn't compress), in bytes; zeros without zram."""
+    try:
+        with open("/sys/block/zram0/mm_stat") as f:
+            v = [int(x) for x in f.read().split()]
+        return v[0], v[1], v[2], v[7] * PAGE
+    except (OSError, ValueError, IndexError):
+        return 0, 0, 0, 0
+
+
+def tmp_in_ram():
+    """Bytes of files in /tmp when /tmp is kept in RAM (tmpfs), else 0."""
+    try:
+        with open("/proc/mounts") as f:
+            if not any(line.split()[1:3] == ["/tmp", "tmpfs"] for line in f):
+                return 0
+        v = os.statvfs("/tmp")
+        return (v.f_blocks - v.f_bfree) * v.f_frsize
+    except (OSError, IndexError):
+        return 0
+
+
 def reclaim(cg, amount):
     """Ask the kernel to compress up to `amount` bytes of the cgroup's program memory (not its file
-    cache). Returns bytes moved."""
+    cache). Returns (bytes moved, whether they didn't compress: zram kept more than POOR of their
+    size, measured on zram as it happened)."""
     amount = min(amount, swap_free() - (64 << 20))
     if amount < (1 << 20):
-        return 0
+        return 0, False
     before = stat(cg, "anon")
+    o1, c1, _, _ = zram()
     try:
         with open(cg + "/memory.reclaim", "w") as f:
             f.write(f"{int(amount)} swappiness=max")
     except OSError:
         pass   # EAGAIN: it moved less than asked (pages in use stay), which is fine
-    return max(0, before - stat(cg, "anon"))
+    o2, c2, _, _ = zram()
+    stored = o2 - o1
+    # what went is what zram took, or what the app shrank by (a busy app grows meanwhile)
+    return max(0, before - stat(cg, "anon"), stored), stored >= (1 << 20) and c2 - c1 > stored * POOR
+
+
+def squeeze(cg, amount):
+    """reclaim() in CHUNK pieces, stopping at the first piece that didn't compress.
+    Returns (bytes moved, whether it stopped for that)."""
+    moved = 0
+    while moved < amount:
+        m, poor = reclaim(cg, min(CHUNK, amount - moved))
+        moved += m
+        if poor:
+            return moved, True
+        if m < (1 << 20):
+            break
+    return moved, False
 
 
 def label(cg):
@@ -236,6 +327,173 @@ def label(cg):
     for pre in ("app-", "run-"):
         name = name.removeprefix(pre)
     return name.removesuffix(".scope").removesuffix(".service")
+
+
+# ---- idle leftovers: files in /tmp and test browsers nobody closed
+
+def own_pids():
+    out = []
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                if os.stat(f"/proc/{d}").st_uid == UID:
+                    out.append(int(d))
+            except OSError:
+                pass
+    return out
+
+
+def in_use_files(pids):
+    """(set of (dev, inode) your processes have open or mapped, set of their working folders)."""
+    held, cwds = set(), set()
+    for pid in pids:
+        try:
+            cwds.add(os.readlink(f"/proc/{pid}/cwd"))
+        except OSError:
+            pass
+        try:
+            for fd in os.listdir(f"/proc/{pid}/fd"):
+                try:
+                    st = os.stat(f"/proc/{pid}/fd/{fd}")
+                    held.add((st.st_dev, st.st_ino))
+                except OSError:
+                    pass
+        except OSError:
+            pass
+        try:
+            with open(f"/proc/{pid}/maps") as f:
+                for line in f:
+                    parts = line.split(None, 5)
+                    if len(parts) == 6 and parts[5].startswith("/tmp/"):
+                        try:
+                            st = os.stat(parts[5].strip().removesuffix(" (deleted)"))
+                            held.add((st.st_dev, st.st_ino))
+                        except OSError:
+                            pass
+        except OSError:
+            pass
+    return held, cwds
+
+
+def sweep_tmp(age, dry=False):
+    """Delete your own files in /tmp (only when /tmp is kept in RAM) of TMP_MIN or more that nobody
+    read, wrote or changed for `age` seconds and no process has open, mapped or works in; then the
+    folders that left empty. Returns (bytes deleted, files deleted)."""
+    if not tmp_in_ram():
+        return 0, 0
+    held, cwds = in_use_files(own_pids())
+    now, freed, count, emptied = time.time(), 0, 0, []
+    for root, dirs, files in os.walk("/tmp"):
+        # a folder some process works in is left whole, and so is what isn't yours
+        keep = []
+        for d in dirs:
+            full = os.path.join(root, d)
+            try:
+                st = os.lstat(full)
+            except OSError:
+                continue
+            if st.st_uid == UID and full not in cwds and not any(c.startswith(full + "/") for c in cwds):
+                keep.append(d)
+        dirs[:] = keep
+        for name in files:
+            full = os.path.join(root, name)
+            try:
+                st = os.lstat(full)
+            except OSError:
+                continue
+            if (st.st_uid != UID or not (st.st_mode & 0o170000 == 0o100000) or st.st_size < TMP_MIN
+                    or now - max(st.st_atime, st.st_mtime, st.st_ctime) < age or (st.st_dev, st.st_ino) in held):
+                continue
+            if dry:
+                print(f"would delete {full} ({st.st_size / 2**20:.0f} MB)")
+            else:
+                try:
+                    os.unlink(full)
+                except OSError:
+                    continue
+                emptied.append(root)
+            freed += st.st_blocks * 512
+            count += 1
+    # folders emptied by this, deepest first, up to (not including) /tmp
+    for d in sorted({p for r in emptied for p in parents(r)}, key=len, reverse=True):
+        try:
+            os.rmdir(d)   # only succeeds when empty
+        except OSError:
+            pass
+    return freed, count
+
+
+def parents(path):
+    out = []
+    while path not in ("/tmp", "/", ""):
+        out.append(path)
+        path = os.path.dirname(path)
+    return out
+
+
+def proc_info():
+    """{pid: (ppid, cmdline, cpu seconds, start seconds since boot)} for your processes."""
+    tick = os.sysconf("SC_CLK_TCK")
+    out = {}
+    for pid in own_pids():
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                rest = f.read().rsplit(")", 1)[1].split()
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                cmd = f.read().replace(b"\0", b" ").decode(errors="replace")
+            out[pid] = (int(rest[1]), cmd, (int(rest[11]) + int(rest[12])) / tick, int(rest[19]) / tick)
+        except (OSError, ValueError, IndexError):
+            pass
+    return out
+
+
+def is_test_browser(cmd):
+    """A browser started headless and remote-controlled: what Playwright, Puppeteer and test scripts
+    start. Nobody looks at one; it only exists for the program that drives it."""
+    return (("--headless" in cmd or " -headless" in cmd)
+            and any(k in cmd for k in ("--remote-debugging-port", "--remote-debugging-pipe", "-juggler", "--marionette", "-remote-debugging-port")))
+
+
+def stray_browsers(info):
+    """{root pid: (cmdline, cpu of its whole tree, seconds running)} for test browsers whose driving
+    program is gone: their parent is now systemd (pid 1 or your systemd --user)."""
+    kids = {}
+    for pid, (pp, _, _, _) in info.items():
+        kids.setdefault(pp, []).append(pid)
+    with open("/proc/uptime") as f:
+        up = float(f.read().split()[0])
+    out = {}
+    for pid, (pp, cmd, _, start) in info.items():
+        if not is_test_browser(cmd) or (pp in info and is_test_browser(info[pp][1])):
+            continue
+        parent = "init" if pp <= 1 else exe_name(pp)
+        if parent not in ("init", "systemd"):
+            continue   # its test run is still going
+        try:
+            with open(f"/proc/{pid}/cgroup") as f:
+                if f.read().strip().endswith(".service"):
+                    continue   # run as a service on purpose (systemd started it), not left over
+        except OSError:
+            continue
+        tree, todo = 0.0, [pid]
+        while todo:
+            p = todo.pop()
+            tree += info.get(p, (0, "", 0.0, 0))[2]
+            todo += kids.get(p, [])
+        out[pid] = (cmd, tree, up - start)
+    return out
+
+
+def close(pid):
+    try:
+        os.kill(pid, 15)   # SIGTERM: the browser closes its own tabs and helpers
+        return True
+    except OSError:
+        return False
+
+
+def short(cmd):
+    return os.path.basename(cmd.split()[0]) if cmd.split() else "?"
 
 
 # ---- status
@@ -266,12 +524,15 @@ def show_status():
             continue
         state = st.get(name, "")
         print(f"{name[:44]:<44} {an / 2**20:6.0f} MB {sw / 2**20:8.0f} MB   {state}")
-    try:
-        with open("/sys/block/zram0/mm_stat") as f:
-            orig, compr, used = (int(x) for x in f.read().split()[:3])
-        print(f"\nzram: {orig / 2**20:.0f} MB of memory kept in {used / 2**20:.0f} MB of RAM")
-    except (OSError, ValueError):
-        pass
+    if st.get("leftovers"):
+        print(f"\nlast cleaned up: {st['leftovers']}")
+    orig, _, used, whole = zram()
+    if orig:
+        print(f"\nzram: {orig / 2**20:.0f} MB of memory kept in {used / 2**20:.0f} MB of RAM"
+              + (f" ({whole / 2**20:.0f} MB of it didn't compress)" if whole >= (64 << 20) else ""))
+    tmp = tmp_in_ram()
+    if tmp >= (256 << 20):
+        print(f"/tmp: {tmp / 2**20:.0f} MB of files kept in RAM (cleared once untouched for 3 days)")
 
 
 # ---- main
@@ -280,7 +541,9 @@ def main():
     if "--status" in sys.argv:
         show_status()
         return
-    once, dry = "--once" in sys.argv, "--dry-run" in sys.argv
+    now_mode = "--now" in sys.argv
+    once, dry = "--once" in sys.argv or now_mode, "--dry-run" in sys.argv
+    as_json = now_mode and "--json" in sys.argv
     if not (once or dry):
         # One at a time (login starts one, an update may too): a second one leaves at once.
         lock = open(LOCK, "w")
@@ -301,7 +564,24 @@ def main():
         pass
     hidden_since, last = {}, {}       # preloaded app instance: first seen hidden; anon after compressing
     gentle = {}                        # cgroup: {"refault", "step", "until"}
+    poor = {}                          # cgroup: left alone until, its memory didn't compress
     st = {}
+    avail0, moved_total = mem_available(), 0
+    say = (lambda *a: None) if as_json else print
+    strays = {}                        # orphaned test browser: (idle since, its tree's cpu last round)
+    last_sweep = 0
+    tmp_freed, closed = 0, []
+    if now_mode and not dry:
+        # leftovers first: deleting them also makes room in zram for what is compressed after
+        tmp_freed, n = sweep_tmp(TMP_AGE_NOW)
+        if n:
+            say(f"/tmp: deleted {n} files nobody touched for {TMP_AGE_NOW // 3600} h ({tmp_freed / 2**20:.0f} MB)")
+        for pid, (cmd, _, running) in stray_browsers(proc_info()).items():
+            if running >= STRAY_IDLE_NOW and close(pid):
+                closed.append(short(cmd))
+                say(f"closed a test browser left running ({short(cmd)}, pid {pid})")
+        if closed:
+            time.sleep(1)   # let it exit before measuring
     while True:
         if not (once or dry) and hypr_pid and not os.path.exists(f"/proc/{hypr_pid}"):
             return
@@ -320,6 +600,8 @@ def main():
         playing, recording = sound_pids()
         now = time.time()
         whole = set()   # cgroups of hidden preloaded apps: compressed whole, not a step at a time
+        for cg in [cg for cg, until in poor.items() if now >= until]:
+            del poor[cg]
 
         inst, by_app = instances()
         for (app, root), pids in inst.items():
@@ -333,6 +615,7 @@ def main():
             if not once and now - hidden_since[key] < HIDDEN_FOR:
                 continue
             whole.update(cgs)
+            cgs = [cg for cg in cgs if cg not in poor]
             a = sum(stat(cg, "anon") for cg in cgs)
             if not cgs or (key in last and a - last[key] < REGROW):
                 continue
@@ -340,29 +623,49 @@ def main():
                 print(f"{key}: would compress {a / 2**20:.0f} MB (hidden)")
                 last[key] = a
                 continue
-            moved = sum(reclaim(cg, stat(cg, "anon")) for cg in cgs)
-            last[key] = sum(stat(cg, "anon") for cg in cgs)
+            moved = 0
             for cg in cgs:
-                st[label(cg)] = "hidden: compressed whole"
+                m, bad = squeeze(cg, stat(cg, "anon"))
+                moved += m
+                if bad:
+                    poor[cg] = now + POOR_BACKOFF
+                st[label(cg)] = "hidden: doesn't compress, left alone 1 h" if bad else "hidden: compressed whole"
+            moved_total += moved
+            last[key] = sum(stat(cg, "anon") for cg in cgs)
             if once:
-                print(f"{key}: compressed {moved / 2**20:.0f} MB, {last[key] / 2**20:.0f} MB left in RAM")
-        if once:
+                say(f"{key}: compressed {moved / 2**20:.0f} MB, {last[key] / 2**20:.0f} MB left in RAM")
+        if once and not now_mode:
             break
 
         live = app_cgroups()
         for cg in live:
             if cg in whole:
                 continue
+            name = label(cg)
+            if now_mode:
+                # freeing memory on request: the coldest part of every app, at once (the kernel takes
+                # what was used longest ago first); less from what you are looking at or listening to
+                if cg in poor:
+                    continue
+                busy = procs(cg) & (on_screen | playing | recording)
+                want = min(stat(cg, "anon") * (NOW_SHARE_SHOWN if busy else NOW_SHARE), NOW_MAX)
+                if dry:
+                    print(f"{name}: would compress {want / 2**20:.0f} MB")
+                    continue
+                m, _ = squeeze(cg, want)
+                moved_total += m
+                if m >= (8 << 20):
+                    say(f"{name}: compressed {m / 2**20:.0f} MB")
+                continue
             g = gentle.setdefault(cg, {"refault": stat(cg, "workingset_refault_anon"), "step": 0, "until": 0})
             refault = stat(cg, "workingset_refault_anon")
             back = (refault - g["refault"]) * PAGE
             g["refault"] = refault
-            name = label(cg)
             if g["step"] and back > g["step"] * REFAULT_BACKOFF or pressure(cg) > PRESSURE_BACKOFF:
                 g["until"] = now + BACKOFF
                 st[name] = "in use: left alone 10 min"
             g["step"] = 0
-            if now < g["until"]:
+            if now < g["until"] or cg in poor:
                 continue
             step = min(stat(cg, "anon") * STEP, STEP_MAX)
             if step < STEP_MIN:
@@ -371,12 +674,55 @@ def main():
             if dry:
                 print(f"{name}: would compress {step / 2**20:.0f} MB")
                 continue
-            g["step"] = reclaim(cg, step)
-            st[name] = "compressing cold memory"
+            g["step"], bad = reclaim(cg, step)
+            if bad:
+                poor[cg] = now + POOR_BACKOFF
+                st[name] = "doesn't compress: left alone 1 h"
+            else:
+                st[name] = "compressing cold memory"
+        if now_mode:
+            freed = max(0, mem_available() - avail0)
+            tmp = tmp_in_ram()
+            # zram (the compressed swap) nearly full: nothing more can go there, whatever apps hold
+            full = swap_total() > 0 and swap_free() < (256 << 20)
+            if as_json:
+                print(json.dumps({"freed": freed, "compressed": moved_total, "tmp": tmp, "full": full,
+                                  "tmp_deleted": tmp_freed, "closed": closed}))
+            else:
+                print(f"freed {freed / 2**30:.1f} GB of RAM ({moved_total / 2**30:.1f} GB of memory apps weren't using compressed)")
+                if full:
+                    print("the compressed swap (zram) is full, so nothing more could go there")
+                if tmp >= (512 << 20):
+                    print(f"/tmp holds {tmp / 2**30:.1f} GB of files in RAM: delete what you don't need there")
+            return
         for cg in list(gentle):
             if cg not in live:
                 del gentle[cg]
-        st = {k: v for k, v in st.items() if k in {label(cg) for cg in live}}
+        for cg in list(poor):
+            if cg not in live:
+                del poor[cg]
+        st = {k: v for k, v in st.items() if k in {label(cg) for cg in live} or k == "leftovers"}
+        # idle leftovers: test browsers whose driver is gone, left idle STRAY_IDLE; old files in /tmp
+        found = stray_browsers(proc_info())
+        for pid in list(strays):
+            if pid not in found:
+                del strays[pid]
+        for pid, (cmd, cpu, _) in found.items():
+            seen, cpu0 = strays.setdefault(pid, (now, cpu))
+            # busy this round (more than a trickle of timers): start counting again
+            seen = now if cpu - cpu0 > STRAY_BUSY * POLL else seen
+            strays[pid] = (seen, cpu)
+            if now - seen >= STRAY_IDLE:
+                if dry:
+                    print(f"would close a test browser left running ({short(cmd)}, pid {pid})")
+                elif close(pid):
+                    st["leftovers"] = f"closed a test browser left running ({short(cmd)})"
+                del strays[pid]
+        if now - last_sweep >= SWEEP_EVERY:
+            last_sweep = now
+            freed, n = sweep_tmp(TMP_AGE, dry)
+            if n and not dry:
+                st["leftovers"] = f"/tmp: deleted {n} old files ({freed / 2**20:.0f} MB)"
         if not dry:
             save_status(st)
         time.sleep(POLL)

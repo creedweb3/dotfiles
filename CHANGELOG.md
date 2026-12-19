@@ -9,6 +9,33 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- Free up memory: the broom button in the quick panel's memory card and memory view clears idle
+  leftovers (below; files in /tmp untouched for 6 hours, test browsers left running 10 minutes),
+  then compresses what apps aren't using into zram at once (hidden apps whole, the coldest quarter
+  of the rest, less from what is on screen or playing), and says beside it how much RAM came back,
+  or that the compressed swap is full and what fills it. `rice-trim --now` does the same.
+- rice-trim also clears idle leftovers as it runs: your files in /tmp (kept in RAM) of 1 MB or more
+  that nobody touched for a day and no program has open, and test browsers (headless and
+  remote-controlled, as Playwright or a test script starts them) whose program is gone, after
+  30 idle minutes. Here, 4 GB of test videos and a test Firefox had sat in RAM for days.
+- Files in /tmp (kept in RAM) that nobody touched for 3 days are cleared at the daily clean-up;
+  systemd's default waits 10 days. Run `install.sh --yes` to add it.
+
+### Fixed
+
+- rice-trim no longer compresses memory that doesn't compress (videos and other already
+  compressed files in /tmp, media buffers): it measures each round in zram and leaves such an app
+  alone for an hour. 3.6 GB of zram here held such pages at full size, saving nothing.
+  `rice-trim --status` now shows how much of zram didn't compress and what /tmp holds.
+- The terminal, files and browser opened with SUPER+T, SUPER+E and SUPER+B now start in a cgroup of
+  their own, as the launcher's apps do, so rice-trim can compress what they don't use. A Brave opened
+  with SUPER+B kept 1.2 GB of tabs out of its reach.
+- An update that changed the idle and lock timers stopped hypridle and didn't start it again
+  (the old `hyprctl dispatch exec` form, which the Lua config no longer takes), so the screen
+  didn't lock by itself until the next login.
+
 ## [1.12.0] - 2026-12-18
 
 ### Added

@@ -38,6 +38,9 @@ Singleton {
     readonly property string pause: "M7 4h3v16H7zM14 4h3v16h-3z"
     readonly property string next: "M5 5l10 7-10 7zM19 5v14"
     readonly property string prev: "M19 5L9 12l10 7zM5 5v14"
+    // a broom sweeping, with sparkles ("free up memory", system tab): Hugeicons' "clean" (free set,
+    // stroke rounded, MIT, Copyright (c) 2025 Hugeicons; CREDITS.md), its paths joined into one
+    readonly property string clean: "M21 3L13 11.5M9.44573 11.0854C6.96539 12.0368 4.98269 11.8736 3 11.0885C3.50059 17.531 6.50414 20.0089 10.5089 21C10.5089 21 13.5261 18.8664 13.961 13.8074C14.0081 13.2595 14.0317 12.9856 13.9178 12.6769C13.8038 12.3682 13.5802 12.1468 13.1329 11.704C12.3973 10.9757 12.0295 10.6116 11.5929 10.5204C11.1564 10.4293 10.5862 10.648 9.44573 11.0854ZM4.5 16.4464C4.5 16.4464 7 16.9286 9.5 15M8.5 7.25C8.5 7.94036 7.94036 8.5 7.25 8.5C6.55964 8.5 6 7.94036 6 7.25C6 6.55964 6.55964 6 7.25 6C7.94036 6 8.5 6.55964 8.5 7.25ZM11.125 4H11M11.25 4C11.25 4.13807 11.1381 4.25 11 4.25C10.8619 4.25 10.75 4.13807 10.75 4C10.75 3.86193 10.8619 3.75 11 3.75C11.1381 3.75 11.25 3.86193 11.25 4Z"
     readonly property string shuffle: "M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"
     readonly property string repeat: "M4 11V9a2 2 0 0 1 2-2h13M16 4l3 3-3 3M20 13v2a2 2 0 0 1-2 2H5M8 20l-3-3 3-3"
     readonly property string thx: "M3 12h3l3-7 4 14 3-7h5"
