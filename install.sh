@@ -510,6 +510,8 @@ step_services() {
     sudo sysctl -q --load /etc/sysctl.d/99-rice-memory.conf
     sudo install -Dm644 -o root -g root memory/thp.conf /etc/tmpfiles.d/rice-thp.conf
     sudo systemd-tmpfiles --create /etc/tmpfiles.d/rice-thp.conf
+    # /tmp lives in RAM: files nobody touched for 3 days are cleared (systemd's default waits 10)
+    sudo install -Dm644 -o root -g root memory/tmp.conf /etc/tmpfiles.d/rice-tmp.conf
     sudo systemctl daemon-reload
     sudo systemctl start systemd-zram-setup@zram0.service || note "zram swap: starts at the next boot"
     sudo systemctl enable earlyoom.service
