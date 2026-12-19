@@ -197,6 +197,11 @@ What it sets up:
   of sight (`rice-trim`; `rice-trim --status` shows what it did), so they stay
   instant to open but take about a third of the RAM. Huge pages only go to
   programs that ask for them (`memory/thp.conf`), so none sit half used.
+  Memory that doesn't compress is left where it is. Idle leftovers go too: your
+  files in /tmp (kept in RAM) untouched for a day, and test browsers left
+  running after their program ended. The broom button in the quick panel's
+  memory card (free up memory, `rice-trim --now`) does all of it at once. For
+  everyone's files, /tmp is cleared once untouched for 3 days (`memory/tmp.conf`).
 - **Default apps:** folders open in Dolphin, photos in Gwenview, videos and
   music files in VLC and links in Brave, each for every format it reads
   (Settings > Default apps and File types change them).

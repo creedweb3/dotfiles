@@ -149,9 +149,21 @@ Column {
                 width: parent.half
                 height: Math.max(implicitHeight, gpuCard.implicitHeight)
 
-                Big {
-                    value: Stats.memUsed.toFixed(1)
-                    note: "/ " + Stats.memTotal.toFixed(1) + " GiB"
+                Item {
+                    width: parent.width
+                    height: Math.max(memBig.implicitHeight, memFree.implicitHeight)
+                    Big {
+                        id: memBig
+                        anchors.verticalCenter: parent.verticalCenter
+                        value: Stats.memUsed.toFixed(1)
+                        note: "/ " + Stats.memTotal.toFixed(1) + " GiB"
+                    }
+                    FreeMemory {
+                        id: memFree
+                        hintAbove: true
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
                 }
                 Meter {
                     pc: Stats.mem
@@ -377,18 +389,29 @@ Column {
                 Rectangle { width: mbar.width * mbar.cache; height: mbar.height; color: Theme.alpha(Theme.accent, 0.4) }
                 Rectangle { width: mbar.width * Math.max(0, 1 - mbar.used - mbar.cache); height: mbar.height; color: Theme.muted }
             }
-            Row {
-                spacing: 14
-                Repeater {
-                    model: [[Theme.accent, "used " + Stats.memUsed.toFixed(1) + " GiB"],
-                            [Theme.alpha(Theme.accent, 0.4), "cache " + Stats.memCache.toFixed(1) + " GiB"],
-                            [Theme.muted, "free"]]
-                    Row {
-                        required property var modelData
-                        spacing: 5
-                        Rectangle { width: 8; height: 8; anchors.verticalCenter: parent.verticalCenter; color: parent.modelData[0] }
-                        Label { text: parent.modelData[1]; color: Theme.dim; font.pixelSize: Theme.smallSize }
+            Item {
+                width: parent.width
+                height: Math.max(memLegend.implicitHeight, viewFree.implicitHeight)
+                Row {
+                    id: memLegend
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 14
+                    Repeater {
+                        model: [[Theme.accent, "used " + Stats.memUsed.toFixed(1) + " GiB"],
+                                [Theme.alpha(Theme.accent, 0.4), "cache " + Stats.memCache.toFixed(1) + " GiB"],
+                                [Theme.muted, "free"]]
+                        Row {
+                            required property var modelData
+                            spacing: 5
+                            Rectangle { width: 8; height: 8; anchors.verticalCenter: parent.verticalCenter; color: parent.modelData[0] }
+                            Label { text: parent.modelData[1]; color: Theme.dim; font.pixelSize: Theme.smallSize }
+                        }
                     }
+                }
+                FreeMemory {
+                    id: viewFree
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
                 }
             }
             KV {

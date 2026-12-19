@@ -286,9 +286,15 @@ end)
 -- Apps
 -- Tap SUPER on its own (release: only when no other key was pressed with it), as in Caelestia.
 hl.bind(K("launcher", mod .. " + SUPER_L"), hl.dsp.exec_cmd(qs .. "launcher toggle"), { release = true })
-hl.bind(K("terminal", mod .. " + T"), hl.dsp.exec_cmd(terminal))
-hl.bind(K("files", mod .. " + E"), hl.dsp.exec_cmd(files))
-hl.bind(K("browser", mod .. " + B"), hl.dsp.exec_cmd(browser))
+-- Terminal, files and browser each in a cgroup of their own (as the launcher, rice-special and the
+-- login-time Brave start apps), so rice-trim can compress what they don't use. Started straight from
+-- Hyprland they would share the login session's cgroup, which it leaves alone: a Brave opened that
+-- way kept 1.2 GB of tabs out of its reach. With Brave already running, it only opens a window and
+-- the scope ends at once.
+local function own_scope(cmd) return "systemd-run --user --scope -q --collect " .. cmd end
+hl.bind(K("terminal", mod .. " + T"), hl.dsp.exec_cmd(own_scope(terminal)))
+hl.bind(K("files", mod .. " + E"), hl.dsp.exec_cmd(own_scope(files)))
+hl.bind(K("browser", mod .. " + B"), hl.dsp.exec_cmd(own_scope(browser)))
 hl.bind(K("settings", mod .. " + S"), hl.dsp.exec_cmd(qs .. "settings toggle"))
 -- openTHX pop-up, only when openTHX is installed (openthx-ctl on PATH, as the package installs it,
 -- or the older ~/.local/bin copy); without it SUPER+A stays free.

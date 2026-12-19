@@ -71,7 +71,7 @@ if hyprctl version >/dev/null 2>&1; then
     fi
     # hypridle reads its timeouts only when it starts
     if has '^hypr/hypridle\.conf$' && pgrep -x hypridle >/dev/null; then
-        pkill -x hypridle; hyprctl dispatch exec hypridle >/dev/null && say "idle and lock timers restarted"
+        pkill -x hypridle; hyprctl dispatch "hl.dsp.exec_cmd([[hypridle]])" >/dev/null && say "idle and lock timers restarted"
     fi
     if has '^kitty/'; then
         pkill -USR1 kitty && say "kitty reloaded its config"
@@ -226,6 +226,7 @@ differs memory/zram-generator.conf /etc/systemd/zram-generator.conf && stale+=("
 differs memory/earlyoom.conf /etc/systemd/system/earlyoom.service.d/rice.conf && stale+=("earlyoom")
 differs memory/sysctl.conf /etc/sysctl.d/99-rice-memory.conf && stale+=("zram swap")
 differs memory/thp.conf /etc/tmpfiles.d/rice-thp.conf && stale+=("huge pages")
+differs memory/tmp.conf /etc/tmpfiles.d/rice-tmp.conf && stale+=("temp file cleanup")
 systemctl is-enabled -q earlyoom.service 2>/dev/null || stale+=("earlyoom")
 # the boot screens: the units that keep GRUB, Plymouth and SDDM on the wallpaper (written with this
 # user's home in them), the splash's mkinitcpio hook, and on NVIDIA the driver's early start

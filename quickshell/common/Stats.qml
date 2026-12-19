@@ -344,6 +344,56 @@ Singleton {
             netProc.running = true;
     }
 
+    // "free up memory" (system tab): rice-trim --now compresses what apps aren't using into zram
+    // (hidden apps whole, the coldest quarter of the rest) and says how much RAM that gave back
+    property bool freeing: false
+    property string freeNote: ""   // what the last one did, beside the button for a few seconds
+
+    function freeMemory() {
+        if (freeing)
+            return;
+        freeNote = "";
+        freeing = true;
+        freeProc.running = true;
+    }
+
+    function fmtBytes(b) {
+        return b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GiB" : Math.round(b / 1048576) + " MiB";
+    }
+
+    Process {
+        id: freeProc
+        command: [Quickshell.env("HOME") + "/.local/bin/rice-trim", "--now", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let r = null;
+                try {
+                    r = JSON.parse(text.trim().split("\n").pop());
+                } catch (e) {}
+                if (!r)
+                    return;
+                // zram full: nothing more fits, and files in /tmp (RAM, often video that doesn't
+                // compress) are the usual reason; only deleting them frees that
+                root.freeNote = r.freed >= 52428800 ? "freed " + root.fmtBytes(r.freed)
+                    : r.full && r.tmp >= 536870912 ? "swap full: " + root.fmtBytes(r.tmp) + " in /tmp"
+                    : r.full ? "compressed swap is full" : "nothing to free";
+                memFile.reload();
+                zramFile.reload();
+            }
+        }
+        onRunningChanged: if (!running) {
+            root.freeing = false;
+            if (!root.freeNote)
+                root.freeNote = "couldn't free memory";
+            freeNoteTimer.restart();
+        }
+    }
+    Timer {
+        id: freeNoteTimer
+        interval: 8000
+        onTriggered: root.freeNote = ""
+    }
+
     function fmtKiB(k) {
         return k >= 1048576 ? (k / 1048576).toFixed(1) + " GiB" : Math.round(k / 1024) + " MiB";
     }
