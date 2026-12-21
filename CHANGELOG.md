@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-21
+
 ### Added
 
 - Text files open in VS Code: double-clicking a .txt, .json, .yaml, .md, .log or script file did
