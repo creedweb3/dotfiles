@@ -4,3 +4,4 @@
 wallust
 tty-clock
 brave-bin   # the browser (SUPER+B)
+visual-studio-code-bin   # text files: opens .txt, .json, .yaml, .md, logs and scripts
