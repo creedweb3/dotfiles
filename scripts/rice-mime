@@ -6,8 +6,9 @@
 #   video    every video/* type the app lists, and container types such as Matroska and Ogg
 #   audio    every audio/* type the app lists (music files: mp3, flac, wav, ogg, m4a, opus...)
 #   browser  links and web pages (xdg-settings)
-#   editor   plain text
-# install.sh sets Dolphin, Gwenview, VLC (video and audio) and Brave with it; Settings > Default apps uses it for
+#   editor   plain text and the text formats people double-click: .json, .xml, .yaml, .toml, .csv,
+#            .md, .log, scripts, and every other text/* type the app lists
+# install.sh sets Dolphin, Gwenview, VLC (video and audio), VS Code and Brave with it; Settings > Default apps uses it for
 # whatever is picked there, so picking an app never leaves half the formats on the old one.
 kind=$1 id=$2
 [ -n "$kind" ] && [ -n "$id" ] || { echo "usage: rice-mime files|images|video|audio|browser|editor <app.desktop>" >&2; exit 2; }
@@ -27,7 +28,12 @@ listed() {  # listed <grep pattern>: the app's MimeType entries that match
 
 case $kind in
     files)   types=inode/directory ;;
-    editor)  types=text/plain ;;
+    editor)  # text/plain alone is not enough: .json is application/json, and file managers do not
+             # fall back to the text/plain default for it
+        types="text/plain $(listed '^text/') application/json application/ld+json application/geo+json
+            application/xml application/x-yaml application/yaml application/toml application/x-toml
+            application/x-shellscript application/x-desktop application/sql application/x-subrip
+            application/javascript text/csv text/markdown text/x-log" ;;
     browser) exec xdg-settings set default-web-browser "$id" ;;
     images)
         types=$(listed '^image/')

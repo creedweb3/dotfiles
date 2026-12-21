@@ -9,6 +9,18 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- Text files open in VS Code: double-clicking a .txt, .json, .yaml, .md, .log or script file did
+  nothing, because no text editor was installed. VS Code is now installed with the rice and set for
+  all of them; pick another editor in Settings > Default apps > text files. It is no longer in the optional
+  apps menu.
+
+### Changed
+
+- Settings > Default apps > text files now sets every common text format (JSON, YAML, XML, TOML,
+  CSV, Markdown, logs, scripts), not only plain .txt.
+
 ## [1.13.1] - 2026-12-19
 
 ### Fixed
