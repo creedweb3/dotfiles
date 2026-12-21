@@ -28,7 +28,7 @@ Column {
         ["images", "images", "", "image/png", ".jpg .png .webp .gif .heic .svg …"],
         ["video", "videos", "", "video/mp4", ".mp4 .mkv .webm .avi .mov …"],
         ["audio", "music files", "", "audio/mpeg", ".mp3 .flac .wav .ogg .m4a .opus …"],
-        ["editor", "text files", "", "text/plain", ".txt and other plain text"]]
+        ["editor", "text files", "", "text/plain", ".txt .json .yaml .md .log …"]]
     readonly property var kinds: fileTypes ? typeKinds : appKinds
     property var current: ({})   // key -> desktop file id ("firefox.desktop")
     property var openers: ({})   // key -> desktop file ids that list its type

@@ -233,8 +233,8 @@ Installed for everyone: Brave (the browser), VLC with all its plugins, the
 GStreamer codecs, DVD and Blu-ray libraries and hardware decoding, and Gwenview
 with every image format (HEIC, AVIF, JPEG XL, camera RAW, PSD, EXR…).
 
-Optional apps: Vesktop (Discord), Spotify, Spicetify, Tidal, VS Code, Claude,
-Claude Code, Steam (needs the multilib repo), qBittorrent, 7-Zip and Proton
+Optional apps: Vesktop (Discord), Spotify, Spicetify, Tidal, Claude, Claude
+Code, Steam (needs the multilib repo), qBittorrent, 7-Zip and Proton
 Authenticator.
 None are installed unless picked. They install one at a time: if one fails
 (an AUR build, a signing key, a download), the others still install and the
