@@ -52,6 +52,7 @@ for arg in "$@"; do
         --apps=*)
             IFS=, read -ra ids <<< "${arg#--apps=}"
             for id in "${ids[@]}"; do
+                [ "$id" = vscode ] && continue   # VS Code is a default app now (packages/core.aur)
                 app_index "$id" >/dev/null || { echo "unknown app: $id (see packages/apps.conf)" >&2; exit 1; }
                 extra+=("$id")
             done ;;

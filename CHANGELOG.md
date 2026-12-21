@@ -13,7 +13,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 - Text files open in VS Code: double-clicking a .txt, .json, .yaml, .md, .log or script file did
   nothing, because no text editor was installed. VS Code is now installed with the rice and set for
-  all of them; pick another editor in Settings > Default apps > text files.
+  all of them; pick another editor in Settings > Default apps > text files. It is no longer in the optional
+  apps menu.
 
 ### Changed
 
