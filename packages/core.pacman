@@ -32,6 +32,12 @@ ffmpegthumbs
 kdegraphics-thumbnailers
 archlinux-xdg-menu
 partitionmanager
+
+# archives: Ark opens .zip .7z .rar .tar.gz and more on double-click, and adds "Extract here" and
+# "Compress" to Dolphin's right-click menu; 7-Zip and unrar are what it reads .7z and .rar with
+ark
+7zip
+unrar
 udisks2
 udiskie
 xdg-desktop-portal-kde    # file pickers with Dolphin's live Devices list (hypr/hyprland-portals.conf)
