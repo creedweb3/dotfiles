@@ -9,6 +9,11 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Changed
+
+- `rice-snapshot` saves openTHX's EQ profiles only, no longer which mode each app plays in
+  (spatial, stereo...): an install restores your EQ, and each app's mode stays as set on that PC.
+
 ## [1.15.0] - 2026-12-25
 
 ### Added

@@ -9,7 +9,7 @@
 #   --demo     walk through the installer screens without installing or changing anything
 #   --personal restore the setup saved in personal/ by scripts/rice-snapshot: its apps, wallpaper and
 #              preset, Settings choices, window / power / night light / shortcut changes, openTHX EQ
-#              profiles and app modes, this PC's audio rules and hidden / switched-off sound devices,
+#              profiles, this PC's audio rules and hidden / switched-off sound devices,
 #              VLC's picture settings and profiles, and the default apps (for reinstalling your own machine)
 # In a terminal the menus and progress use gum (installed first if missing);
 # without a terminal, or with --yes, it prints plain lines.
@@ -632,13 +632,14 @@ step_personal() {
             note "qBittorrent: quit it, then run $PWD/personal/qbittorrent/qbittorrent-rice for the Rice Mono theme, download settings and firewall rules"
     fi
     # openTHX copies its factory profiles on first run only when ~/.config/openthx/profiles does not
-    # exist yet: never create it here. Restore into a set-up openTHX, else say how to later.
+    # exist yet: never create it here. Restore into a set-up openTHX, else say how to later. Only the EQ
+    # profiles: which mode each app plays in (apps.txt) stays as set on this PC.
     if [ -d personal/openthx ]; then
         if [ -d "$HOME/.config/openthx/profiles" ]; then
-            cp personal/openthx/* "$HOME/.config/openthx/profiles/"
+            cp personal/openthx/eq_profiles.json "$HOME/.config/openthx/profiles/"
         else
-            note "openTHX: after installing and opening it once, restore your EQ profiles and app modes:"
-            note "  cp $PWD/personal/openthx/* ~/.config/openthx/profiles/ && systemctl --user restart openthx-engine"
+            note "openTHX: after installing and opening it once, restore your EQ profiles:"
+            note "  cp $PWD/personal/openthx/eq_profiles.json ~/.config/openthx/profiles/ && systemctl --user restart openthx-engine"
         fi
     fi
 }
