@@ -615,6 +615,15 @@ step_personal() {
         personal/brave/brave-profile-entries >/dev/null 2>&1 ||
             note "Brave: after restoring your profiles, run $PWD/personal/brave/brave-profile-entries for a launcher entry per profile"
     fi
+    # Brave settings for every profile, new ones too, with no restart (personal/brave/policies/, copied to
+    # /etc/brave/policies): Google as the search engine (recommended: a profile can still change it)
+    # and News, Rewards, VPN and Together switched off (managed), so their new-tab cards never show.
+    if [ -d personal/brave/policies ]; then
+        for f in personal/brave/policies/*/*.json; do
+            sudo install -Dm644 "$f" "/etc/brave/policies/${f#personal/brave/policies/}" ||
+                note "Brave: could not copy ${f##*/} to /etc/brave/policies"
+        done
+    fi
     # qBittorrent (personal/qbittorrent/, kept by hand): the Rice Mono theme, switched on, a launcher
     # that gives it the portal's file picker, its download settings and the firewall rules for its
     # port. The settings only once it is installed and closed.

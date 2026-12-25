@@ -278,7 +278,9 @@ plain `brave` and SUPER+B), with no profile picker, and each profile gets its ow
 ("Brave - Creed", "Brave - Deep", ...; after adding, renaming or deleting a
 profile, run `personal/brave/brave-profile-entries` again). Restore the profiles first; if they are not
 there yet, the install summary says to run `personal/brave/brave-default-profile`
-afterwards. If `personal/qbittorrent/` is there (kept by hand) and qBittorrent is
+afterwards. Its `policies/` folder is copied to `/etc/brave/policies`, so every profile, new
+ones included, starts with Google as the search engine and has News, Rewards, VPN and Together
+switched off (no new-tab cards for them), with no restart; delete a file there to undo it. If `personal/qbittorrent/` is there (kept by hand) and qBittorrent is
 installed, it gets the pitch-black Rice Mono theme (from
 [qbittorrent-theme](https://github.com/creedweb3/qbittorrent-theme), pinned to a
 release), a launcher that gives it the portal's file picker with live drives, a
