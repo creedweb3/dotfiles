@@ -2,4 +2,6 @@ files=org.kde.dolphin.desktop
 images=org.kde.gwenview.desktop
 video=vlc-profile-f.desktop
 audio=vlc.desktop
+archives=org.kde.ark.desktop
+editor=com.microsoft.VSCode.desktop
 browser=brave-browser.desktop
