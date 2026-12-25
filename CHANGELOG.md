@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-25
+
 ### Added
 
 - Archives open in Ark: double-click a .zip, .7z, .rar, .tar.gz or .iso to see and extract it, and
