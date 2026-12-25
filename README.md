@@ -252,10 +252,10 @@ dependencies to find there.
 `scripts/rice-snapshot` (or CTRL+SUPER+S) saves this machine's personal state
 into `personal/`: Settings choices, window / power / night light / display /
 shortcut changes, the wallpaper and its preset, which optional apps are
-installed, openTHX EQ profiles and app modes, this PC's audio rules, the
+installed, openTHX EQ profiles, this PC's audio rules, the
 sound devices hidden or switched off in Settings > Sound, VLC's picture
 settings and profiles, and the default apps for folders, photos, videos, music
-files and links, and your own defaults from Settings' "make default".
+files, archives, text files and links, and your own defaults from Settings' "make default".
 Nothing secret (no tokens, passwords or network names). `rice-snapshot --check`
 saves nothing and says what changed here since the last save. Run it, commit
 `personal/`, then on the new install:
@@ -293,7 +293,7 @@ open the port on the router itself through UPnP; if qBittorrent was open,
 the install summary says to quit it and run `personal/qbittorrent/qbittorrent-rice`.
 openTHX is installed separately (its own repo): after
 installing and opening it once, the install summary gives the one line that
-restores its EQ profiles and app modes.
+restores its EQ profiles (each app's mode stays as set on that PC).
 
 ### Updating
 
