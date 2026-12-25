@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-25
+
 ### Changed
 
 - `rice-snapshot` saves openTHX's EQ profiles only, no longer which mode each app plays in
