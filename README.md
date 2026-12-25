@@ -6,7 +6,7 @@ re-themes to match:
 
 - **Desktop:** Hyprland, the Quickshell bar, quick panel, pop-ups, notifications,
   launcher, settings and system monitor
-- **Apps:** kitty, rofi, btop, cava, fastfetch, Dolphin, Gwenview, Partition Manager,
+- **Apps:** kitty, rofi, btop, cava, fastfetch, Dolphin, Gwenview, Ark, Partition Manager,
   Spotify (Spicetify), Discord (Vesktop), GTK and Qt apps, and the cursor
 - **Ready to use:** Brave, VLC with every codec, Gwenview for photos (HEIC, AVIF,
   JPEG XL, camera RAW…), and pendrives that mount the moment they are plugged in
@@ -203,8 +203,9 @@ What it sets up:
   memory card (free up memory, `rice-trim --now`) does all of it at once. For
   everyone's files, /tmp is cleared once untouched for 3 days (`memory/tmp.conf`).
 - **Default apps:** folders open in Dolphin, photos in Gwenview, videos and
-  music files in VLC and links in Brave, each for every format it reads
-  (Settings > Default apps and File types change them).
+  music files in VLC, archives in Ark, text files in VS Code and links in
+  Brave, each for every format it reads (Settings > Default apps and File types
+  change them).
 - **First theme:** the starting wallpaper and its colours.
 
 Each run keeps its full output in `~/.cache/rice-install/<date>.log`
@@ -234,7 +235,7 @@ GStreamer codecs, DVD and Blu-ray libraries and hardware decoding, and Gwenview
 with every image format (HEIC, AVIF, JPEG XL, camera RAW, PSD, EXR…).
 
 Optional apps: Vesktop (Discord), Spotify, Spicetify, Tidal, Claude, Claude
-Code, Steam (needs the multilib repo), qBittorrent, 7-Zip and Proton
+Code, Steam (needs the multilib repo), qBittorrent and Proton
 Authenticator.
 None are installed unless picked. They install one at a time: if one fails
 (an AUR build, a signing key, a download), the others still install and the

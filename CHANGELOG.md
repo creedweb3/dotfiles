@@ -9,6 +9,17 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- Archives open in Ark: double-click a .zip, .7z, .rar, .tar.gz or .iso to see and extract it, and
+  Dolphin's right-click menu has "Extract here" and "Compress". 7-Zip (now installed with the rice,
+  no longer in the optional apps menu) and unrar are what Ark reads .7z and .rar with. Pick another
+  archive app in Settings > Default apps > archives.
+
+### Fixed
+
+- `rice-snapshot` now saves your default apps for text files and archives too.
+
 ## [1.14.0] - 2026-12-21
 
 ### Added
