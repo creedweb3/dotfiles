@@ -10,7 +10,7 @@
 #                                  (rice-lock.conf is not kept: Settings writes it from prefs.json)
 #   personal/wallpaper             the current wallpaper's file name and its preset
 #   personal/apps                  optional apps (packages/apps.conf ids) installed here
-#   personal/openthx/              openTHX EQ profiles and per-app modes (no control token)
+#   personal/openthx/              openTHX EQ profiles (not the per-app modes, nor the control token)
 #   personal/wireplumber/          audio rules for this PC's hardware
 #   personal/audio.json            sound devices hidden or switched off in Settings > Sound
 #   personal/vlc/                  VLC: the settings changed from its defaults (picture colours,
@@ -87,7 +87,6 @@ done < "$repo/packages/apps.conf"
 echo "  saved apps: $(cat "$out/apps")"
 
 copy "$cfg/openthx/profiles/eq_profiles.json" openthx/eq_profiles.json
-copy "$cfg/openthx/profiles/apps.txt" openthx/apps.txt
 copy "$cfg/wireplumber/wireplumber.conf.d/51-disable-unused-audio.conf" wireplumber/51-disable-unused-audio.conf
 
 # VLC: only the lines changed from its defaults, under their [module] headings (VLC writes the
