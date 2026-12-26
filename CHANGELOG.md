@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.15.2] - 2026-12-26
+
 ### Fixed
 
 - Dragging a tab out of Brave works as on KDE: the tab's window rides on the pointer, and dropping
