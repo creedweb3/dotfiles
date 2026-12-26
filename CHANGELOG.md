@@ -9,6 +9,15 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- Dragging a tab out of Brave works as on KDE: the tab's window rides on the pointer, and dropping
+  it on any Brave window's tab strip puts it back there. Before, a tab moved a little past the top
+  of the vertical tab list split off into a new window that tiled away from the pointer, could not
+  be dropped back, and the drag could freeze Brave until a click or Esc. Hyprland lacks the protocol
+  browsers use for this (xdg-toplevel-drag); the rice adds it as a Hyprland plugin
+  (`hypr/plugins/toplevel-drag`), built at login for the Hyprland you run.
+
 ## [1.15.1] - 2026-12-25
 
 ### Changed

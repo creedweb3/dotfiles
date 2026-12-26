@@ -87,7 +87,9 @@ hl.on("hyprland.start", function()
     -- Brave's first launch after login was slow (cold start: reading ~0.7GB, GPU and profile setup).
     -- Start it hidden at login, so SUPER+B only opens a window in the running Brave (~0.3s).
     -- In a cgroup of its own (as rice-special starts the others), so rice-trim can compress it while it has no window.
-    hl.exec_cmd("command -v " .. browser .. " >/dev/null && sleep 5 && exec systemd-run --user --scope -q --collect " .. browser .. " --no-startup-window")
+    -- The rice's Hyprland plugins load first (scripts/rice-hypr-plugins; built here after a Hyprland
+    -- update): Brave looks for the protocols only when it starts, and its tab dragging needs one of them.
+    hl.exec_cmd(home .. "/.local/bin/rice-hypr-plugins >/dev/null 2>&1; command -v " .. browser .. " >/dev/null && sleep 5 && exec systemd-run --user --scope -q --collect " .. browser .. " --no-startup-window")
     -- Hidden apps (the ones above while out of sight) are compressed into zram after 2 minutes, so they
     -- keep loaded but take about a third of the RAM; showing one brings back what it draws in ~0.1 s
     -- (scripts/rice-trim; rice-trim --status says what it did).

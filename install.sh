@@ -270,6 +270,8 @@ step_configs() {
     # pull (rice-refresh) applies too. Linked, not copied: a change in the repo (a pull) applies at
     # once. Your own files in their place are moved to the backup.
     scripts/rice-links apply --backup "$backup" || note "some links were not made (see $log)"
+    # the rice's Hyprland plugins (hypr/plugins/), built now so the next login loads them at once
+    scripts/rice-hypr-plugins build >>"$log" 2>&1 || note "a Hyprland plugin did not build (see ~/.cache/rice/plugins/build.log)"
     # pendrives and external drives mount as they are plugged in (udiskie; enabled in step_services).
     # The unit is copied, not linked: systemd will not enable a unit that is a link out of its folders.
     install -Dm644 udiskie/udiskie.service "$HOME/.config/systemd/user/udiskie.service"

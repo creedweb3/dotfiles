@@ -3,7 +3,8 @@
 # git runs it after a pull, merge or branch switch (.githooks/, which install.sh turns on), with the
 # commits before and after; without them it refreshes everything.
 #
-#   hypr/ changed                      Hyprland reloads its config
+#   hypr/ changed                      Hyprland reloads its config; changed plugins (hypr/plugins/)
+#                                      are rebuilt and load at the next login
 #   quickshell/ changed                the bar restarts (a switch can leave it showing a load error
 #                                      from the moment a file was being rewritten)
 #   wallust/, presets/, wall,          the colours are made again from the current wallpaper and
@@ -68,6 +69,15 @@ if hyprctl version >/dev/null 2>&1; then
     fi
     if has '^hypr/'; then
         hyprctl reload >/dev/null && say "Hyprland reloaded"
+    fi
+    # a plugin is built now and loaded at the next login: one in use is never swapped while apps
+    # hold connections into it (scripts/rice-hypr-plugins)
+    if has '^hypr/plugins/'; then
+        if "$repo/scripts/rice-hypr-plugins" build >/dev/null 2>&1; then
+            say "Hyprland plugins rebuilt: they load at the next login"
+        else
+            say "a Hyprland plugin did not build: see ~/.cache/rice/plugins/build.log"
+        fi
     fi
     # hypridle reads its timeouts only when it starts
     if has '^hypr/hypridle\.conf$' && pgrep -x hypridle >/dev/null; then

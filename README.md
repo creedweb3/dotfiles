@@ -683,6 +683,13 @@ switch.
   (install.sh and Settings > Default apps / File types use it)
 - `scripts/rice-drive`, `dolphin/servicemenus/`: Dolphin's right-click Drive menu
 - `udiskie/`: pendrive automount (config and user service)
+- `hypr/plugins/`, `scripts/rice-hypr-plugins`: Hyprland plugins, built at
+  login against the running Hyprland (rebuilt by themselves after a Hyprland
+  update) and loaded before Brave starts. `toplevel-drag` adds the Wayland
+  protocol browsers drag tabs with: a tab pulled out of Brave rides on the
+  pointer and drops back into any window's tab strip, as on KDE, instead of
+  splitting off into a window that tiled away (and could get stuck).
+  `rice-hypr-plugins status` says what is built and loaded
 - `scripts/rice-barwatch`: the bar's safety net, started at login. The shell
   writes a heartbeat twice a second; the watchdog reads it every second (no
   programs started, ~no CPU). A crashed shell is back in about 2 s; one with no
