@@ -1,0 +1,100 @@
+#!/bin/bash
+# rice-hypr-plugins: build the rice's Hyprland plugins (hypr/plugins/<name>/main.cpp) and load them.
+#
+# A plugin has to be built against the exact Hyprland it runs in, so each build is kept per Hyprland
+# build and per source: ~/.cache/rice/plugins/<name>-<hyprland commit>-<source hash>.so. A Hyprland
+# update or a changed plugin makes a new one (about 5 s each, with base-devel's g++ and the headers
+# Hyprland ships); older builds are removed.
+#
+#   rice-hypr-plugins          (= load) build what is missing, then load each plugin that is not loaded
+#                              yet. hyprland.lua runs this at login, before Brave starts: Brave only
+#                              looks for the protocols when it starts.
+#   rice-hypr-plugins build    only build (install.sh and the update after a pull run this, so the next
+#                              login loads at once)
+#   rice-hypr-plugins status   what is built and what is loaded
+#
+# A loaded plugin is never unloaded or swapped: apps hold connections into its code (Brave's tab
+# drags), and pulling it out from under them can crash Hyprland. A changed plugin takes effect at the
+# next login. Nothing is loaded while the installed Hyprland differs from the running one (updated,
+# not logged in again yet): a build for the new one would be refused.
+#
+# The plugins:
+#   toplevel-drag   the xdg-toplevel-drag protocol: a tab dragged out of Brave (or another Chromium
+#                   browser) rides on the pointer and can be dropped back into a window's tab strip
+set -u
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+cache="$HOME/.cache/rice/plugins"
+log="$cache/build.log"
+mkdir -p "$cache"
+
+say() { printf '%s\n' "$*"; }
+
+headers_commit() { sed -n 's/^#define GIT_COMMIT_HASH *"\([0-9a-f]*\)".*/\1/p' /usr/include/hyprland/src/version.h 2>/dev/null; }
+running_commit() { timeout 3 hyprctl version -j 2>/dev/null | jq -r '.commit // empty' 2>/dev/null; }
+
+# so_path <name>: where the build for the installed Hyprland and the current source goes
+so_path() {
+    local src="$repo/hypr/plugins/$1/main.cpp" hc
+    hc=$(headers_commit)
+    [ -n "$hc" ] || return 1
+    printf '%s/rice-%s-%s-%s.so\n' "$cache" "$1" "${hc:0:12}" "$(sha256sum "$src" | cut -c1-12)"
+}
+
+build_one() {
+    local name=$1 so tmp
+    so=$(so_path "$name") || { say "$name: no Hyprland headers (is hyprland installed?)"; return 1; }
+    [ -s "$so" ] && return 0
+    command -v g++ >/dev/null || { say "$name: g++ is missing (sudo pacman -S --needed base-devel)"; return 1; }
+    tmp=$(mktemp -p "$cache" ".build.XXXXXX") || return 1
+    # shellcheck disable=SC2046  # pkg-config prints several flags
+    if ! g++ -shared -fPIC --no-gnu-unique -std=c++2c -O2 "$repo/hypr/plugins/$name/main.cpp" -o "$tmp" \
+        $(pkg-config --cflags pixman-1 libdrm hyprland pangocairo libinput libudev wayland-server xkbcommon) \
+        >>"$log" 2>&1; then
+        rm -f "$tmp"
+        say "$name: build failed (see $log)"
+        return 1
+    fi
+    mv -f "$tmp" "$so"
+    # older builds of this plugin
+    find "$cache" -maxdepth 1 -name "rice-$name-*.so" ! -path "$so" -delete
+    say "$name: built for Hyprland $(headers_commit | cut -c1-12)"
+}
+
+plugins() { for d in "$repo"/hypr/plugins/*/; do [ -f "$d/main.cpp" ] && basename "$d"; done; }
+
+loaded() { timeout 3 hyprctl plugin list -j 2>/dev/null | jq -e --arg n "rice-$1" 'any(.[]?; .name == $n)' >/dev/null 2>&1; }
+
+case "${1:-load}" in
+build)
+    rc=0
+    for p in $(plugins); do build_one "$p" || rc=1; done
+    exit $rc
+    ;;
+load)
+    rc=0
+    rcommit=$(running_commit)
+    for p in $(plugins); do
+        loaded "$p" && continue
+        build_one "$p" || { rc=1; continue; }
+        if [ -n "$rcommit" ] && [ "$rcommit" != "$(headers_commit)" ]; then
+            say "$p: Hyprland was updated: it loads at the next login"
+            continue
+        fi
+        out=$(timeout 10 hyprctl plugin load "$(so_path "$p")" 2>&1)
+        case $out in ok*) say "$p: loaded" ;; *) say "$p: not loaded: $out"; rc=1 ;; esac
+    done
+    exit $rc
+    ;;
+status)
+    say "Hyprland: installed $(headers_commit | cut -c1-12), running $(running_commit | cut -c1-12)"
+    for p in $(plugins); do
+        so=$(so_path "$p")
+        printf '%s: %s, %s\n' "$p" "$([ -s "$so" ] && echo built || echo "not built")" "$(loaded "$p" && echo loaded || echo "not loaded")"
+    done
+    ;;
+*)
+    say "usage: rice-hypr-plugins [load|build|status]"
+    exit 2
+    ;;
+esac
