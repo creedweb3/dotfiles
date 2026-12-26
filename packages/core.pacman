@@ -3,6 +3,9 @@
 
 # compositor and session
 hyprland
+# builds the rice's Hyprland plugins (scripts/rice-hypr-plugins) against Hyprland's own headers
+gcc
+pkgconf
 xdg-desktop-portal-hyprland
 xdg-desktop-portal-gtk
 hyprlock
