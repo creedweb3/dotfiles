@@ -1,12 +1,17 @@
 #!/bin/sh
-# Strips Claude credit lines from the message and refuses commits authored as Claude.
+# Strips Claude credit lines from the message, refuses commits authored as Claude,
+# and refuses any commit not under the GitHub noreply address (noreply-check).
 f="$1"
+NOREPLY=117869313+creedweb3@users.noreply.github.com
 sed -i -E '/^[[:space:]]*co-authored-by:.*(claude|anthropic)/Id; /generated with \[?claude code/Id; /^[[:space:]]*claude-session:/Id' "$f"
 sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$f"
 for v in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
   id=$(git var "$v" 2>/dev/null)
   case "$id" in
     [Cc]laude\ *|*anthropic.com*) echo "commit-msg: refused, $v is '$id'. Commit under your own git name." >&2; exit 1 ;;
+    *"<$NOREPLY>"*) ;;
+    *) echo "commit-msg: refused, $v uses another email. Commit as: Creed <$NOREPLY>" >&2
+       echo "  fix: git config user.name Creed; git config user.email $NOREPLY" >&2; exit 1 ;;
   esac
 done
 exit 0
