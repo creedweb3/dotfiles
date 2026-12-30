@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.15.3] - 2026-12-30
+
 ### Fixed
 
 - The launcher lists only apps people use. Hidden: blueman's "Bluetooth Adapters" (easy to open by
