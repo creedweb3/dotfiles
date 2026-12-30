@@ -9,6 +9,16 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Fixed
+
+- The launcher lists only apps people use. Hidden: blueman's "Bluetooth Adapters" (easy to open by
+  mistake, a bare dialog with no close button), Qt's developer tools, webcam test tools, lstopo,
+  rofi, Qt6 Settings, and Advanced Network Configuration and KDE Partition Manager (the shell opens
+  these two from Settings > Wi-Fi/VPN and from a drive). A search still finds them, under "hidden",
+  and ctrl h (or "hidden" in the key hints) lists them all.
+- Quickshell's own plain "Config reloaded" box no longer pops up after a shell file changes (a failed
+  reload still shows its error).
+
 ## [1.15.2] - 2026-12-26
 
 ### Fixed

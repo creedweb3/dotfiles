@@ -28,12 +28,24 @@ Scope {
     property string query: ""
     property int sel: 0
     property var recent: []          // desktop entry ids, newest first
+    // Left out of the list: tools that come in with packages but mean nothing to most people, or that
+    // the shell already opens where they belong. A search still finds them (in a "hidden" section
+    // after the rest), and ctrl h or "show hidden" in the key hints lists them all.
+    readonly property var hiddenApps: [
+        "blueman-adapters",                  // bare dialog, no close button; its settings are in the Bluetooth panel
+        "nm-connection-editor",              // opened from Settings > Wi-Fi and VPN
+        "org.kde.partitionmanager",          // opened for a drive by rice-drive; risky to wander into
+        "qt6ct", "rofi", "rofi-theme-selector",  // the rice sets the Qt look; the launcher replaces rofi
+        "assistant", "designer", "linguist", "qdbusviewer",  // Qt developer tools (qt6-tools)
+        "qv4l2", "qvidcap", "lstopo"         // webcam test tools (v4l-utils), hardware topology (hwloc)
+    ]
     property string armed: ""        // power action waiting for its second enter
     property var emojis: []          // [glyph, name]
     property var calcHistory: []     // [sum, result]
     property bool calcDone: false    // the shown value is a finished result: a digit starts a new sum
     property var presets: []
     property string preset: ""
+    property bool showHidden: false  // the empty list shows the hidden apps too (ctrl h, the key hints)
     property var acting: null        // the desktop entry whose actions are showing (→ on an app)
     property var fsInfo: ({})        // the last path lookup: {path, kind: dir | file | near | none, entries}
     readonly property string home: Quickshell.env("HOME")
@@ -87,6 +99,7 @@ Scope {
 
     function show(prefix) {
         armed = ""
+        showHidden = false
         win.show()
         input.text = prefix || ""
         sel = 0
@@ -105,7 +118,9 @@ Scope {
             sec(acting.name)
             appActions(acting).forEach(a => out.push(a))
         } else if (m === "apps") {
-            const all = DesktopEntries.applications.values
+            const every = DesktopEntries.applications.values
+            const all = every.filter(e => hiddenApps.indexOf(e.id) < 0)
+            const hidden = every.filter(e => hiddenApps.indexOf(e.id) >= 0).sort(byName)
             const smart = smartRows(raw)
             smart.forEach(r => out.push(r))
             if (!q) {
@@ -113,11 +128,14 @@ Scope {
                 if (rec.length) { sec("recent"); rec.forEach(e => out.push(appRow(e))) }
                 sec("all apps")
                 all.filter(e => recent.indexOf(e.id) < 0).sort(byName).forEach(e => out.push(appRow(e)))
+                if (showHidden && hidden.length) { sec("hidden"); hidden.forEach(e => out.push(appRow(e))) }
             } else {
                 const f = all.filter(e => (e.name + " " + e.genericName + " " + e.keywords.join(" ")).toLowerCase().indexOf(q) >= 0)
                     .sort((a, b) => (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) || byName(a, b))
                 if (f.length && smart.length) sec("apps")
                 f.forEach(e => out.push(appRow(e)))
+                const fh = hidden.filter(e => (e.name + " " + e.genericName + " " + e.keywords.join(" ")).toLowerCase().indexOf(q) >= 0)
+                if (fh.length) { sec("hidden"); fh.forEach(e => out.push(appRow(e))) }
             }
         } else if (m === "run") {
             sec("commands")
@@ -317,6 +335,7 @@ Scope {
         else if (e.key === Qt.Key_Right && !acting && input.cursorPosition === input.text.length && items[sel] && items[sel].entry) openActs()
         else if (e.key === Qt.Key_Tab && items[sel] && items[sel].fill) complete(items[sel].fill)
         else if (mode[0] === "clip" && clips.key(e)) {}   // the clipboard has its own keys
+        else if (mode[0] === "apps" && !acting && (e.modifiers & Qt.ControlModifier) && e.key === Qt.Key_H) showHidden = !showHidden
         else if (e.key === Qt.Key_Down) { if (n) sel = Math.min(n - 1, sel + 1) }
         else if (e.key === Qt.Key_Up) { if (n) sel = Math.max(0, sel - 1) }
         else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) {
@@ -766,6 +785,9 @@ Scope {
                 }
 
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.muted }
+                RowLayout {
+                Layout.fillWidth: true
+                spacing: 0
                 Text {  // key hints: never wider than the card (left to its own width, a long line
                     // widened the whole layout past the card's edge, moving the clipboard's columns)
                     Layout.fillWidth: true
@@ -781,6 +803,25 @@ Scope {
                         .map(h => "<font color=\"" + Theme.fg + "\">" + h[0] + "</font> " + h[1]).join("&nbsp;&nbsp;&nbsp;&nbsp;")
                     font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1 }
                     color: Theme.dim
+                }
+                Text {  // the hidden apps (hiddenApps): click or ctrl h
+                    visible: root.mode[0] === "apps" && !root.acting
+                    Layout.margins: 8
+                    Layout.leftMargin: 0
+                    Layout.rightMargin: 16
+                    textFormat: Text.StyledText
+                    text: "<font color=\"" + (root.showHidden ? Theme.accent : Theme.fg) + "\">ctrl h</font> hidden"
+                    font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1 }
+                    color: root.showHidden || hiddenArea.containsMouse ? Theme.fg : Theme.dim
+                    MouseArea {
+                        id: hiddenArea
+                        anchors.fill: parent
+                        anchors.margins: -6
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { root.showHidden = !root.showHidden; input.forceActiveFocus() }
+                    }
+                }
                 }
             }
         }

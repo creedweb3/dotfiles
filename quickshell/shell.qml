@@ -76,6 +76,9 @@ ShellRoot {
             root.rebuilding = true;
             rebuildTimer.restart();
         }
+        // Quickshell's own "Config reloaded" box (its plain style, not the rice's toasts) after every
+        // save of a shell file: dropped. A failed reload still shows its box, with the error.
+        function onReloadCompleted() { Quickshell.inhibitReloadPopup(); }
     }
     Timer {
         id: rebuildTimer
