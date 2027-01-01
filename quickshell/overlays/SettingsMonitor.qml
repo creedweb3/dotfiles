@@ -40,7 +40,7 @@ Column {
     function ruleFor(m) {
         return rules[m.name] || {
             mode: m.width + "x" + m.height + "@" + Number(m.refreshRate).toFixed(2),
-            position: "auto",
+            position: m.mirrorOf && m.mirrorOf !== "none" ? "mirror" : "auto",   // extra screens mirror by default
             scale: String(Math.round(m.scale * 100) / 100),
             transform: m.transform || 0,
             vrr: m.vrr ? 1 : 0
@@ -238,7 +238,7 @@ Column {
             visible: page.mons.length > 1
             label: "place"
             SetSeg {
-                options: [["auto", "auto"], ["auto-left", "left"], ["auto-right", "right"], ["auto-up", "above"], ["auto-down", "below"]]
+                options: [["mirror", "mirror"], ["auto", "auto"], ["auto-left", "left"], ["auto-right", "right"], ["auto-up", "above"], ["auto-down", "below"]]
                 value: page.rule ? page.rule.position : "auto"
                 onPicked: v => page.change("position", v)
             }

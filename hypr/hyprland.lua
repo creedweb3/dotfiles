@@ -41,13 +41,64 @@ local mod = "SUPER"
 
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 -- Settings > Display > Monitor writes rice-monitors.lua: a list of hl.monitor tables, one per output.
+-- An entry with position "mirror" is not passed on: that screen mirrors, as below.
+local placed = {}
 local okM, monitors = pcall(dofile, home .. "/.config/hypr/rice-monitors.lua")
 if okM and type(monitors) == "table" then
     for _, m in ipairs(monitors) do
-        if type(m) == "table" and type(m.output) == "string" then
+        if type(m) == "table" and type(m.output) == "string" and m.position ~= "mirror" then
             hl.monitor(m)
+            placed[m.output] = true
         end
     end
+end
+
+-- Extra screens (a projector, a TV over HDMI) mirror the main one: they show the whole desktop,
+-- not an empty workspace of their own. Every video port gets a standing mirror rule at load, so
+-- Hyprland applies it itself on plug-in (changing monitors from a monitor.added handler crashed it).
+-- The main screen is the built-in panel if there is one, else a connected DisplayPort/DVI screen,
+-- else any connected one. Settings > Display > Monitor > place gives a screen its own space
+-- instead (left, right, above, below), which puts it in `placed`.
+do
+    local ports, lit = {}, {}
+    local ls = io.popen("ls /sys/class/drm 2>/dev/null")
+    if ls then
+        for e in ls:lines() do
+            local name = e:match("^card%d+%-(.+)$")
+            if name and not name:match("^Writeback") then
+                ports[#ports + 1] = name
+                local f = io.open("/sys/class/drm/" .. e .. "/status")
+                if f then
+                    if f:read("l") == "connected" then lit[name] = true end
+                    f:close()
+                end
+            end
+        end
+        ls:close()
+    end
+    local function rank(n)
+        if n:match("^eDP") or n:match("^LVDS") or n:match("^DSI") then return 0 end
+        if n:match("^HDMI") then return 2 end
+        return 1
+    end
+    local main
+    for _, n in ipairs(ports) do
+        if lit[n] and (not main or rank(n) < rank(main)) then main = n end
+    end
+    if main then
+        for _, n in ipairs(ports) do
+            if n ~= main and not placed[n] then
+                hl.monitor({ output = n, mode = "preferred", position = "auto", scale = 1, mirror = main })
+            end
+        end
+    end
+end
+-- While a screen mirrors, scripts/rice-mirror-hz puts the main one on a rate that is a whole multiple
+-- of the mirror's (144 -> 120 Hz for a 60 Hz projector) so video on it stays smooth, and puts it back
+-- after. It runs as its own process and waits a moment: monitors must not change inside these events.
+local mirrorHz = home .. "/.local/bin/rice-mirror-hz"
+for _, ev in ipairs({ "monitor.added", "monitor.removed", "hyprland.start", "config.reloaded" }) do
+    hl.on(ev, function() hl.exec_cmd(mirrorHz) end)
 end
 
 -- Dart cursor (scripts/cursor-theme); `wall --restore` below rebuilds it in the current accent.

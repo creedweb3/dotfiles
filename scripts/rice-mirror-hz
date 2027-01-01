@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""rice-mirror-hz: keep a mirrored screen smooth by matching the main screen's refresh rate to it.
+
+A projector or TV that mirrors the desktop (hypr/hyprland.lua) usually runs at 60 Hz. When the main
+screen runs at a rate that is not a whole multiple of that (144 Hz), the mirror gets frames at uneven
+gaps and video stutters on it. While a mirror is on, this puts the main screen on the fastest mode
+of the same resolution that is a whole multiple of the mirror's rate (144 -> 120 Hz for a 60 Hz
+projector); once no mirror is left, it puts back the main screen's own rule (Settings > Display >
+Monitor, else "preferred"). Nothing changes if the rate already fits or no mode does.
+
+hyprland.lua runs it on monitor.added / monitor.removed / start / reload. It changes monitors from
+outside, after a short wait, because changing them inside a monitor.added handler crashed Hyprland.
+
+rice-mirror-hz --dry-run [monitors.json]   print what it would do (from that file, else hyprctl)
+"""
+import json, os, subprocess, sys, time
+
+STATE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "rice-mirror-hz")
+
+
+def sh(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout
+
+
+def parse_mode(s):
+    # "1920x1080@119.98Hz" -> (1920, 1080, 119.98)
+    res, _, hz = s.partition("@")
+    w, _, h = res.partition("x")
+    return int(w), int(h), float(hz.rstrip("Hz"))
+
+
+def best_mode(main, rate):
+    """The fastest mode at main's resolution that is a whole multiple of rate, no faster than now."""
+    now = float(main["refreshRate"])
+    picks = []
+    for s in main.get("availableModes", []):
+        w, h, hz = parse_mode(s)
+        if (w, h) != (main["width"], main["height"]) or hz > now + 0.5:
+            continue
+        k = round(hz / rate)
+        err = abs(hz / rate - k) / max(k, 1)
+        if k >= 1 and err < 0.005:
+            picks.append((k, -err, hz))
+    if not picks:
+        return None
+    k, _, hz = max(picks)
+    return hz
+
+
+def lua_apply(name, mode):
+    """Lua that applies name's own rule (as hyprland.lua does), with mode in place of its mode if given."""
+    q = json.dumps
+    return (
+        "local r = { output = %s, mode = \"preferred\", position = \"auto\", scale = 1 } "
+        "local ok, t = pcall(dofile, os.getenv(\"HOME\") .. \"/.config/hypr/rice-monitors.lua\") "
+        "if ok and type(t) == \"table\" then for _, m in ipairs(t) do "
+        "if type(m) == \"table\" and m.output == %s and m.position ~= \"mirror\" then r = m end end end "
+        "%s hl.monitor(r)" % (q(name), q(name), ("r.mode = %s" % q(mode)) if mode else "")
+    )
+
+
+def main():
+    dry = "--dry-run" in sys.argv
+    files = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if files:
+        mons = json.load(open(files[0]))
+    else:
+        if not dry:
+            time.sleep(1.5)   # let Hyprland finish setting the new screen up first
+        mons = json.loads(sh("hyprctl", "monitors", "all", "-j") or "[]")
+    by_id = {str(m["id"]): m for m in mons}
+    by_name = {m["name"]: m for m in mons}
+    try:
+        changed = open(STATE).read().split()   # main screens this script moved, to put back later
+    except OSError:
+        changed = []
+
+    todo = []   # (name, mode or None to restore)
+    sources = {}
+    for m in mons:
+        src = by_id.get(str(m.get("mirrorOf", "none"))) or by_name.get(m.get("mirrorOf"))
+        if src and not m.get("disabled"):
+            sources.setdefault(src["name"], []).append(float(m["refreshRate"]))
+    for name, rates in sources.items():
+        main_m = by_name[name]
+        hz = best_mode(main_m, min(rates))
+        if hz and abs(hz - float(main_m["refreshRate"])) > 0.05:
+            todo.append((name, "%dx%d@%.2f" % (main_m["width"], main_m["height"], hz)))
+        if name not in changed and hz:
+            changed.append(name)
+    for name in list(changed):
+        if name not in sources:
+            if name in by_name:
+                todo.append((name, None))
+            changed.remove(name)
+
+    for name, mode in todo:
+        if dry:
+            print(name, "->", mode or "its own rule")
+        else:
+            sh("hyprctl", "eval", lua_apply(name, mode))
+    if dry:
+        return
+    if changed:
+        open(STATE, "w").write(" ".join(changed))
+    elif os.path.exists(STATE):
+        os.remove(STATE)
+
+
+if __name__ == "__main__":
+    main()
