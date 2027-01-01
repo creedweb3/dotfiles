@@ -9,6 +9,16 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+### Added
+
+- A projector or TV plugged in shows the whole desktop, a copy of the main screen, instead of
+  opening as a separate empty screen. The main screen is a laptop's built-in one, else a DisplayPort
+  screen, else an HDMI one. Settings > Display > Monitor > place has a new "mirror" choice (the
+  default); left, right, above or below give that screen its own space again.
+- Video stays smooth on a mirrored screen: while one is on, the main screen moves to a rate that is
+  a whole multiple of the mirror's (144 Hz -> 120 Hz for a 60 Hz projector) and goes back after
+  unplugging (`scripts/rice-mirror-hz`).
+
 ## [1.15.3] - 2026-12-30
 
 ### Fixed
