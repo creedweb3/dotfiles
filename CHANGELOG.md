@@ -9,6 +9,8 @@ in Settings > About. To update, `git pull` in your clone (see [Updating](README.
 
 ## [Unreleased]
 
+## [1.16.0] - 2027-01-01
+
 ### Added
 
 - A projector or TV plugged in shows the whole desktop, a copy of the main screen, instead of
